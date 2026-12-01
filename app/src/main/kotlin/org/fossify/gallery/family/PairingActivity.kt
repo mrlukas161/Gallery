@@ -41,7 +41,11 @@ class PairingActivity : SimpleActivity() {
         setupMaterialScrollListener(binding.pairingNestedScrollview, binding.pairingAppbar)
         options.bind()
         binding.pairingScanHolder.setOnClickListener {
-            if (!startFamilyScan(scanFile, REQUEST_SCAN)) toast(R.string.family_scan_no_camera)
+            // appka deklaruje CAMERA (Sféra, Fotoaparát pre PC) – systém potom ACTION_IMAGE_CAPTURE bez
+            // povolenia odmietne SecurityException-om, preto si ho najprv vypýtať
+            handlePermission(org.fossify.commons.helpers.PERMISSION_CAMERA) { granted ->
+                if (granted && !startFamilyScan(scanFile, REQUEST_SCAN)) toast(R.string.family_scan_no_camera)
+            }
         }
         // ťuknutie na vypršaný kód vytvorí nový
         binding.pairingQr.setOnClickListener { qr.refresh() }
