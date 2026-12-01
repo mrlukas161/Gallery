@@ -903,3 +903,22 @@ test("náhľady: opakovanie pri 503 busy a plné rozlíšenie podľa thumbFull",
     C.setFullMax(false);
   }
 });
+
+test("fotoaparát: texty chýb, tempo požiadaviek a popis rozlíšenia", () => {
+  assert.match(C.camErrText(409, "camera_closed"), /Otvor v mobile Fotoaparát pre PC/);
+  assert.match(C.camErrText(409, "camera_busy"), /predošlú fotku/);
+  assert.match(C.camErrText(undefined, undefined), /Mobil neodpovedá/);
+  assert.match(C.camErrText(0), /Mobil neodpovedá/);
+  assert.match(C.camErrText(404, "not_found"), /aktualizuj/);
+  assert.equal(C.camErrText(500, "shot_failed"), "Fotenie zlyhalo (shot_failed).");
+  assert.equal(C.camDelay(200), 0);
+  assert.equal(C.camDelay(204), 0);
+  assert.equal(C.camDelay(409), 1500);
+  assert.equal(C.camDelay(403), -1);
+  assert.equal(C.camDelay(0), 2000);
+  assert.equal(C.camDelay(503), 2000);
+  assert.equal(C.camInfoText({ open: false }), "Fotoaparát v mobile nie je otvorený.");
+  assert.equal(C.camInfoText({ open: true, w: 960, h: 1280, photoW: 3000, photoH: 4000 }), "živý obraz 960 × 1280 · fotka 3000 × 4000 (12 MP)");
+  assert.equal(C.camInfoText({ open: true, front: true }), "predný fotoaparát");
+  assert.equal(C.camInfoText({ open: true }), "Fotoaparát v mobile je otvorený.");
+});

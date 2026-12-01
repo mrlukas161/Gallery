@@ -34,6 +34,8 @@ const groups = [
   { key: "g-exact", kind: "exact", ids: [10, 11], keeper: 10, bytes: 4e6, reclaim: 2e6, from: 1, to: 2, bucket: "Camera", best: null, confidence: null, reasons: [], uncertain: null, keep: 10 },
   { key: "g-sim", kind: "similar", ids: [20, 21, 22, 23, 24], keeper: 20, bytes: 1e7, reclaim: 8e6, from: 1, to: 2, bucket: "Camera", best: null, confidence: null, reasons: [], uncertain: null, keep: null }
 ];
+// Fotoaparát pre PC: obrazovka v mobile otvorená (prepína /__cam?open=0|1), číslo snímky, počet fotiek
+const cam = { open: true, seq: 0, shots: 0 };
 const requests = []; // /__log: posledné požiadavky na súbory (kontrola „Do chatu“)
 const api = []; // /__api: obľúbené, meta a video živej fotky (kontrola Obľúbených a živých fotiek)
 
@@ -52,9 +54,10 @@ http.createServer(async (req, res) => {
   if (p === "/__keys_check.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); res.end(fs.readFileSync(path.join(__dirname, "keys_check.js"))); return; }
   if (p === "/__log") { json(res, requests); return; }
   if (p === "/__api") { json(res, api); return; }
+  if (p === "/__cam") { if (q.has("open")) cam.open = q.get("open") === "1"; json(res, cam); return; }
   if (p === "/__quit") { res.end("koniec"); setTimeout(() => process.exit(0), 100); return; } // ukončenie bez hľadania PID
   if (p === "/api/login") { json(res, { ok: true }); return; }
-  if (p === "/api/ping") { json(res, { epoch: "e1", gen, stateGen, favGen, allFiles: true, recycleBin: true, features: ["favorites", "motion"] }); return; }
+  if (p === "/api/ping") { json(res, { epoch: "e1", gen, stateGen, favGen, allFiles: true, recycleBin: true, features: ["favorites", "motion", "camera"] }); return; }
   if (p === "/api/list") {
     const out = (it) => Object.assign({ ...it, marked: marked.has(it.id) }, favs.has(it.id) ? { fav: true } : {}, MOTION_LIST.has(it.id) ? { motion: true } : {});
     json(res, { gen, epoch: "e1", stateGen, full: true, upserts: items.map(out), removed: [] }); return;
@@ -75,6 +78,27 @@ http.createServer(async (req, res) => {
     if (!MOTION_META.has(Number(q.get("id")))) { json(res, { error: "not_motion" }, 404); return; }
     api.push({ motion: Number(q.get("id")) });
     res.writeHead(200, { "Content-Type": "video/mp4", "Cache-Control": "no-store" }); res.end(); return;
+  }
+  if (p === "/api/camera/state") { json(res, cam.open ? { open: true, shots: cam.shots, w: 960, h: 1280, photoW: 3000, photoH: 4000, front: false } : { open: false, shots: cam.shots }); return; }
+  if (p === "/api/camera/frame") {
+    // ako server: čaká na novšiu snímku (tu ~80 ms = 12 snímok/s), zatvorená obrazovka = 409
+    if (!cam.open) { json(res, { error: "camera_closed" }, 409); return; }
+    await new Promise((r) => setTimeout(r, 80));
+    cam.seq++;
+    res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store", "X-Frame-Seq": String(cam.seq) });
+    res.end(svg(cam.seq, 480, 640)); return;
+  }
+  if (p === "/api/camera/shot") {
+    if (req.method !== "POST") { json(res, { error: "use POST" }, 405); return; }
+    await body(req);
+    if (!cam.open) { json(res, { error: "camera_closed" }, 409); return; }
+    cam.shots++;
+    const id = 1000 + cam.shots;
+    const it = { id, name: "IMG_20261201_1200" + String(cam.shots).padStart(2, "0") + "_000.jpg", mime: "image/jpeg", size: 3_000_000, taken: Date.now(), mtime: 1, w: 4000, h: 3000, orient: 90,
+      bucket: "Camera", relpath: "DCIM/Camera/", marked: false, synced: 0 };
+    items.unshift(it); gen++;
+    api.push({ shot: id });
+    json(res, { id, name: it.name, item: it, shots: cam.shots }); return;
   }
   if (p === "/api/state") { json(res, { marked: [...marked], synced: {}, stateGen }); return; }
   if (p === "/api/groupstate") {

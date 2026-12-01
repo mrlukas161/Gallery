@@ -280,6 +280,16 @@ class HttpSyncService : Service() {
             Intent(this, HttpSyncService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        // Fotoaparát pre PC priamo z notifikácie (kamera beží len kým je tá obrazovka otvorená)
+        val cameraIntent = if (org.fossify.gallery.pccamera.PcCameraSupport.hasCamera(this)) {
+            PendingIntent.getActivity(
+                this, 2,
+                Intent(this, org.fossify.gallery.pccamera.PcCameraActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        } else {
+            null
+        }
         val fullLink = if (url != null) "$url/?token=$pin" else null
         // bez adresy (žiadna Wi-Fi ani zdieľanie cez USB) -> v notifikácii návod, ako PC pripojiť káblom, a PIN
         val shortText = if (fullLink != null) {
@@ -310,6 +320,7 @@ class HttpSyncService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion)
             .addAction(0, getString(R.string.pc_server_stop), stopIntent)
+            .apply { if (cameraIntent != null) addAction(0, getString(R.string.kamera_notif_action), cameraIntent) }
             .build()
     }
 

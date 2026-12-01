@@ -105,7 +105,7 @@
   .ov{position:fixed;inset:0;z-index:50;background:rgba(6,7,10,.98);display:none;flex-direction:column}
   .ov.on{display:flex}
   .ov:focus{outline:none}
-  #cmp{z-index:60} #viewer{z-index:70} #fcmp{z-index:72} #marked,#bin{z-index:65} #help{z-index:90} #login{z-index:95} #ask{z-index:96} #work{z-index:97}
+  #cmp{z-index:60} #viewer{z-index:70} #fcmp{z-index:72} #marked,#bin,#cam{z-index:65} #help{z-index:90} #login{z-index:95} #ask{z-index:96} #work{z-index:97}
   .card .wbar{height:6px;background:var(--chip);border-radius:3px;overflow:hidden;margin:.6rem 0}
   .card .wbar i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
   .bar{display:flex;gap:.45rem;align-items:center;padding:.45rem .7rem;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -122,6 +122,20 @@
   .progress .pbar i{display:block;height:100%;background:var(--ok);width:0}
 
   .stage{flex:1;overflow:hidden;position:relative;touch-action:none;min-height:0;user-select:none}
+  /* Fotoaparát pre PC: živý obraz z mobilu (JPEG s EXIF otočením – <img> ho otočí sám), blesk, pás fotiek */
+  .camstage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden}
+  .camstage img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+  .camstage img[hidden]{display:none}
+  .camstage .cammsg{position:absolute;inset:auto 1rem 1rem 1rem;text-align:center;color:#dfe5ee;background:rgba(0,0,0,.62);border-radius:8px;padding:.6rem .9rem}
+  .camstage .cammsg[hidden]{display:none}
+  .camstage .camflash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+  .camstage .camflash.on{opacity:.7;transition:none}
+  .camstrip{display:flex;gap:.4rem;overflow-x:auto;padding:.4rem .7rem;border-top:1px solid var(--line);min-height:4.6rem;align-items:center}
+  .camstrip .camth{position:relative;flex:0 0 auto}
+  .camstrip img{height:4rem;border-radius:4px;display:block}
+  .camstrip .camth span{position:absolute;left:3px;bottom:3px;font-size:.68rem;background:rgba(0,0,0,.65);color:#fff;border-radius:4px;padding:0 4px}
+  .camstrip .camth.err span{color:var(--danger)}
+  #camShot{font-weight:600}
   /* fotka sa kreslí do canvasu veľkosti plochy (žiadny obrovský <img> so scale → žiadne čiary na hranách dlaždíc) */
   .stage canvas.vimg{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
   .stage canvas.vimg[hidden]{display:none}
@@ -329,6 +343,7 @@
     <small>platí len pre zmenšené sťahovanie</small>
   </span>
   <button class="chipbtn" id="groupsBtn" title="Podobné a duplikáty (G)">Podobné a duplikáty</button>
+  <button class="chipbtn" id="camBtn" hidden title="Fotoaparát mobilu: živý obraz a fotenie medzerníkom (v mobile otvor Fotoaparát pre PC)">📷 Fotoaparát</button>
   <button class="chipbtn" id="selBtn" aria-pressed="false" title="Výberový režim (S)">Vybrať</button>
   <button class="chipbtn" id="binBtn" title="Kôš Galérie+ (B)">Kôš</button>
   <button class="chipbtn del" id="markedChip" hidden title="Prehľad označených na zmazanie (M)">🗑 Na zmazanie: <b id="markedN">0</b></button>
@@ -508,6 +523,25 @@
   </div>
   <div class="progress" id="bHint"></div>
   <div class="mgrid" id="bBody"></div>
+</div>
+
+<!-- Fotoaparát pre PC: živý obraz z mobilu, fotenie medzerníkom / Enterom -->
+<div class="ov" id="cam" role="dialog" aria-modal="true" aria-labelledby="camTitle" tabindex="-1">
+  <div class="bar">
+    <button id="camClose" aria-label="Zavrieť (Esc)">✕</button>
+    <span class="t" id="camTitle">📷 Fotoaparát mobilu <b id="camN"></b></span>
+    <label class="hint"><input type="checkbox" id="camAuto" checked> hneď stiahnuť do PC (A)</label>
+    <button id="camDir" hidden title="Fotky z fotoaparátu ukladať rovno do vybraného priečinka (len pre túto kartu)">📁 Ukladať do priečinka…</button>
+    <button class="pri" id="camShot" title="Odfotiť (medzerník alebo Enter)">📸 Odfotiť</button>
+    <button class="hbtn" data-help title="Klávesové skratky tejto obrazovky (?)" aria-label="Klávesové skratky">⌨ ?</button>
+  </div>
+  <div class="progress" id="camInfo" aria-live="polite"></div>
+  <div class="camstage" id="camStage">
+    <img id="camImg" alt="Živý obraz z fotoaparátu mobilu" hidden>
+    <div class="cammsg" id="camMsg">Pripájam sa k fotoaparátu mobilu…</div>
+    <div class="camflash" id="camFlash"></div>
+  </div>
+  <div class="camstrip" id="camStrip" aria-label="Posledné fotky z fotoaparátu"></div>
 </div>
 
 <!-- potvrdenie -->
@@ -1422,6 +1456,35 @@ var GCore = (function () {
     return out;
   }
 
+  // ---- Fotoaparát pre PC (živý obraz z mobilu, /api/camera/*) ----
+  // text chyby pre používateľa podľa HTTP stavu a kódu {"error"} (0 / nič = sieť)
+  function camErrText(status, code) {
+    if (code === "camera_closed") return "Otvor v mobile Fotoaparát pre PC (Nastavenia → Fotoaparát pre PC alebo tlačidlo Fotoaparát v notifikácii servera).";
+    if (code === "camera_busy") return "Mobil ešte ukladá predošlú fotku – skús o chvíľu.";
+    if (code === "shot_timeout") return "Mobil neodfotil včas – skús znova.";
+    if (!status) return "Mobil neodpovedá – je na tej istej Wi-Fi alebo hotspote a beží Server pre PC?";
+    if (status === 404) return "Server v mobile Fotoaparát nepozná – aktualizuj Galériu+.";
+    if (status === 403) return "Prihlásenie vypršalo.";
+    return "Fotenie zlyhalo (" + (code || "HTTP " + status) + ").";
+  }
+  // za koľko ms ďalšia požiadavka na snímku: 200 nová snímka / 204 bez novej = hneď (server čaká sám), 409 obrazovka
+  // v mobile zatvorená = o 1,5 s, 403 = nikdy (prihlásenie), inak (sieť, 5xx) o 2 s
+  function camDelay(status) {
+    if (status === 200 || status === 204) return 0;
+    if (status === 409) return 1500;
+    if (status === 403) return -1;
+    return 2000;
+  }
+  // „náhľad 960 × 1280 · fotka 3000 × 4000 (12 MP)“ zo /api/camera/state
+  function camInfoText(st) {
+    if (!st || !st.open) return "Fotoaparát v mobile nie je otvorený.";
+    var out = [];
+    if (st.w && st.h) out.push("živý obraz " + st.w + " × " + st.h);
+    if (st.photoW && st.photoH) out.push("fotka " + fmtDims(st.photoW, st.photoH).replace("×", " × "));
+    if (st.front) out.push("predný fotoaparát");
+    return out.join(" · ") || "Fotoaparát v mobile je otvorený.";
+  }
+
   // ---- pomocník: skratky podľa obrazoviek ----
   // k = text s [kláves]; ev = hodnoty KeyboardEvent.key, ktoré riadok pokrýva (test gallery_help.test.js ich
   // porovná s obsluhou v kóde: fn = funkcia alebo zoznam funkcií); g = platí všade (hlavný poslucháč);
@@ -1580,6 +1643,14 @@ var GCore = (function () {
       { k: "[Tab] / [Enter]", t: "pohyb po tlačidlách a ich stlačenie (fotka sa otvorí klikom na náhľad)", mouse: true },
       { k: "[Ctrl]+[+] / [Ctrl]+[-], [Ctrl]+koliesko", t: "veľkosť miniatúr", ev: ["+", "=", "-"] }
     ].concat(END_ROWS("späť do mriežky")) },
+    { id: "cam", title: "Fotoaparát mobilu", fn: "camKeys", rows: [
+      { k: "[Medzerník] / [Enter]", t: "odfotiť (držaný kláves fotí len raz); fotka sa uloží v mobile do DCIM/Camera a hneď sa stiahne do PC", ev: [" ", "Enter"] },
+      { k: "[A]", t: "hneď stiahnuť do PC zap/vyp (originál; pamätá sa)", ev: ["a"] },
+      { k: "[D]", t: "stiahnuť poslednú fotku (znova)", ev: ["d"] },
+      { k: "klik na fotku v páse dole", t: "stiahnuť ju (znova)", mouse: true },
+      { k: "[?]", t: "tento pomocník", g: true, ev: ["?"] },
+      { k: "[Esc]", t: "zavrieť (fotoaparát v mobile beží, kým je tam jeho obrazovka otvorená)", g: true, ev: ["Escape"] }
+    ] },
     { id: "bin", title: "Kôš Galérie+", fn: null, rows: [
       { k: "[Tab] / [Enter]", t: "pohyb po tlačidlách a ich stlačenie (fotka sa vyberie klikom na náhľad)", mouse: true },
       { k: "[Ctrl]+[+] / [Ctrl]+[-], [Ctrl]+koliesko", t: "veľkosť miniatúr", ev: ["+", "=", "-"] },
@@ -1615,7 +1686,8 @@ var GCore = (function () {
     markPlan: markPlan, anchorIndex: anchorIndex, rangePlan: rangePlan,
     freeList: freeList, reindex: reindex, listMove: listMove, ctrlAllowed: ctrlAllowed, ctxItems: ctxItems,
     ZIP_MAX: ZIP_MAX, dlPlan: dlPlan, zipChunks: zipChunks, dlViaFetch: dlViaFetch, dlHoldMs: dlHoldMs,
-    dlReason: dlReason, dlDoneText: dlDoneText, statsRows: statsRows
+    dlReason: dlReason, dlDoneText: dlDoneText, statsRows: statsRows,
+    camErrText: camErrText, camDelay: camDelay, camInfoText: camInfoText
   };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = GCore;
@@ -2343,7 +2415,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   // bez funkcie servera sa UI obľúbených a živých fotiek neukáže; volá sa pri načítaní a po každom ping (mení len pri zmene)
   function applyFeatures(force) {
     C.setFullMax(serverHas("thumbFull"));
-    var f = (hasFav() ? "fav" : "") + "," + (hasMotion() ? "motion" : "");
+    var f = (hasFav() ? "fav" : "") + "," + (hasMotion() ? "motion" : "") + "," + (serverHas("camera") ? "camera" : "");
     if (!force && f === S.feats) return;
     var changed = S.feats && S.feats !== f;
     S.feats = f;
@@ -2351,6 +2423,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     ["selFav", "vFav", "pFav"].forEach(function (k) { $("#" + k).hidden = !hasFav(); });
     $$(".pane .fv").forEach(function (b) { b.hidden = !hasFav(); });
     if (!hasFav()) S.fav.clear();
+    $("#camBtn").hidden = !serverHas("camera");
+    if (!serverHas("camera") && camOv.classList.contains("on")) closeOv(camOv);
     updateFilterOptions();
     if (changed) { applyFilter(false, true); refreshOpenViews(); }
   }
@@ -4760,6 +4834,183 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     });
   }
 
+  // ================= Fotoaparát pre PC: živý obraz z mobilu a fotenie =================
+  // Kamera beží len kým je v mobile otvorená obrazovka „Fotoaparát pre PC“ (inak 409 camera_closed). Živý obraz =
+  // GET /api/camera/frame?after=<seq> dookola (server čaká na novšiu snímku, takže tempo udáva mobil; JPEG nesie EXIF
+  // otočenie a <img> ho otočí sám). Medzerník / Enter = POST /api/camera/shot (držaný kláves fotí raz); hotová fotka
+  // sa hneď stiahne ako originál bežnou cestou sťahovania (alebo do vybraného priečinka v bezpečnom kontexte).
+  var camOv = $("#cam"), CAM = { on: false, gen: 0, seq: -1, ctl: null, url: null, busy: false, n: 0, dir: null, last: null, open: null, closedAt: 0, parked: false, auto: store("gcamauto") !== "0" };
+  $("#camAuto").checked = CAM.auto;
+  $("#camDir").hidden = !canDir;
+  function openCam() {
+    if (!serverHas("camera")) return;
+    openOv(camOv);
+    CAM.on = true; CAM.open = null; CAM.closedAt = 0; CAM.parked = false;
+    var g = ++CAM.gen;
+    camMsg("Pripájam sa k fotoaparátu mobilu…");
+    camLoop(g);
+  }
+  camOv.onclose = function () {
+    CAM.on = false; CAM.gen++;
+    if (CAM.ctl) CAM.ctl.abort();
+    if (CAM.url) { URL.revokeObjectURL(CAM.url); CAM.url = null; }
+    $("#camImg").hidden = true; $("#camImg").removeAttribute("src");
+  };
+  $("#camBtn").addEventListener("click", openCam);
+  $("#camClose").addEventListener("click", function () { closeOv(camOv); });
+  $("#camShot").addEventListener("click", camShoot);
+  $("#camAuto").addEventListener("change", function () { camSetAuto($("#camAuto").checked); });
+  $("#camDir").addEventListener("click", function () {
+    window.showDirectoryPicker({ mode: "readwrite", id: "galeria-camera" }).then(function (dir) {
+      CAM.dir = dir;
+      $("#camDir").textContent = "📁 " + dir.name;
+      toast("Fotky z fotoaparátu sa budú ukladať do priečinka " + dir.name + " (kým je karta otvorená).");
+    }).catch(function (e) { if (!e || e.name !== "AbortError") toast("Priečinok sa nepodarilo otvoriť (" + (e && e.message) + ")"); });
+  });
+  function camSetAuto(on) {
+    CAM.auto = !!on;
+    $("#camAuto").checked = CAM.auto;
+    store("gcamauto", CAM.auto ? "1" : "0");
+    toast(CAM.auto ? "Fotky sa hneď stiahnu do PC" : "Fotky ostanú len v mobile (D stiahne poslednú)");
+  }
+  function camMsg(t) {
+    var m = $("#camMsg");
+    m.textContent = t || "";
+    m.hidden = !t;
+  }
+  // mobil zavrel obrazovku (alebo ju ešte neotvoril): starý obraz preč, aby nebolo mätúce, čo je „živé“
+  function camClosed(code) {
+    CAM.open = false;
+    if (!CAM.closedAt) CAM.closedAt = Date.now();
+    $("#camImg").hidden = true;
+    camMsg(C.camErrText(409, code || "camera_closed"));
+    $("#camInfo").textContent = C.camInfoText(null);
+  }
+  function camState() {
+    get("/api/camera/state").then(function (st) {
+      $("#camInfo").textContent = C.camInfoText(st) +
+        (CAM.auto && !CAM.dir ? " · ak sa Chrome spýta na sťahovanie viacerých súborov, klikni Povoliť" : "");
+    }).catch(function () { });
+  }
+  // zabudnutá karta s fotoaparátom zatvoreným v mobile nedrží server (a mobil) hore donekonečna: po 10 min čakania
+  // sa pýtanie zastaví, klik na hlásenie alebo pokus odfotiť ho obnoví
+  var CAM_PARK_MS = 600000;
+  function camResume() {
+    if (!CAM.parked || !CAM.on) return;
+    CAM.parked = false; CAM.closedAt = Date.now();
+    camMsg("Pripájam sa k fotoaparátu mobilu…");
+    camLoop(CAM.gen);
+  }
+  $("#camMsg").addEventListener("click", camResume);
+  function camLoop(g) {
+    if (!CAM.on || g !== CAM.gen) return;
+    if (CAM.open === false && CAM.closedAt && Date.now() - CAM.closedAt > CAM_PARK_MS) {
+      CAM.parked = true;
+      camMsg("Fotoaparát v mobile je dlho zatvorený, čakanie som zastavil. Keď ho v mobile otvoríš, klikni sem (alebo stlač medzerník).");
+      return;
+    }
+    if (document.hidden) { setTimeout(function () { camLoop(g); }, 1000); return; } // skrytá karta mobil nebudí
+    var ctl = window.AbortController ? new AbortController() : null;
+    CAM.ctl = ctl;
+    fetch(url("/api/camera/frame", { after: CAM.seq }), { credentials: "same-origin", headers: headers(false), cache: "no-store", signal: ctl ? ctl.signal : undefined })
+      .then(function (r) {
+        if (r.status === 200) {
+          CAM.seq = Number(r.headers.get("X-Frame-Seq")) || CAM.seq + 1;
+          return r.blob().then(camShow).then(function () { return 0; });
+        }
+        if (r.status === 409 || r.status === 403) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            if (r.status === 403) authLost(j.error || "forbidden"); else camClosed(j.error);
+            return C.camDelay(r.status);
+          });
+        }
+        if (r.status !== 204) camMsg(C.camErrText(r.status, ""));
+        return C.camDelay(r.status);
+      })
+      .catch(function (e) {
+        if (e && e.name === "AbortError") return -1;
+        camMsg(C.camErrText(0));
+        return C.camDelay(0);
+      })
+      .then(function (ms) { if (ms >= 0 && g === CAM.gen) setTimeout(function () { camLoop(g); }, ms); });
+  }
+  // nová snímka sa najprv dekóduje mimo stránky – výmena je bez bliknutia
+  function camShow(blob) {
+    var u = URL.createObjectURL(blob), im = new Image();
+    im.src = u;
+    return (im.decode ? im.decode() : Promise.resolve()).then(function () {
+      if (!CAM.on) { URL.revokeObjectURL(u); return; }
+      var img = $("#camImg"), old = CAM.url;
+      CAM.url = u;
+      img.src = u;
+      img.hidden = false;
+      camMsg("");
+      if (old) URL.revokeObjectURL(old);
+      CAM.closedAt = 0;
+      if (CAM.open !== true) { CAM.open = true; camState(); }
+    }, function () { URL.revokeObjectURL(u); });
+  }
+  function camShoot() {
+    if (!CAM.on) return;
+    if (CAM.parked) { camResume(); return; }
+    if (CAM.busy) { toast("Mobil ešte ukladá predošlú fotku…"); return; }
+    CAM.busy = true;
+    $("#camShot").disabled = true;
+    var fl = $("#camFlash");
+    fl.classList.add("on");
+    requestAnimationFrame(function () { requestAnimationFrame(function () { fl.classList.remove("on"); }); });
+    post("/api/camera/shot", {}).then(function (r) {
+      CAM.n++;
+      CAM.last = r;
+      $("#camN").textContent = "· odfotené " + CAM.n;
+      camStrip(r);
+      if (!r.item) toast("Fotka je uložená v mobile, ale jej priečinok je pre PC skrytý (vylúčený alebo zamknutý) – do PC sa nestiahne.", { ms: 9000 });
+      else if (CAM.auto) camDownload(r.item);
+      else toast("📸 " + r.item.name + " je v mobile · D = stiahnuť");
+      tickSoon(800);
+    }).catch(function (e) {
+      toast(C.camErrText(e.status, e.code), { ms: 7000 });
+      if (e.code === "camera_closed") camClosed(e.code);
+    }).then(function () {
+      CAM.busy = false;
+      $("#camShot").disabled = false;
+    });
+  }
+  function camDownload(it) {
+    enqueueDl([dlJob(it, { reduced: false, dir: CAM.dir })], "📷 " + it.name + (CAM.dir ? " je v priečinku " + CAM.dir.name : " je v PC"));
+  }
+  // pás posledných fotiek (najnovšia vľavo); klik = stiahnuť znova
+  function camStrip(r) {
+    var box = $("#camStrip"), th = el("button", "camth" + (r.item ? "" : " err"));
+    th.title = r.item ? r.item.name + " – klik = stiahnuť" : "Uložená v mobile, priečinok je pre PC skrytý";
+    if (r.item) {
+      var im = el("img");
+      im.alt = r.item.name;
+      im.loading = "lazy";
+      im.src = url("/api/thumb", { id: r.item.id, s: 256 });
+      th.appendChild(im);
+      th.addEventListener("click", function () { camDownload(r.item); });
+    }
+    th.appendChild(el("span", "", "#" + CAM.n));
+    box.insertBefore(th, box.firstChild);
+    while (box.children.length > 40) box.removeChild(box.lastChild);
+  }
+  function camKeys(e) {
+    if (onEnterButton(e)) return;
+    switch (e.key) {
+      case " ": case "Enter":
+        e.preventDefault();
+        if (e.key === " ") spaceSwallow = true; // keyup by inak „stlačil“ tlačidlo s fokusom
+        if (!e.repeat) camShoot();
+        break;
+      case "a": case "A": e.preventDefault(); if (!e.repeat) camSetAuto(!CAM.auto); break;
+      case "d": case "D":
+        e.preventDefault();
+        if (CAM.last && CAM.last.item) camDownload(CAM.last.item); else toast("Zatiaľ nie je čo stiahnuť.");
+        break;
+    }
+  }
+
   // ================= Kôš Galérie+ =================
   var binOv = $("#bin"), BIN = { items: [], picked: new Set(), info: {} };
   function openBin() { openOv(binOv); loadBin(); }
@@ -4882,7 +5133,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   function helpScreen() {
     var ov = topOv();
     return ov === cmpOv ? "cmp" : ov === fcOv ? "fcmp" : ov === viewerOv ? "viewer" : ov === groupsOv ? "groups" : ov === markedOv ? "marked"
-      : ov === binOv ? "bin" : S.mode === "preview" ? "preview" : "grid";
+      : ov === binOv ? "bin" : ov === camOv ? "cam" : S.mode === "preview" ? "preview" : "grid";
   }
   // „Diagnostika servera“: /api/stats ako tabuľka; tlačidlo sa ukáže, len keď ho server má (inak 404)
   var DIAG = { known: null };
@@ -5031,6 +5282,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if (ov === fcOv) return fcmpKeys(e);
     if (ov === viewerOv) return viewerKeys(e);
     if (ov === groupsOv) return groupKeys(e);
+    if (ov === camOv) return camKeys(e);
     if (ov === markedOv || ov === binOv) return thumbOnlyKeys(e);
     if (S.mode === "preview") return previewKeys(e);
     gridKeys(e);

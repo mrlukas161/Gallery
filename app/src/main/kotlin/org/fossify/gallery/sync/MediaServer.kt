@@ -32,6 +32,7 @@ import org.fossify.gallery.faces.IndexScope
 import org.fossify.gallery.helpers.ServerActivity
 import org.fossify.gallery.helpers.EXCLUDED_FOLDERS
 import org.fossify.gallery.helpers.INCLUDED_FOLDERS
+import org.fossify.gallery.pccamera.PcCameraSupport
 
 // Telefónny LAN media server (NanoHTTPD). Sprístupní LEN MediaStore Images+Videos, adresované cez
 // nepriehľadné MediaStore _ID (žiadne cesty od klienta -> ../ traversal je nemožný). Chránené PIN-om:
@@ -66,6 +67,9 @@ class MediaServer(
             // server-rychlost: /api/state?since=, /api/stats, ZIP, obľúbené, pohyblivé fotky, plné rozlíšenie
             "stateSince", "stats", "zip", "favorites", "motion", "thumbFull",
         )
+
+        // Fotoaparát pre PC (/api/camera/*) – len v mobile s fotoaparátom
+        const val CAMERA_FEATURE = "camera"
 
         private const val RETRY_AFTER_OOM_S = "5"
 
@@ -176,6 +180,13 @@ class MediaServer(
     private val zip = ServerZip(appContext, { snap.index }) { paths -> markSynced(paths) }
     private val upload = ServerUpload(appContext) { id, isVideo -> indexOne(id, isVideo) }
 
+    // Fotoaparát pre PC: nová fotka hneď do indexu, odpoveď nesie jej položku ako /api/list
+    private val camera = ServerCamera { id ->
+        indexOne(id, false)
+        snap.index[id]?.let { itemJson(it, SyncStore.markedPaths(syncPrefs), SyncedStore.syncedMap(syncPrefs)) }
+    }
+    private val hasCamera = PcCameraSupport.hasCamera(appContext)
+
     // cesty API -> obsluha (po prihlásení a kontrole zmien)
     private val routes: Map<String, (IHTTPSession) -> Response> = mapOf(
         "/api/ping" to { _ -> handlePing() },
@@ -199,6 +210,9 @@ class MediaServer(
         "/api/favorites" to { _ -> favorites.get() },
         "/api/favorite" to { s -> favorites.post(s) },
         "/api/motion" to { s -> motion.handle(s, itemOf(s)) },
+        "/api/camera/state" to { _ -> camera.state() },
+        "/api/camera/frame" to { s -> camera.frame(s) },
+        "/api/camera/shot" to { s -> camera.shot(s) },
     )
 
     @Volatile
@@ -403,7 +417,7 @@ class MediaServer(
         val uri = session.uri
         val write = when (uri) {
             "/api/mark", "/api/synced", "/api/clearmarks", "/api/delete", "/api/restore", "/api/upload",
-            "/api/logout", "/api/quality", "/api/favorite", "/api/zip",
+            "/api/logout", "/api/quality", "/api/favorite", "/api/zip", "/api/camera/shot",
             -> true
             "/api/groupstate" -> session.method != Method.GET && session.method != Method.HEAD
             else -> false
@@ -538,7 +552,7 @@ class MediaServer(
             .put("newest", s.newest)
             .put("allFiles", PcDeleter.canDelete())
             .put("recycleBin", appContext.config.useRecycleBin)
-            .put("features", JSONArray(FEATURES))
+            .put("features", JSONArray(if (hasCamera) FEATURES + CAMERA_FEATURE else FEATURES))
             .put("zipFree", zip.freeSlots())
             .put("idleStopMs", IdleClock.IDLE_STOP_MS)
         return Http.json(Status.OK, o)

@@ -45,7 +45,8 @@ servera (Nastavenia, tlačidlo v notifikácii) alebo po zamknutí pre hádanie P
 ## Bezpečnosť
 
 - **Zmeny len cez POST** (`/api/mark`, `/api/synced`, `/api/clearmarks`, `/api/delete`, `/api/restore`,
-  `/api/groupstate` pri zápise, `/api/logout`, `/api/quality`, `/api/favorite`, `/api/zip`; `/api/upload` aj PUT). GET na ne vráti
+  `/api/groupstate` pri zápise, `/api/logout`, `/api/quality`, `/api/favorite`, `/api/zip`, `/api/camera/shot`;
+  `/api/upload` aj PUT). GET na ne vráti
   `405 {"error":"use POST"}`.
   **Dočasne (0.67):** `/api/mark`, `/api/synced` a `/api/clearmarks` prijmú aj starší tvar GET `?id=&del=`,
   ale len s PIN tokenom priamo v požiadavke (`X-Auth-Token` alebo `?token=`). Po prechode PC programu na POST sa to zruší.
@@ -86,6 +87,9 @@ servera (Nastavenia, tlačidlo v notifikácii) alebo po zamknutí pre hádanie P
 | GET | `/api/bin` | Kôš Galérie+ |
 | POST | `/api/restore` | obnova z Koša |
 | POST/PUT | `/api/upload` | nahratie súboru do mobilu |
+| GET | `/api/camera/state` | Fotoaparát pre PC: je obrazovka v mobile otvorená, rozlíšenie |
+| GET | `/api/camera/frame?after=` | živý obraz: ďalšia náhľadová snímka (JPEG, long-poll) |
+| POST | `/api/camera/shot` | odfotiť: uloží do DCIM/Camera a vráti položku na stiahnutie |
 
 ## `GET /api/ping`
 
@@ -94,7 +98,7 @@ servera (Nastavenia, tlačidlo v notifikácii) alebo po zamknutí pre hádanie P
  "newest":1730370000,"allFiles":true,"recycleBin":true,
  "features":["session","sinceGen","etag","range","groupsV2","groupState","meta","markBatch",
              "syncedBatch","deleteDryRun","bin","restore","thumbMax","dlMark","quality","stateSince","stats",
-             "zip","favorites","motion","thumbFull"]}
+             "zip","favorites","motion","thumbFull","camera"]}
 ```
 
 - `version` — `"3"`; podľa `features` sa rozhoduj, ktoré API použiť (staré servery pole nemajú).
@@ -111,6 +115,7 @@ servera (Nastavenia, tlačidlo v notifikácii) alebo po zamknutí pre hádanie P
 - `zipFree` (od 0.68) — koľko ZIP-ov (`/api/zip`) môže práve začať (0–2).
 - `idleStopMs` (od 0.68) — po koľkých ms bez práce sa server sám vypne (1 800 000).
 - `?active=1` — ping sa ráta ako práca (server sa nevypne pre nečinnosť); bez neho nie.
+- `camera` vo `features` (od 0.68) — server vie Fotoaparát pre PC (`/api/camera/*`); len v mobile s fotoaparátom.
 
 Web pinguje podľa aktivity: 4 s pri práci, po 2 min bez vstupu 30 s, po 10 min 60 s, skrytá karta vôbec;
 po 2 neúspešných pingoch (limit 8 s) ukáže pruh „Mobil neodpovedá“.
@@ -423,6 +428,49 @@ odpoveď je `400 {"error":"upload_incomplete"}` – useknutý súbor sa neulož�
 zapisuje na disk 3× (NanoHTTPD celé telo, potom časť, potom MediaStore), surové telo ide rovno do MediaStore.
 Neposielaj `Expect: 100-continue` (server ho nepozná a klient by zbytočne čakal).
 
+## Fotoaparát pre PC (`/api/camera/*`, od 0.68)
+
+Živý obraz z fotoaparátu mobilu a fotenie z PC. Fotoaparát beží **len kým je v mobile otvorená obrazovka
+„Fotoaparát pre PC“** (Nastavenia → pod Serverom pre PC, alebo tlačidlo „Fotoaparát“ v notifikácii servera) a je
+v popredí; obrazovka nezhasne. Keď z nej používateľ odíde alebo zhasne displej, kamera sa hneď uvoľní a API vráti
+`409 {"error":"camera_closed"}`. Nič nebeží na pozadí (preto netreba službu s typom `camera` z Androidu 14+).
+Prístup ako všade (lokálna sieť, PIN / cookie); `POST /api/camera/shot` je zmena → POST a kontrola `Origin`.
+
+V mobile: CameraX (je v appke kvôli Sfére, žiadna nová knižnica) – náhľad na displeji, `ImageAnalysis` (YUV, ~1280 × 960,
+4 : 3) → JPEG kvalita 70, najviac 12 snímok/s a **len kým sa PC pozerá** (požiadavka za posledné 4 s), a
+`ImageCapture` v najvyššom rozlíšení 4 : 3 (JPEG 95, automatické ostrenie a expozícia CameraX; ťuknutie do náhľadu
+v mobile zaostrí na miesto). Otočenie podľa toho, ako mobil drží (`OrientationEventListener`): fotka má EXIF
+Orientation od CameraX, náhľadová snímka dostane EXIF značku Orientation (prehliadač ju pri `<img>` otočí sám).
+Pri fotení zaznie spúšť a displej mobilu blikne.
+
+### `GET /api/camera/state`
+
+```json
+{"open":true,"shots":3,"w":960,"h":1280,"photoW":4000,"photoH":3000,"front":false}
+```
+Zatvorená obrazovka: `{"open":false,"shots":3}`. `w`/`h` = náhľad po otočení (0, kým nepríde prvá snímka),
+`photoW`/`photoH` = rozlíšenie fotky (pred otočením), `shots` = počet fotiek z PC od spustenia appky.
+
+### `GET /api/camera/frame?after=<seq>`
+
+Vráti náhľadovú snímku s číslom väčším ako `after` (`image/jpeg`, hlavička `X-Frame-Seq: <seq>`, `no-store`).
+Ak novšia nie je, server **čaká najviac 1,5 s** (long-poll) – klient preto môže pýtať hneď ďalšiu a tempo určuje
+mobil. Bez novej snímky `204`. Zatvorená obrazovka `409 camera_closed`. `after` vyššie ako posledné číslo (appka sa
+medzitým reštartovala) = hneď posledná snímka. Prečo nie MJPEG (`multipart/x-mixed-replace`): nekonečná odpoveď by
+držala vlákno a spojenie servera, nedá sa na nej spoznať `409` ani odhlásenie a pri strate Wi-Fi visí; long-poll je
+v NanoHTTPD aj za CSP (`img-src blob:`) jednoduchší a spoľahlivejší.
+
+### `POST /api/camera/shot`
+
+Telo prázdne alebo `{}`. Odfotí, uloží do **DCIM/Camera** cez MediaStore (`IMG_yyyyMMdd_HHmmss_SSS.jpg`; ten istý
+album ako systémový fotoaparát, zálohy a pravidlá Galérie+ platia rovnako), zaradí do indexu servera a vráti:
+```json
+{"id":123456,"name":"IMG_20261201_103015_042.jpg","item":{…ako položka /api/list…},"shots":4}
+```
+`item` = `null` (aj `id`), keď je DCIM/Camera vylúčený alebo zamknutý priečinok – fotka je v mobile, ale PC ju
+nedostane. Vždy len jedna fotka naraz: počas fotenia `409 camera_busy`. Chyby: `409 camera_closed`,
+`503 shot_timeout` (15 s), `500 shot_failed`. Stiahnutie: bežné `GET /api/file?id=` (originál, „✓ v PC“ ako vždy).
+
 ## Rýchlosť servera (server-rychlost)
 
 Server beží v tom istom procese ako spracovanie knižnice (tváre, OCR, CLIP…), mobil má pri zhasnutej obrazovke
@@ -659,6 +707,17 @@ alebo poslal ďalšie ZIP-y). Pri jednej značke so skrývaním označených kr�
 aj rozlíšením ako ★ (ten istý súbor). Upravená / prekódovaná verzia (iná veľkosť) sa nikdy neoznačí; skupina, kde
 okrem ★ nie je rovnaká kópia, sa preskočí („len upravená verzia“).
 
-Web z `features` servera používa `zip`, `favorites`, `motion`; `stats` zisťuje sám (`GET /api/stats`), `thumbFull`
+**Fotoaparát (od 0.68, `camera` vo `features`):** tlačidlo „📷 Fotoaparát“ v hlavičke otvorí vrstvu so živým
+obrazom (`/api/camera/frame?after=` dookola; skrytá karta nič nepýta). **Medzerník / Enter** (aj tlačidlo 📸) =
+`POST /api/camera/shot`; držaný kláves fotí raz, počas fotenia ďalšie stlačenie len upozorní. Hneď potom sa fotka
+stiahne ako **originál** bežnou cestou sťahovania (`fetch` → Blob → `<a download>`); v bezpečnom kontexte
+„📁 Ukladať do priečinka…“ (`showDirectoryPicker`, pamätá sa do zatvorenia karty). Chrome sa pri ďalšom sťahovaní môže
+spýtať na „sťahovanie viacerých súborov“ – raz Povoliť. `A` = hneď stiahnuť zap/vyp (pamätá sa, `gcamauto`), `D` =
+stiahnuť poslednú, klik na fotku v páse dole = stiahnuť znova. Počítadlo „odfotené N“. Pri `409 camera_closed`
+obraz zmizne a vrstva povie „Otvor v mobile Fotoaparát pre PC“; po otvorení v mobile sa obraz vráti sám. Po 10 min
+so zatvoreným fotoaparátom sa pýtanie zastaví (zabudnutá karta nedrží mobil hore); klik na hlásenie alebo medzerník
+ho obnoví.
+
+Web z `features` servera používa `zip`, `favorites`, `motion`, `camera`; `stats` zisťuje sám (`GET /api/stats`), `thumbFull`
 (HEIC/DNG nad 4096 px) a `stateSince` (`/api/state?since=`) zatiaľ nie.
 
