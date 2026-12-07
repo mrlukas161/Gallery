@@ -66,6 +66,16 @@
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
+            <!-- zvuk spúšte: podľa telefónu / vypnutý -->
+            <ImageView
+                android:id="@+id/sphere_sound"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/sfera_c_sound_phone"
+                android:padding="12dp"
+                android:src="@drawable/ic_vector_speaker_on" />
+
             <ImageView
                 android:id="@+id/sphere_more"
                 android:layout_width="48dp"
@@ -150,7 +160,7 @@
                 android:visibility="invisible" />
         </LinearLayout>
 
-        <!-- hustota bodov a zámok expozície -->
+        <!-- hustota bodov a zámok expozície a ostrenia -->
         <LinearLayout
             android:id="@+id/sphere_options_density"
             android:layout_width="match_parent"
@@ -186,16 +196,15 @@
                 android:text="@string/sfera_c_density_detailed"
                 android:textSize="14sp" />
 
-            <View
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
             <androidx.appcompat.widget.SwitchCompat
                 android:id="@+id/sphere_lock_exposure"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
                 android:checked="true"
+                android:gravity="end|center_vertical"
+                android:maxLines="2"
                 android:text="@string/sfera_c_lock_exposure"
                 android:textColor="@android:color/white"
                 android:textSize="14sp" />

@@ -24,6 +24,8 @@ import android.view.Surface
 import android.view.View
 import android.view.WindowManager
 import android.widget.PopupMenu
+import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,9 +37,11 @@ import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.ZoomState
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
@@ -48,6 +52,9 @@ import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.Observer
 import org.fossify.commons.extensions.formatSize
+import org.fossify.commons.extensions.getAlertDialogBuilder
+import org.fossify.commons.extensions.getProperTextColor
+import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.extensions.viewBinding
 import org.fossify.gallery.helpers.ShutterSound
 import org.fossify.gallery.BuildConfig
@@ -114,6 +121,15 @@ class SphereCaptureActivity : SimpleActivity() {
     @Volatile
     private var at1xFocalMm: Double? = null
 
+    // diagnostika do relácie: posledný výsledok náhľadu a výsledok samotného záberu
+    @Volatile
+    private var lastPreviewResult: CaptureResult? = null
+
+    @Volatile
+    private var lastStillResult: CaptureResult? = null
+    private var previewAtShutter: CaptureResult? = null
+    private var cameraId: String? = null
+
     private val zoomObserver = Observer<ZoomState> { zs ->
         if (!zoomInit) onZoomReady(zs) else gate.zoomObserved(zs.zoomRatio.toDouble())?.let { applyZoom(it) }
     }
@@ -125,7 +141,18 @@ class SphereCaptureActivity : SimpleActivity() {
             request: CaptureRequest,
             result: TotalCaptureResult,
         ) {
-            onCaptureResult(result)
+            if (SphereShotReader.isStill(request)) lastStillResult = result else onCaptureResult(result)
+        }
+    }
+
+    // výsledky samotných záberov (session callback na ImageCapture); náhľad spracúva resultCallback
+    private val stillCallback = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(
+            session: CameraCaptureSession,
+            request: CaptureRequest,
+            result: TotalCaptureResult,
+        ) {
+            if (SphereShotReader.isStill(request)) lastStillResult = result
         }
     }
     private val streamObserver = Observer<PreviewView.StreamState> { s ->
@@ -141,6 +168,9 @@ class SphereCaptureActivity : SimpleActivity() {
     private var lens = SphereLens(1.0, LensFov.ASSUMED.hDeg, LensFov.ASSUMED.vDeg, 0, 0, "assumed")
     private var headingDeg: Double? = null
     private var exposureLocked = false
+
+    // ostrenie zamknuté spolu s expozíciou (aj po návrate z pozadia sa obnoví)
+    private var focusLocked = false
     private var startedMs = 0L
 
     @Volatile
@@ -153,6 +183,7 @@ class SphereCaptureActivity : SimpleActivity() {
     private var bindAttempts = 0
 
     private var sound: ShutterSound? = null
+    private var soundOn = true // „podľa telefónu"; false = vypnutý (prefs galeria_sfera)
 
     // výsledok
     private var resultDir: File? = null
@@ -196,6 +227,8 @@ class SphereCaptureActivity : SimpleActivity() {
         lensKey = prefs().getString(PREF_LENS, null) ?: SphereLenses.KEY_MAIN
         density = SphereDensity.values().firstOrNull { it.name == prefs().getString(PREF_DENSITY, null) }
             ?: SphereDensity.STANDARD
+        soundOn = !prefs().getBoolean(PREF_SOUND_OFF, false)
+        updateSoundButton()
         setupClicks()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = onClosePressed()
@@ -248,6 +281,7 @@ class SphereCaptureActivity : SimpleActivity() {
 
     private fun setupClicks() {
         binding.sphereClose.setOnClickListener { onClosePressed() }
+        binding.sphereSound.setOnClickListener { toggleSound() }
         binding.sphereShutter.setOnClickListener { onShutter() }
         binding.sphereUndo.setOnClickListener { onUndo() }
         binding.sphereDone.setOnClickListener { onDonePressed() }
@@ -276,6 +310,44 @@ class SphereCaptureActivity : SimpleActivity() {
 
     private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
 
+    /** Zvuk spúšte: „podľa telefónu" (tichý a vibračný režim = bez zvuku) alebo vypnutý. */
+    private fun toggleSound() {
+        soundOn = !soundOn
+        prefs().edit().putBoolean(PREF_SOUND_OFF, !soundOn).apply()
+        updateSoundButton()
+        val msg = if (soundOn) R.string.sfera_c_sound_phone else R.string.sfera_c_sound_off
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun updateSoundButton() {
+        val b = binding.sphereSound
+        b.setImageResource(if (soundOn) R.drawable.ic_vector_speaker_on else R.drawable.ic_vector_speaker_off)
+        b.contentDescription = getString(if (soundOn) R.string.sfera_c_sound_phone else R.string.sfera_c_sound_off)
+    }
+
+    /**
+     * Dialóg podľa pravidiel projektu (getAlertDialogBuilder + setupDialogStuff): pozadie, text aj tlačidlá
+     * majú farby témy appky, takže je čitateľný aj nad zámerne čiernou obrazovkou snímania.
+     */
+    private fun showSferaDialog(
+        titleId: Int,
+        message: String,
+        cancelable: Boolean = true,
+        configure: AlertDialog.Builder.() -> Unit,
+    ) {
+        if (isDestroyed || isFinishing) return
+        val pad = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.activity_margin)
+        val text = TextView(this).apply {
+            this.text = message
+            setTextColor(getProperTextColor())
+            setPadding(pad, pad, pad, 0)
+        }
+        val scroll = ScrollView(this).apply { addView(text) }
+        val builder = getAlertDialogBuilder().setCancelable(cancelable)
+        builder.configure()
+        setupDialogStuff(scroll, builder, titleId, cancelOnTouchOutside = cancelable)
+    }
+
     private fun lensViews() = listOf(
         binding.sphereLensUw to SphereLenses.KEY_UW,
         binding.sphereLensMain to SphereLenses.KEY_MAIN,
@@ -299,15 +371,17 @@ class SphereCaptureActivity : SimpleActivity() {
             return
         }
         if (frames.isNotEmpty()) {
-            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(R.string.sfera_c_discard_title)
-                .setMessage(getString(R.string.sfera_c_discard_message, frames.size))
-                .setPositiveButton(R.string.sfera_c_discard_yes) { _, _ ->
+            // od 2 záberov sa dá zložiť aj neúplná guľa
+            val canStitch = frames.size >= 2
+            val msg = if (canStitch) R.string.sfera_c_discard_message_stitch else R.string.sfera_c_discard_message
+            showSferaDialog(R.string.sfera_c_discard_title, getString(msg, frames.size)) {
+                setPositiveButton(R.string.sfera_c_discard_yes) { _, _ ->
                     sessionDir?.let { d -> worker.execute { SphereStore.delete(d) } }
                     finish()
                 }
-                .setNegativeButton(R.string.sfera_c_discard_no, null)
-                .show()
+                setNegativeButton(R.string.sfera_c_discard_no, null)
+                if (canStitch) setNeutralButton(R.string.sfera_c_discard_stitch) { _, _ -> stitchWhenIdle() }
+            }
         } else {
             sessionDir?.let { SphereStore.delete(it) }
             finish()
@@ -350,15 +424,19 @@ class SphereCaptureActivity : SimpleActivity() {
     private fun onDonePressed() {
         if (busy || frames.size < 2) return
         if (!guide.horizonComplete && !guide.isComplete) {
-            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(R.string.sfera_c_partial_title)
-                .setMessage(R.string.sfera_c_partial_message)
-                .setPositiveButton(R.string.sfera_c_partial_yes) { _, _ -> finishSession() }
-                .setNegativeButton(R.string.sfera_c_partial_no, null)
-                .show()
+            showSferaDialog(R.string.sfera_c_partial_title, getString(R.string.sfera_c_partial_message)) {
+                setPositiveButton(R.string.sfera_c_partial_yes) { _, _ -> stitchWhenIdle() }
+                setNegativeButton(R.string.sfera_c_partial_no, null)
+            }
         } else {
             finishSession()
         }
+    }
+
+    /** Zložiť, čo je nasnímané; ak sa práve ukladá záber (aj automatický počas dialógu), počká sa naň. */
+    private fun stitchWhenIdle() {
+        if (isDestroyed || mode != Mode.CAPTURE) return
+        if (busy) handler.postDelayed({ stitchWhenIdle() }, STITCH_WAIT_MS) else finishSession()
     }
 
     // ---------------------------------------------------------------- povolenia a štart kamery
@@ -372,13 +450,10 @@ class SphereCaptureActivity : SimpleActivity() {
             cameraPermission.launch(Manifest.permission.CAMERA)
             return
         }
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(R.string.sfera_c_perm_title)
-            .setMessage(R.string.sfera_c_perm_message)
-            .setCancelable(false)
-            .setPositiveButton(R.string.sfera_c_perm_ok) { _, _ -> cameraPermission.launch(Manifest.permission.CAMERA) }
-            .setNegativeButton(R.string.sfera_c_perm_cancel) { _, _ -> finish() }
-            .show()
+        showSferaDialog(R.string.sfera_c_perm_title, getString(R.string.sfera_c_perm_message), cancelable = false) {
+            setPositiveButton(R.string.sfera_c_perm_ok) { _, _ -> cameraPermission.launch(Manifest.permission.CAMERA) }
+            setNegativeButton(R.string.sfera_c_perm_cancel) { _, _ -> finish() }
+        }
     }
 
     private fun onCameraPermitted() {
@@ -408,11 +483,9 @@ class SphereCaptureActivity : SimpleActivity() {
             if (found != null) runOnUiThread {
                 if (isFinishing || isDestroyed || frames.isNotEmpty()) return@runOnUiThread
                 val (dir, session) = found
-                AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                    .setTitle(R.string.sfera_c_resume_title)
-                    .setMessage(R.string.sfera_c_resume_message)
-                    .setCancelable(false)
-                    .setPositiveButton(getString(R.string.sfera_c_resume_stitch, session.frames.size)) { _, _ ->
+                val msg = getString(R.string.sfera_c_resume_message)
+                showSferaDialog(R.string.sfera_c_resume_title, msg, cancelable = false) {
+                    setPositiveButton(getString(R.string.sfera_c_resume_stitch, session.frames.size)) { _, _ ->
                         worker.execute {
                             try {
                                 session.copy(finished = true).save(dir)
@@ -421,16 +494,18 @@ class SphereCaptureActivity : SimpleActivity() {
                             runOnUiThread { startStitching(dir) }
                         }
                     }
-                    .setNegativeButton(R.string.sfera_c_resume_discard) { _, _ ->
+                    setNegativeButton(R.string.sfera_c_resume_discard) { _, _ ->
                         worker.execute { SphereStore.delete(dir) }
                     }
-                    .setNeutralButton(R.string.sfera_c_resume_new, null)
-                    .show()
+                    setNeutralButton(R.string.sfera_c_resume_new, null)
+                }
             }
         }
     }
 
     private fun startCamera() {
+        // zvuk načítať vopred, inak sa prvý zvuk spúšte môže stratiť alebo oneskoriť
+        if (sound == null) sound = ShutterSound(this).also { it.load() }
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
             try {
@@ -469,7 +544,7 @@ class SphereCaptureActivity : SimpleActivity() {
         Camera2Interop.Extender(pvb).setSessionCaptureCallback(resultCallback)
         val pv = pvb.build()
         pv.surfaceProvider = binding.spherePreview.surfaceProvider
-        val ic = ImageCapture.Builder()
+        val icb = ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
             .setJpegQuality(95)
             .setTargetRotation(Surface.ROTATION_0)
@@ -483,7 +558,9 @@ class SphereCaptureActivity : SimpleActivity() {
                     )
                     .build()
             )
-            .build()
+        // diagnostika: výsledok samotného záberu (ohnisko, výrez, expozícia, ostrenie)
+        Camera2Interop.Extender(icb).setSessionCaptureCallback(stillCallback)
+        val ic = icb.build()
         preview = pv
         imageCapture = ic
         val cam = p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, pv, ic)
@@ -543,7 +620,8 @@ class SphereCaptureActivity : SimpleActivity() {
             handler.removeCallbacks(relockRunnable)
             if (exposureLocked) setAeAwbLock(false) // zamkne sa znova, až sa expozícia ustáli
             zoomRetries = 0
-            applyZoom(gate.cameraOpened(exposureLocked))
+            // CameraX pri odpojení zruší aj zámok ostrenia: obnoví sa spolu s expozíciou
+            applyZoom(gate.cameraOpened(exposureLocked || focusLocked))
         }
         cameraOpen = open
     }
@@ -583,12 +661,14 @@ class SphereCaptureActivity : SimpleActivity() {
 
     private fun relockExposure() {
         if (isDestroyed || !gate.relockPending || !gate.zoomConfirmed) return
-        exposureLocked = setAeAwbLock(true)
+        if (exposureLocked) exposureLocked = setAeAwbLock(true)
+        if (focusLocked) lockFocus()
         gate.relocked()
     }
 
     /** Vlákno kamery: expozičný čas a (raz) objektív aktívny pri priblížení 1,0. */
     private fun onCaptureResult(r: CaptureResult) {
+        lastPreviewResult = r
         r.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.let { exposureNs = it }
         if (at1xFocalMm != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val zoom = r.get(CaptureResult.CONTROL_ZOOM_RATIO) ?: return
@@ -639,6 +719,7 @@ class SphereCaptureActivity : SimpleActivity() {
         ids.addAll(physical)
         backCams = ids.mapNotNull { camSpec(cm, it, it in physical) }
         logicalCam = backCams.firstOrNull { it.id == logicalId }
+        cameraId = logicalId
     }
 
     private fun camSpec(cm: CameraManager, id: String, physicalOfBack: Boolean): CamSpec? = try {
@@ -714,12 +795,15 @@ class SphereCaptureActivity : SimpleActivity() {
         val dir = ensureSessionDir()
         val file = File(dir, "f_%03d.jpg".format(frames.size))
         var shutterR = curR
+        lastStillResult = null
+        previewAtShutter = lastPreviewResult
         guide.onCaptureStarted(shutterR, SystemClock.elapsedRealtime())
         val options = ImageCapture.OutputFileOptions.Builder(file).build()
         ic.takePicture(options, ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
             override fun onCaptureStarted() {
                 // okamih spúšte: natočenie sa uloží k záberu
                 shutterR = curR
+                previewAtShutter = lastPreviewResult
                 guide.onCaptureStarted(shutterR, SystemClock.elapsedRealtime())
                 feedback()
             }
@@ -738,11 +822,22 @@ class SphereCaptureActivity : SimpleActivity() {
         })
     }
 
+    /** Potvrdenie záberu: zvuk podľa telefónu a voľby; bez zvuku hmatovo (CONFIRM) a bliknutím krúžku. */
     private fun feedback() {
         try {
-            binding.sphereGuide.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             if (sound == null) sound = ShutterSound(this)
-            sound?.play()
+            val v = binding.sphereGuide
+            if (sound?.play(soundOn) == true) {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            } else {
+                val haptic = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    HapticFeedbackConstants.CONFIRM
+                } else {
+                    HapticFeedbackConstants.VIRTUAL_KEY
+                }
+                v.performHapticFeedback(haptic)
+                v.flash()
+            }
         } catch (_: Throwable) {
         }
     }
@@ -771,7 +866,9 @@ class SphereCaptureActivity : SimpleActivity() {
         } else {
             guide.markCaptured(target)
         }
-        frames.add(SphereFrame(file.name, frameTarget, System.currentTimeMillis(), shutterR, moved))
+        val shot = SphereShotReader.read(lastStillResult, SphereShotReader.SOURCE_STILL)
+            ?: SphereShotReader.read(previewAtShutter, SphereShotReader.SOURCE_PREVIEW)
+        frames.add(SphereFrame(file.name, frameTarget, System.currentTimeMillis(), shutterR, moved, shot))
         saveSession(false)
         addThumb(file, shutterR)
         busy = false
@@ -814,19 +911,54 @@ class SphereCaptureActivity : SimpleActivity() {
                 frames = frames.toList(),
                 startedMs = startedMs,
                 finished = finished,
+                camera = cameraDiag(),
             ).save(d)
         } catch (e: Throwable) {
             Toast.makeText(this, R.string.sfera_c_save_failed, Toast.LENGTH_SHORT).show()
         }
     }
 
+    /** Diagnostika fotoaparátu do relácie; zlyhanie nesmie ovplyvniť snímanie. */
+    private fun cameraDiag() = try {
+        SphereLenses.cameraDiag(cameraId, backCams, lensKey, lens.zoomRatio, density.name, guide.total)
+    } catch (_: Exception) {
+        null
+    }
+
     private fun lockExposure() {
         if (!binding.sphereLockExposure.isChecked) return
         exposureLocked = setAeAwbLock(true)
+        lockFocus()
+    }
+
+    /**
+     * Zámok ostrenia v strede záberu (len AF, bez automatického zrušenia), aby sa ostrosť a ohnisko medzi
+     * zábermi nemenili. Ak to kamera nevie alebo zlyhá, sníma sa ďalej bez neho.
+     */
+    private fun lockFocus() {
+        val c = camera ?: return
+        try {
+            val point = SurfaceOrientedMeteringPointFactory(1f, 1f).createPoint(CENTER, CENTER)
+            val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF).disableAutoCancel().build()
+            if (!c.cameraInfo.isFocusMeteringSupported(action)) return
+            c.cameraControl.startFocusAndMetering(action)
+            focusLocked = true
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun unlockFocus() {
+        if (!focusLocked) return
+        focusLocked = false
+        try {
+            camera?.cameraControl?.cancelFocusAndMetering()
+        } catch (_: Exception) {
+        }
     }
 
     @androidx.annotation.OptIn(markerClass = [androidx.camera.camera2.interop.ExperimentalCamera2Interop::class])
     private fun unlockExposure() {
+        unlockFocus()
         if (!exposureLocked) return
         try {
             camera?.let { Camera2CameraControl.from(it.cameraControl).clearCaptureRequestOptions() }
@@ -1158,6 +1290,7 @@ class SphereCaptureActivity : SimpleActivity() {
         resultDir = null
         headingDeg = null
         exposureLocked = false
+        focusLocked = false
         busy = false
         lastState = null
         thumbShownFor = null
@@ -1179,39 +1312,43 @@ class SphereCaptureActivity : SimpleActivity() {
             val size = dirs.sumOf { SphereStore.sizeOf(it) }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                val b = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(R.string.sfera_c_sources_title)
-                if (dirs.isEmpty()) {
-                    b.setMessage(R.string.sfera_c_sources_empty)
+                val msg = if (dirs.isEmpty()) {
+                    getString(R.string.sfera_c_sources_empty)
                 } else {
-                    b.setMessage(getString(R.string.sfera_c_sources_message, dirs.size, size.formatSize()))
-                    b.setPositiveButton(R.string.sfera_c_sources_delete_all) { _, _ -> confirmDeleteSources(size) }
+                    getString(R.string.sfera_c_sources_message, dirs.size, size.formatSize())
                 }
-                b.setNegativeButton(R.string.sfera_c_sources_close, null).show()
+                showSferaDialog(R.string.sfera_c_sources_title, msg) {
+                    if (dirs.isNotEmpty()) {
+                        setPositiveButton(R.string.sfera_c_sources_delete_all) { _, _ -> confirmDeleteSources(size) }
+                    }
+                    setNegativeButton(R.string.sfera_c_sources_close, null)
+                }
             }
         }
     }
 
     private fun confirmDeleteSources(size: Long) {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setMessage(getString(R.string.sfera_c_sources_confirm, size.formatSize()))
-            .setPositiveButton(R.string.sfera_c_yes) { _, _ ->
+        showSferaDialog(0, getString(R.string.sfera_c_sources_confirm, size.formatSize())) {
+            setPositiveButton(R.string.sfera_c_yes) { _, _ ->
                 val keep = HashSet<String>()
                 sessionDir?.let { keep.add(it.absolutePath) }
                 (SphereStitchService.state as? SphereStitchService.State.Running)
                     ?.let { keep.add(File(it.dir).absolutePath) }
+                val ctx = this@SphereCaptureActivity
                 worker.execute {
-                    SphereStore.deleteAll(this, keep)
-                    runOnUiThread { Toast.makeText(this, R.string.sfera_c_sources_deleted, Toast.LENGTH_SHORT).show() }
+                    SphereStore.deleteAll(ctx, keep)
+                    runOnUiThread { Toast.makeText(ctx, R.string.sfera_c_sources_deleted, Toast.LENGTH_SHORT).show() }
                 }
             }
-            .setNegativeButton(R.string.sfera_c_no, null)
-            .show()
+            setNegativeButton(R.string.sfera_c_no, null)
+        }
     }
 
     companion object {
         const val EXTRA_SHOW_RESULT = "show_result"
         private const val PREFS = "galeria_sfera"
-        private const val PREF_TIPS = "tips_shown"
+        private const val PREF_TIPS = "tips_shown_2" // nová rada o otáčaní okolo jedného miesta
+        private const val PREF_SOUND_OFF = "sound_off"
         private const val PREF_NOTIF_ASKED = "notif_asked"
         private const val PREF_LENS = "lens"
         private const val PREF_DENSITY = "density"
@@ -1221,5 +1358,7 @@ class SphereCaptureActivity : SimpleActivity() {
         private const val NS_PER_S = 1e9
         private const val LONG_ZOOM = 1.95
         private const val LONG_COLOR = "#FFFFC107"
+        private const val STITCH_WAIT_MS = 200L
+        private const val CENTER = 0.5f
     }
 }

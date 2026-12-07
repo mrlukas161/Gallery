@@ -101,6 +101,23 @@ class SphereLensesTest {
     // ---- CameraGate (B2) ----
 
     @Test
+    fun cameraDiagKeepsAllBackCameras() {
+        val d = SphereLenses.cameraDiag("0", cams, SphereLenses.KEY_UW, 0.6, "DETAILED", 39)
+        assertEquals("0", d.cameraId)
+        assertEquals(listOf("0", "2", "3", "4"), d.backCameras.map { it.id })
+        val l = d.backCameras.first()
+        assertTrue(l.logical)
+        assertEquals(2.2, l.focalMm, 1e-9)
+        assertEquals(9.8, l.sensorWmm, 1e-9)
+        assertEquals(7.35, l.sensorHmm, 1e-9)
+        assertFalse(d.backCameras[1].logical)
+        assertEquals(SphereLenses.KEY_UW, d.lensChip)
+        assertEquals(0.6, d.zoomRatio!!, 1e-9)
+        assertEquals("DETAILED", d.density)
+        assertEquals(39, d.targetCount)
+    }
+
+    @Test
     fun gateBlocksUntilZoomConfirmed() {
         val g = CameraGate()
         val t = g.requestZoom(0.6)

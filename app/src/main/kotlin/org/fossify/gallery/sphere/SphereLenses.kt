@@ -1,5 +1,7 @@
 package org.fossify.gallery.sphere
 
+import org.fossify.gallery.spherecore.SphereCamSpec
+import org.fossify.gallery.spherecore.SphereCameraDiag
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.tan
@@ -114,6 +116,23 @@ object SphereLenses {
         val frac = tenths % LABEL_STEPS.toLong()
         return if (frac == 0L) "$whole×" else "$whole,$frac×"
     }
+
+    /** Diagnostika fotoaparátu do relácie: použitá kamera, zadné kamery, zvolený čip, priblíženie a body. */
+    fun cameraDiag(
+        cameraId: String?,
+        cams: List<CamSpec>,
+        chipKey: String,
+        zoom: Double,
+        density: String,
+        targets: Int,
+    ): SphereCameraDiag = SphereCameraDiag(
+        cameraId = cameraId,
+        backCameras = cams.map { SphereCamSpec(it.id, it.focalMm, it.sensorWmm, it.sensorHmm, it.logical) },
+        lensChip = chipKey,
+        zoomRatio = zoom,
+        density = density,
+        targetCount = targets,
+    )
 
     /** Odhad dĺžky snímania v celých minútach (aspoň 1). */
     fun estimateMinutes(targets: Int): Int =

@@ -9,6 +9,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
 import org.fossify.gallery.spherecore.Mat3
@@ -33,6 +34,7 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
     private var vFov = 73.0
     private var aspect = 3.0 / 4.0 // šírka / výška zobrazeného obrazu (na výšku)
     private val thumbs = ArrayList<Thumb>()
+    private var flashUntil = 0L // bliknutie krúžku po zábere bez zvuku
 
     private val rect = RectF()
     private val out = DoubleArray(3)
@@ -82,6 +84,12 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
     fun update(r: Mat3, s: GuideState?) {
         rCw = r
         state = s
+        postInvalidateOnAnimation()
+    }
+
+    /** Krátke bliknutie krúžku cieľa: viditeľné potvrdenie záberu, keď zvuk spúšte nezaznie. */
+    fun flash() {
+        flashUntil = SystemClock.uptimeMillis() + FLASH_MS
         postInvalidateOnAnimation()
     }
 
@@ -255,7 +263,13 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
     private fun drawReticle(canvas: Canvas, st: GuideState?, cx: Float, cy: Float) {
         val r = 28f * dp
         val aligned = st?.aligned == true
-        ringPaint.color = if (aligned) Color.parseColor("#FF4CD964") else Color.WHITE
+        val flashing = SystemClock.uptimeMillis() < flashUntil
+        if (flashing) {
+            fillPaint.color = FLASH_FILL
+            canvas.drawCircle(cx, cy, r, fillPaint)
+            postInvalidateOnAnimation() // po skončení bliknutia sa krúžok prekreslí späť
+        }
+        ringPaint.color = if (aligned || flashing) Color.parseColor("#FF4CD964") else Color.WHITE
         canvas.drawCircle(cx, cy, r, ringPaint)
         fillPaint.color = ringPaint.color
         canvas.drawCircle(cx, cy, 2.5f * dp, fillPaint)
@@ -264,5 +278,10 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
             val rr = r + 7f * dp
             canvas.drawArc(cx - rr, cy - rr, cx + rr, cy + rr, -90f, 360f * p, false, arcPaint)
         }
+    }
+
+    private companion object {
+        const val FLASH_MS = 250L
+        const val FLASH_FILL = 0x994CD964.toInt() // zelená, 60 % krytie
     }
 }

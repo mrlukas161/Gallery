@@ -30,6 +30,8 @@ data class SphereFrame(
     val rCw: Mat3,
     /** O koľko stupňov sa mobil pohol počas expozície (kontrola ostrosti). */
     val movedDeg: Double = 0.0,
+    /** Diagnostika z výsledku snímania (voliteľná, pozri SphereDiagnostics.kt). */
+    val shot: SphereShotDiag? = null,
 )
 
 data class SphereSession(
@@ -45,6 +47,8 @@ data class SphereSession(
     val startedMs: Long = 0L,
     /** true = používateľ ukončil snímanie (aj predčasne); false = relácia je rozrobená. */
     val finished: Boolean = false,
+    /** Diagnostika fotoaparátu (voliteľná, pozri SphereDiagnostics.kt). */
+    val camera: SphereCameraDiag? = null,
 ) {
     fun toJson(): String {
         val o = JSONObject()
@@ -56,6 +60,7 @@ data class SphereSession(
         o.put("exposureLocked", exposureLocked)
         o.put("startedMs", startedMs)
         o.put("finished", finished)
+        camera?.let { o.put("camera", SphereDiagJson.camera(it)) }
         o.put(
             "lens", JSONObject()
                 .put("zoomRatio", lens.zoomRatio)
@@ -69,14 +74,14 @@ data class SphereSession(
         for (f in frames) {
             val r = JSONArray()
             for (v in f.rCw.m) r.put(v)
-            arr.put(
-                JSONObject()
-                    .put("file", f.file)
-                    .put("target", f.target)
-                    .put("timeMs", f.timeMs)
-                    .put("movedDeg", f.movedDeg)
-                    .put("r", r)
-            )
+            val fo = JSONObject()
+                .put("file", f.file)
+                .put("target", f.target)
+                .put("timeMs", f.timeMs)
+                .put("movedDeg", f.movedDeg)
+                .put("r", r)
+            f.shot?.let { fo.put("shot", SphereDiagJson.shot(it)) }
+            arr.put(fo)
         }
         o.put("frames", arr)
         return o.toString(1)
@@ -120,6 +125,7 @@ data class SphereSession(
                         timeMs = f.optLong("timeMs", 0L),
                         rCw = Mat3(DoubleArray(9) { r.getDouble(it) }),
                         movedDeg = f.optDouble("movedDeg", 0.0),
+                        shot = SphereDiagJson.shotOrNull(f.optJSONObject("shot")),
                     )
                 )
             }
@@ -133,6 +139,7 @@ data class SphereSession(
                 frames = frames,
                 startedMs = o.optLong("startedMs", 0L),
                 finished = o.optBoolean("finished", false),
+                camera = SphereDiagJson.cameraOrNull(o.optJSONObject("camera")),
             )
         }
 
