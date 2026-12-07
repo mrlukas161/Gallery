@@ -16,3 +16,11 @@
 - Texty zlúčené ako 8f75c042d (kontrola prekrytí: 163 prekrytí, 45 slovenských súborov, 0 nálezov).
 - Ešte sa zlúči: línia „brana1" (vetva fix068b-brana1; opravy nálezov sfera-1, sfera-2, sfera-3 a rodina-1 z prvej časti
   záverečnej kontroly, zoznam v zadania/nalezy-brana1.json).
+
+- f034c5723 (lokálne, overuje sa): zlúčená línia „brana1" (Sféra len 0,6× a 1×, ochrana skladanej relácie, pravdivá
+  hláška o pamäti, skladač: príznaky v bajtoch + rozpočet + poistka pri prelínaní, skúšobná kópia bez siete rodinného
+  prepojenia). Kontrola línie bez nálezov.
+- Beží línia „brana2" (wf_070f0730-38a): 5 nálezov časti A krížovej kontroly (vysledok-brana-a.json) –
+  oznámenie o limite pravdivé aj pri vypnutom automatickom spracovaní, „Zastaviť" počas sťahovania modelu nie je chyba,
+  vypnutie automatického spracovania zastaví automatický beh, „Slovo nepoznám" sa neukáže nad presnými zhodami,
+  jedna veľkosť viacjazyčného modelu (~540 MB). Tieto body NEHLÁS ako nové nálezy, kým línia nie je zlúčená.

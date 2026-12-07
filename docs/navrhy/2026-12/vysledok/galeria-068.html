@@ -1,0 +1,847 @@
+<title>Galéria+ 0.68</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Rozloženie: jeden čítací stĺpec (najviac 44rem) zarovnaný vľavo. Poradie podľa toho, čo treba urobiť:
+   stav → čo potrebujem od teba → odpovede na otázky → čísla → rozhodnutia → novinky → skúšobný zoznam → čo príde.
+   Skúšobný zoznam sú riadky oddelené vlasovou linkou; výplň dostane len to, čo má stav. */
+:root{
+  --bg:#ffffff; --fg:#1a1c22; --mut:#5b6472; --card:#f4f6fa; --line:#e2e6ee;
+  --accent:#2e6ad1; --accent-ink:#ffffff;
+  --ok:#1f7a52; --ok-soft:#e6f4ec; --bad:#b3261e; --bad-soft:#fbe9e7; --warn:#8a5a10; --warn-soft:#fdf1dc;
+  --deemph:#7d8796;
+  --f-display:"Space Grotesk","Segoe UI",system-ui,sans-serif;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e0f13; --fg:#e9edf2; --mut:#9aa3b2; --card:#181a21; --line:#262a33;
+    --accent:#4c8dff; --accent-ink:#0e0f13;
+    --ok:#3ecf8e; --ok-soft:#12281f; --bad:#ff8a80; --bad-soft:#2d1614; --warn:#ffb25d; --warn-soft:#2b2010;
+    --deemph:#6b7484; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e0f13; --fg:#e9edf2; --mut:#9aa3b2; --card:#181a21; --line:#262a33;
+  --accent:#4c8dff; --accent-ink:#0e0f13;
+  --ok:#3ecf8e; --ok-soft:#12281f; --bad:#ff8a80; --bad-soft:#2d1614; --warn:#ffb25d; --warn-soft:#2b2010;
+  --deemph:#6b7484; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--fg);
+  font:400 16px/1.55 var(--f-body);
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:1.75rem 5rem;
+  -webkit-text-size-adjust:100%;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top, 0px);z-index:10;background:var(--bg)}
+.wrap{max-width:44rem;margin-inline:auto;display:flex;flex-direction:column;gap:3.25rem}
+h1,h2,h3,h4{font-family:var(--f-display);font-weight:600;margin:0;text-wrap:balance;letter-spacing:-0.01em}
+h1{font-size:clamp(2rem,7vw,2.75rem);line-height:1.05}
+h2{font-size:1.45rem;line-height:1.2}
+h3{font-size:1.08rem;line-height:1.3}
+p{margin:0}
+a{color:var(--accent)}
+.eyebrow{font:500 .78rem/1.2 var(--f-body);letter-spacing:.09em;text-transform:uppercase;color:var(--mut)}
+.mut{color:var(--mut)}
+.sec{display:flex;flex-direction:column;gap:1.1rem}
+.sec > .lead{color:var(--mut);max-width:38rem}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+
+/* hlavička */
+.top{display:flex;flex-direction:column;gap:.9rem}
+.top .ver{display:flex;align-items:baseline;gap:.75rem;flex-wrap:wrap}
+.top .kod{font:500 .85rem/1 var(--f-mono);color:var(--mut)}
+.top .lead{font-size:1.08rem;max-width:36rem}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:1px solid var(--line);margin:0}
+.facts > div{padding:.8rem .9rem .85rem 0;min-width:0}
+.facts > div + div{padding-left:.9rem;border-left:1px solid var(--line)}
+.facts dt{font:500 .74rem/1.2 var(--f-body);letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+.facts dd{margin:.3rem 0 0;font-weight:500;line-height:1.35}
+.facts dd small{display:block;font-weight:400;color:var(--mut);font-size:.84rem}
+@media (max-width:520px){
+  .facts{grid-template-columns:1fr}
+  .facts > div{padding:.7rem 0}
+  .facts > div + div{padding-left:0;border-left:0;border-top:1px solid var(--line)}
+}
+
+/* čo potrebujem od teba */
+.need{background:var(--card);border-radius:10px;padding:1.1rem 1.15rem 1.2rem;display:flex;flex-direction:column;gap:.8rem}
+.need ol{margin:0;padding-left:1.25rem;display:flex;flex-direction:column;gap:.55rem}
+.need li::marker{font-family:var(--f-display);font-weight:600;color:var(--accent)}
+.need b{font-weight:600}
+
+/* otázky a odpovede */
+.qa{display:flex;flex-direction:column}
+.qa > div{display:grid;grid-template-columns:minmax(0,13rem) minmax(0,1fr);gap:.4rem 1.5rem;padding:1.05rem 0;border-top:1px solid var(--line)}
+.qa > div:last-child{border-bottom:1px solid var(--line)}
+.qa .q{font-family:var(--f-display);font-weight:600;line-height:1.3}
+.qa .a{display:flex;flex-direction:column;gap:.5rem;min-width:0}
+@media (max-width:620px){.qa > div{grid-template-columns:1fr}}
+.pill{display:inline-flex;align-items:center;gap:.35rem;align-self:flex-start;font:500 .78rem/1 var(--f-body);padding:.32rem .55rem;border-radius:999px;white-space:nowrap}
+.pill svg{width:.85em;height:.85em;flex:none}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.part{background:var(--warn-soft);color:var(--warn)}
+
+/* čísla */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-block:1px solid var(--line)}
+.tile{padding:.9rem .9rem 1rem 0;min-width:0}
+.tile + .tile{padding-left:.9rem;border-left:1px solid var(--line)}
+.tile .lab{font-size:.84rem;color:var(--mut);line-height:1.3}
+.tile .val{font:600 2rem/1.1 var(--f-body);margin:.35rem 0 .2rem;letter-spacing:-0.02em}
+.tile .val .of{font-size:.5em;font-weight:500;color:var(--mut);letter-spacing:0}
+.tile .was{font-size:.84rem;color:var(--mut)}
+@media (max-width:620px){
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tile:nth-child(3){padding-left:0;border-left:0}
+  .tile:nth-child(n+3){border-top:1px solid var(--line)}
+}
+
+/* graf objektívov */
+.viz{margin:0;background:var(--card);border-radius:10px;padding:1.1rem 1.15rem 1rem;display:flex;flex-direction:column;gap:.9rem}
+.viz figcaption{display:flex;flex-direction:column;gap:.2rem}
+.viz .sub{font-size:.86rem;color:var(--mut)}
+.plot{position:relative;display:grid;grid-template-columns:5.6rem minmax(0,1fr);row-gap:.7rem;padding-top:1.6rem}
+.plot .lab{font-size:.86rem;line-height:1.2;align-self:center;padding-right:.5rem}
+.plot .lab small{display:block;color:var(--mut);font-size:.76rem}
+.plot .track{position:relative;height:24px;align-self:center;border-left:1px solid var(--deemph);outline:none}
+.plot .bar{position:absolute;inset:2px auto 2px 0;border-radius:0 4px 4px 0;background:var(--accent);transition:filter .15s}
+.plot .bar.off{background:var(--deemph)}
+.plot .track:hover .bar,.plot .track:focus-visible .bar{filter:brightness(1.12)}
+.plot .num{position:absolute;top:50%;transform:translateY(-50%);padding-left:.4rem;font:500 .86rem/1 var(--f-body);font-variant-numeric:tabular-nums;color:var(--fg)}
+.plot .grid{position:absolute;top:1.6rem;bottom:0;left:5.6rem;right:0;pointer-events:none}
+.plot .grid i{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+.plot .cap{position:absolute;top:0;bottom:0;width:2px;background:var(--fg)}
+.plot .caplab{position:absolute;top:-1.6rem;white-space:nowrap;font:500 .78rem/1.2 var(--f-body);color:var(--fg);padding-left:.4rem}
+.plot .tip{display:none;position:absolute;z-index:3;left:0;top:calc(100% + 6px);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.5rem .65rem;font-size:.8rem;line-height:1.35;width:max-content;max-width:min(17rem,70vw);box-shadow:0 6px 18px rgb(0 0 0 / .12)}
+.plot .tip b{display:block;font-size:.95rem}
+.plot .track:hover .tip,.plot .track:focus-visible .tip{display:block}
+.axis{display:grid;grid-template-columns:5.6rem minmax(0,1fr);font:400 .74rem/1 var(--f-body);color:var(--mut);font-variant-numeric:tabular-nums}
+.axis .ticks{position:relative;height:1rem}
+.axis .ticks span{position:absolute;top:0;transform:translateX(-50%)}
+.axis .ticks span:first-child{transform:none}
+.legend{display:flex;flex-wrap:wrap;gap:.35rem 1.1rem;list-style:none;margin:0;padding:0;font-size:.82rem;color:var(--mut)}
+.legend li{display:flex;align-items:center;gap:.4rem}
+.legend .sw{width:.8rem;height:.8rem;border-radius:2px;background:var(--accent);flex:none}
+.legend .sw.off{background:var(--deemph)}
+.legend .ln{width:2px;height:.95rem;background:var(--fg);flex:none}
+details.tab{font-size:.86rem}
+details.tab summary{cursor:pointer;color:var(--mut)}
+.tabwrap{overflow-x:auto;margin-top:.5rem}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:100%}
+th,td{text-align:left;padding:.35rem .9rem .35rem 0;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:500;color:var(--mut)}
+td.r,th.r{text-align:right}
+
+/* rozhodnutia */
+.dec{display:flex;flex-direction:column;gap:.9rem;margin:0;padding:0;list-style:none}
+.dec li{padding-left:1rem;border-left:2px solid var(--line)}
+.dec b{font-weight:600}
+
+/* novinky */
+.news{display:flex;flex-direction:column}
+.news details{border-top:1px solid var(--line)}
+.news details:last-child{border-bottom:1px solid var(--line)}
+.news summary{cursor:pointer;padding:.8rem 0;font-family:var(--f-display);font-weight:600;display:flex;justify-content:space-between;gap:1rem;list-style:none}
+.news summary::-webkit-details-marker{display:none}
+.news summary::after{content:"+";font-weight:500;color:var(--mut)}
+.news details[open] summary::after{content:"–"}
+.news ul{margin:0 0 1rem;padding-left:1.15rem;display:flex;flex-direction:column;gap:.45rem;max-width:40rem}
+
+/* skúšobný zoznam */
+.bar{position:sticky;top:env(safe-area-inset-top, 0px);z-index:5;background:var(--bg);padding:.6rem 0 .65rem;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:.55rem}
+.sum{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.sum .cnt{font-family:var(--f-display);font-weight:600}
+.sum .prob{color:var(--bad);font-weight:500}
+.meter{flex:1 1 8rem;min-width:6rem;height:6px;border-radius:3px;background:var(--line);overflow:hidden;display:flex}
+.meter i{display:block;height:100%}
+.meter .mo{background:var(--ok)}
+.meter .mb{background:var(--bad)}
+.chips{display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none;padding-bottom:1px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;font:500 .82rem/1 var(--f-body);padding:.45rem .7rem;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.note{font-size:.88rem;color:var(--mut)}
+.note.warn{color:var(--warn)}
+.grp{display:flex;flex-direction:column;gap:.2rem;margin-top:1.6rem}
+.grp > h3{display:flex;align-items:baseline;justify-content:space-between;gap:1rem}
+.grp > h3 small{font:400 .82rem/1 var(--f-body);color:var(--mut);white-space:nowrap}
+.grp > p{color:var(--mut);font-size:.9rem;max-width:38rem}
+.tests{list-style:none;margin:.4rem 0 0;padding:0}
+.t{padding:.95rem 0 1rem;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:.45rem}
+.t-head{display:flex;align-items:baseline;justify-content:space-between;gap:.75rem}
+.t-head h4{font-size:1rem;line-height:1.3}
+.kde{flex:none;font:500 .72rem/1 var(--f-body);letter-spacing:.04em;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:.25rem .5rem;white-space:nowrap}
+.t-how{font-size:.94rem}
+.t-exp{font-size:.94rem;color:var(--mut)}
+.t-exp b{color:var(--fg);font-weight:600}
+.t-act{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-top:.2rem}
+.b{display:inline-flex;align-items:center;gap:.4rem;font:500 .88rem/1 var(--f-body);padding:.55rem .8rem;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;min-height:2.4rem}
+.b svg{width:1em;height:1em;flex:none}
+.b:disabled{opacity:.5;cursor:default}
+.b.ok[aria-pressed="true"]{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.b.bad[aria-pressed="true"]{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.b.ghost{border-color:transparent;color:var(--mut);padding-inline:.4rem}
+.t-saved{font-size:.8rem;color:var(--mut);min-height:1em}
+.t-saved.err{color:var(--bad)}
+.t textarea{width:100%;min-height:4.2rem;resize:vertical;font:400 .94rem/1.45 var(--f-body);color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.6rem .7rem}
+.t.is-ok .t-head h4::after,.t.is-bad .t-head h4::after{font:500 .76rem/1 var(--f-body);margin-left:.5rem;padding:.2rem .45rem;border-radius:999px;vertical-align:middle;white-space:nowrap}
+.t.is-ok .t-head h4::after{content:"funguje";background:var(--ok-soft);color:var(--ok)}
+.t.is-bad .t-head h4::after{content:"problém";background:var(--bad-soft);color:var(--bad)}
+.empty{padding:1.5rem 0;color:var(--mut)}
+
+/* čo príde */
+.next{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem}
+.next > div{display:flex;flex-direction:column;gap:.4rem;min-width:0;border-top:2px solid var(--fg);padding-top:.7rem}
+.next .when{font:500 .76rem/1 var(--f-mono);color:var(--mut)}
+@media (max-width:620px){.next{grid-template-columns:1fr}}
+footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);padding-top:1rem}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+
+<div class="wrap">
+
+<header class="top">
+  <p class="eyebrow">Galéria+ · pred vydaním</p>
+  <div class="ver"><h1>Verzia 0.68.0</h1><span class="kod">kód 94 · vetva rel-0.68</span></div>
+  <p class="lead">Prešiel som appku od Sféry po hľadanie a opravy sú pripravené. V tvojom telefóne z toho ešte nie je nič: vydanie čaká na tvoje áno.</p>
+  <dl class="facts">
+    <div><dt>Opravy</dt><dd id="f-linie">10 okruhov zlúčených<small>každý prešiel nezávislou kontrolou</small></dd></div>
+    <div><dt>Automatické testy</dt><dd id="f-testy">1 000+ prešlo, 0 zlyhalo<small>vo verzii 0.67.4 ich bolo 692</small></dd></div>
+    <div><dt>Vydanie</dt><dd>čaká na teba<small>súhlas a zapnuté Actions na GitHube</small></dd></div>
+  </dl>
+</header>
+
+<section class="need" aria-labelledby="need-h">
+  <h2 id="need-h">Čo potrebujem od teba</h2>
+  <ol>
+    <li><b>Zapni GitHub Actions</b> v repozitári Gallery (Settings → Actions → General → „Allow all actions“ → Save). Bez nich sa vydanie nepostaví; ja ich zapnúť nemôžem.</li>
+    <li><b>Napíš „vydaj 0.68.0“</b>, keď budeš chcieť aktualizáciu ostrej appky. Dovtedy do hlavnej vetvy nič neposielam.</li>
+    <li><b>Vyskúšaj a odklikni</b> zoznam nižšie. Sféra a texty sa dajú skúšať hneď v skúšobnej kópii, zvyšok po aktualizácii.</li>
+  </ol>
+</section>
+
+<section class="sec" aria-labelledby="qa-h">
+  <h2 id="qa-h">Na čo si sa pýtal</h2>
+  <div class="qa">
+    <div>
+      <p class="q">Google mal viac bodov a fotky neboli roztiahnuté</p>
+      <div class="a">
+        <p>Roztiahnutie malo dve príčiny. Prehliadač ukazoval priširoký výrez (na výšku až 119°) a guľa sa skladala z ultraširokého objektívu s málo bodmi. Teraz sa fotí hlavným objektívom, bodov je približne 35 (Detailná 53) v pevných radoch, zábery sa viac prekrývajú, skladanie opraví zvyškové skreslenie objektívu a prehliadač drží 95° pozdĺž dlhšej strany displeja.</p>
+        <span class="pill ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>opravené v 0.68</span>
+      </div>
+    </div>
+    <div>
+      <p class="q">Chcem fotiť aj inými fotoaparátmi</p>
+      <div class="a">
+        <p>Na výber je 0,6× a 1×. Priblíženie 2× a tele je naprogramované, ale v 0.68 skryté: zložená guľa má strop šírky a ten prekročí už 1×, takže by pridali len čas (104 až 238 bodov namiesto približne 35). Vrátia sa spolu s väčším výstupom.</p>
+        <span class="pill part"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 2a6 6 0 010 12z" fill="currentColor"/></svg>časť teraz, zvyšok so Sférou HD</span>
+      </div>
+    </div>
+    <div>
+      <p class="q">Aký je limit veľkosti gule?</p>
+      <div class="a">
+        <p>Na tvojom telefóne 8192 × 4096 px (33,6 Mpx). Pri 6 až 10 GB pamäte je to 6144 px na šírku, inak 4096 px. Rovnaký strop má aj prehliadač. Graf nižšie ukazuje, koľko detailu zachytí každý objektív a koľko z neho guľa udrží.</p>
+        <span class="pill ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>zodpovedané</span>
+      </div>
+    </div>
+    <div>
+      <p class="q">Appka hlásila minutý limit</p>
+      <div class="a">
+        <p>Android 15 a novší dovolí appke pracovať na pozadí 6 hodín denne. Galéria+ to ukázala ako chybu. Teraz príde pokojné oznámenie „Spracovanie knižnice je pozastavené“ a po otvorení appky sa hneď pokračuje. Na nabíjačke sa spracúva aj so zhasnutou obrazovkou, takže väčšinu práce spraví cez noc. Najprv idú najnovšie fotky a hľadanie predmetov má prednosť pred textom na fotkách.</p>
+        <span class="pill ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>opravené v 0.68</span>
+      </div>
+    </div>
+    <div>
+      <p class="q">Hľadanie podľa predmetu nenájde mikroskop</p>
+      <div class="a">
+        <p>Model, ktorý fotky porovnáva s textom, rozumie po anglicky. Appka mala slovník s 345 slovami a nepoznala skloňované tvary, takže „mikroskop“ poslala modelu nepreložený. Nový slovník má 3 325 hesiel a rozumie tvarom ako „s mikroskopom“ či „slúchadiel“. Samostatný rozhodovací model na to netreba, väčší a presnejší model (SigLIP 2) je plán na 0.69.</p>
+        <span class="pill ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>opravené v 0.68</span>
+      </div>
+    </div>
+    <div>
+      <p class="q">Appka pôsobí nejednotne, veľa preklikov</p>
+      <div class="a">
+        <p>Prešiel som snímky 46 obrazoviek. V 0.68 sú zjednotené texty: appka všade tyká (vykalo 160 zdedených textov), používa rovnaké slová a názvy dáva do „…“. Prekliky rieši až prestavba navigácie na štyri karty dole (Fotky · Priečinky · Hľadať · Viac). Tá mení celú appku, preto ide do 0.69 a nie do opravnej verzie.</p>
+        <span class="pill part"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 2a6 6 0 010 12z" fill="currentColor"/></svg>texty teraz, navigácia v 0.69</span>
+      </div>
+    </div>
+    <div>
+      <p class="q">Nájdi nefunkčné funkcie a chyby</p>
+      <div class="a">
+        <p>Každý okruh opráv čítal ešte jeden nezávislý kontrolór a na konci prešla zlúčenú verziu krížová kontrola. Pribudla poistka: testy, ktoré otvoria 41 zo 43 obrazoviek, prejdú 17 položiek hlavnej ponuky a ťuknú na 88 riadkov Nastavení. Pád pri nich nenašli. Úvodná obrazovka sa zavrie sama a úpravu fotky test otvoriť nevie. Čo sa bez telefónu overiť nedá, je v zozname na vyskúšanie.</p>
+        <span class="pill ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>opravené v 0.68</span>
+      </div>
+    </div>
+    <div>
+      <p class="q">Sféra cvakala aj s vypnutým zvukom</p>
+      <div class="a">
+        <p>Na lište snímania je prepínač zvuku spúšte. V tichom režime alebo s vypnutým zvukom záber potvrdí krátke zavibrovanie a bliknutie krúžku.</p>
+        <span class="pill ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>opravené v 0.68</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="num-h">
+  <h2 id="num-h">V číslach</h2>
+  <div class="tiles">
+    <div class="tile"><p class="lab">Hľadanie predmetov po slovensky</p><p class="val">0,84</p><p class="was">predtým 0,15</p></div>
+    <div class="tile"><p class="lab">Skloňované tvary</p><p class="val">0,84</p><p class="was">predtým 0,03</p></div>
+    <div class="tile"><p class="lab">Hesiel v slovníku</p><p class="val">3 325</p><p class="was">predtým 345</p></div>
+    <div class="tile"><p class="lab">Obrazoviek otváraných testom</p><p class="val">41 <span class="of">zo 43</span></p><p class="was">predtým 0</p></div>
+  </div>
+  <p class="note">Hľadanie je merané ako priemerná presnosť (mAP, 1 = všetko správne hore) na skúšobnej sade fotiek predmetov: 60 názvov a 105 skloňovaných tvarov. Nová hodnota je rovnaká, akú dá ten istý model na anglický dopyt.</p>
+
+  <figure class="viz" aria-labelledby="viz-t">
+    <figcaption>
+      <h3 id="viz-t">Detail objektívu a strop zloženej gule</h3>
+      <p class="sub">pixely na jeden stupeň záberu (px/°), fotoaparáty Xiaomi 15</p>
+    </figcaption>
+    <div class="plot" id="plot"></div>
+    <div class="axis"><span></span><div class="ticks" id="ticks"></div></div>
+    <ul class="legend">
+      <li><span class="sw"></span>na výber v 0.68</li>
+      <li><span class="sw off"></span>skryté do Sféry HD</li>
+      <li><span class="ln"></span>strop gule 8192 px</li>
+    </ul>
+    <details class="tab">
+      <summary>Hodnoty v tabuľke</summary>
+      <div class="tabwrap"><table>
+        <thead><tr><th>Objektív</th><th class="r">px/°</th><th class="r">Šírka gule bez stropu</th><th>V 0.68</th></tr></thead>
+        <tbody id="viz-rows"></tbody>
+      </table></div>
+    </details>
+    <p class="note">Všetko napravo od čiary sa pri skladaní zahodí. Už ultraširoký objektív zachytí viac, než guľa udrží. Preto 2× a tele dávajú zmysel až s väčším výstupom.</p>
+  </figure>
+</section>
+
+<section class="sec" aria-labelledby="dec-h">
+  <h2 id="dec-h">Rozhodnutia, ktoré som spravil</h2>
+  <p class="lead">Ak s niektorým nesúhlasíš, napíš. Dá sa zmeniť.</p>
+  <ul class="dec">
+    <li><b>Sféra v 0.68 ponúka len 0,6× a 1×.</b> Krížová kontrola našla, že pri 2× a tele (104 až 238 záberov) by sa skladanie nemuselo zmestiť do pamäte a guľa by po dlhom snímaní skončila chybou. Pamäť skladania som znížil, ale kým guľa nemá väčší výstup, dlhšie objektívy pridajú len čas.</li>
+    <li><b>Skúšobná kópia sa neprepája s iným telefónom.</b> Zmeny osôb zo skúšania by sa natrvalo zapísali do ostrej Galérie+ na manželkinom telefóne.</li>
+    <li><b>Väčší model hľadania až v 0.69.</b> Slovník vyriešil to, čo ti vadilo. Výmena modelu znamená prepočítať celú knižnicu a patrí k veľkej verzii.</li>
+    <li><b>Prestavba navigácie až v 0.69.</b> Plán je hotový a rozdelený na kroky, ale do opravnej verzie je priveľký zásah.</li>
+    <li><b>Poistka pred každým ďalším vydaním.</b> Testy, ktoré spustia každú obrazovku, odteraz bežia pri každej zmene.</li>
+  </ul>
+</section>
+
+<section class="sec" aria-labelledby="news-h">
+  <h2 id="news-h">Čo je nové</h2>
+  <div class="news" id="news"></div>
+</section>
+
+<section class="sec" aria-labelledby="test-h">
+  <h2 id="test-h">Vyskúšaj v telefóne</h2>
+  <p class="lead">Toto sa bez telefónu overiť nedá. Pri každej položke ťukni na „Funguje“ alebo „Problém“ a pokojne pripíš, čo sa stalo. Výsledky vidím aj ja, stačí mi napísať „pozri zoznam“.</p>
+  <p class="note" id="db-note" role="status">Načítavam uložené výsledky…</p>
+  <div class="bar">
+    <div class="sum">
+      <span class="cnt" id="s-cnt">0 z 0 vyskúšaných</span>
+      <span class="prob" id="s-prob" hidden></span>
+      <div class="meter" aria-hidden="true"><i class="mo" id="m-ok" style="width:0"></i><i class="mb" id="m-bad" style="width:0"></i></div>
+    </div>
+    <div class="chips" role="group" aria-label="Filter položiek">
+      <button class="chip" type="button" data-f="vsetko" aria-pressed="true">Všetko</button>
+      <button class="chip" type="button" data-f="kopia" aria-pressed="false">V skúšobnej kópii</button>
+      <button class="chip" type="button" data-f="ostra" aria-pressed="false">Po aktualizácii</button>
+      <button class="chip" type="button" data-f="zvysok" aria-pressed="false">Nevyskúšané</button>
+      <button class="chip" type="button" data-f="problem" aria-pressed="false">Problémy</button>
+    </div>
+  </div>
+  <div id="groups"></div>
+  <p class="empty" id="empty" hidden>Tomuto filtru nič nezodpovedá.</p>
+</section>
+
+<section class="sec" aria-labelledby="next-h">
+  <h2 id="next-h">Čo príde potom</h2>
+  <div class="next">
+    <div><span class="when">0.69</span><h3>Štyri karty dole</h3><p>Fotky · Priečinky · Hľadať · Viac. Menej preklikov, jedno miesto pre hľadanie, rovnaké prázdne stavy a ikony na Domove.</p></div>
+    <div><span class="when">0.69</span><h3>Sféra HD</h3><p>Väčší výstup, detail pri priblížení a úspornejšie skladanie. S ňou sa vrátia objektívy 2× a tele.</p></div>
+    <div><span class="when">0.69</span><h3>Presnejšie hľadanie</h3><p>Model SigLIP 2 namiesto dnešného. Lepšie rozozná podobné predmety a rozumie aj dlhším popisom.</p></div>
+  </div>
+</section>
+
+<footer>Stav k 7. 12. 2026. Stránku doplním, keď sa niečo zmení.</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- graf objektívov ---------- */
+  var MAXX = 150, CAP = 22.76;
+  var LENS = [
+    { n: "0,6×", s: "14 mm", v: 28, w: "≈ 10 100 px", on: true, t: "ultraširoký objektív" },
+    { n: "1×", s: "23 mm", v: 47.5, w: "≈ 17 100 px", on: true, t: "hlavný objektív" },
+    { n: "2×", s: "výrez", v: 95, w: "≈ 34 200 px", on: false, t: "výrez z hlavného objektívu" },
+    { n: "2,6×", s: "60 mm", v: 123, w: "≈ 44 300 px", on: false, t: "teleobjektív, 121 až 125 px/°" }
+  ];
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function sk(n) { return String(n).replace(".", ","); }
+  (function drawPlot() {
+    var plot = document.getElementById("plot"), rows = document.getElementById("viz-rows"), ticks = document.getElementById("ticks");
+    var grid = el("div", "grid");
+    [50, 100, 150].forEach(function (t) { var i = el("i"); i.style.left = (t / MAXX * 100) + "%"; grid.appendChild(i); });
+    var cap = el("div", "cap"); cap.style.left = (CAP / MAXX * 100) + "%";
+    cap.appendChild(el("span", "caplab", "strop gule: 22,8 px/°"));
+    grid.appendChild(cap);
+    plot.appendChild(grid);
+    LENS.forEach(function (L) {
+      var lab = el("div", "lab", L.n); lab.appendChild(el("small", null, L.s));
+      var track = el("div", "track"); track.tabIndex = 0;
+      track.setAttribute("role", "img");
+      track.setAttribute("aria-label", L.n + " " + L.t + ": " + sk(L.v) + " px na stupeň, " + (L.on ? "na výber v 0.68" : "skryté do Sféry HD"));
+      var bar = el("div", "bar" + (L.on ? "" : " off")); bar.style.width = (L.v / MAXX * 100) + "%";
+      var num = el("span", "num", sk(L.v)); num.style.left = (L.v / MAXX * 100) + "%";
+      var tip = el("div", "tip"); tip.appendChild(el("b", null, sk(L.v) + " px/°"));
+      tip.appendChild(document.createTextNode(L.n + " · " + L.t + ". Guľa bez stropu by mala šírku " + L.w + ". " + (L.on ? "Na výber v 0.68." : "Skryté do Sféry HD.")));
+      track.appendChild(bar); track.appendChild(num); track.appendChild(tip);
+      plot.appendChild(lab); plot.appendChild(track);
+      var tr = el("tr");
+      tr.appendChild(el("td", null, L.n + " · " + L.t));
+      tr.appendChild(el("td", "r", sk(L.v)));
+      tr.appendChild(el("td", "r", L.w));
+      tr.appendChild(el("td", null, L.on ? "áno" : "skryté"));
+      rows.appendChild(tr);
+    });
+    var capRow = el("tr");
+    capRow.appendChild(el("td", null, "Strop zloženej gule"));
+    capRow.appendChild(el("td", "r", "22,8"));
+    capRow.appendChild(el("td", "r", "8192 px"));
+    capRow.appendChild(el("td", null, ""));
+    rows.appendChild(capRow);
+    [0, 50, 100, 150].forEach(function (t) { var s = el("span", null, String(t)); s.style.left = (t / MAXX * 100) + "%"; ticks.appendChild(s); });
+  })();
+
+  /* ---------- čo je nové ---------- */
+  var NEWS = [
+    ["Sféra – snímanie", [
+      "Predvolene sa fotí hlavným objektívom (1×) a bodov je viac, takže sa zábery viac prekrývajú.",
+      "Vyberieš si objektív 0,6× alebo 1× a hustotu bodov „Štandard“ alebo „Detailná“. Pod objektívmi vidíš počet bodov a približný čas.",
+      "Menej zbytočných hlásení „Pohol si sa“. Ak mobil chvíľu neudržíš v pokoji, Sféra po pár sekundách povolí.",
+      "So zámkom expozície sa zamkne aj ostrenie, takže zábery v jednej guli sú rovnako ostré a rovnako svetlé.",
+      "Zvuk spúšte vypneš priamo na lište. Bez zvuku záber potvrdí zavibrovanie a bliknutie krúžku.",
+      "Po návrate z inej appky sa už nefotí iným objektívom, než si zvolil.",
+      "Pri zatváraní rozrobenej gule môžeš zvoliť „Zložiť, čo mám“."
+    ]],
+    ["Sféra – skladanie a prehliadač", [
+      "Prehliadač už nenaťahuje obraz na okrajoch, na výšku ani na šírku.",
+      "Obraz pri ťahaní ide presne s prstom a pri priblížení je ostrejší.",
+      "Guľa sa otvorí pohľadom na prvý záber, nie do nenasnímanej čiernej časti. Platí aj pre staršie gule.",
+      "Skladanie opraví zvyškové skreslenie objektívu, švy sú ostrejšie a bez zdvojených hrán.",
+      "Nekompletná guľa sa oreže aj po bokoch: menej čiernych plôch a menší súbor.",
+      "Opravený občasný pád pri skladaní. Hlásenia po skladaní sú krátke vety.",
+      "Kým sa guľa skladá, Sféra ukáže priebeh a neponúkne jej zahodenie."
+    ]],
+    ["Hľadanie", [
+      "Hľadanie podľa predmetu rozumie vyše 3 000 slovenským slovám aj ich tvarom („s mikroskopom“, „slúchadiel“, „oviec“).",
+      "Predložky sa nestrácajú: „pes na pláži“ sa hľadá celé.",
+      "Najprv presné zhody, pod nimi „Podobné podľa popisu“. Isté výsledky sú hore, slabšie pod oddeľovačom „Menej isté“, ďalšie pridáš cez „Zobraziť ďalšie“.",
+      "Nad výsledkami sa dozvieš, prečo hľadanie podľa popisu nič nenašlo, a jedným ťuknutím to napravíš.",
+      "Hľadanie v priečinku hľadá len v ňom a prehliadač potom listuje len vo výsledkoch.",
+      "V prehliadači fotky pribudlo „Nájsť podobné fotky“.",
+      "Domov a Nastavenia už nehlásia „Hotovo“, keď chýba model na hľadanie."
+    ]],
+    ["Spracovanie knižnice", [
+      "Začína od najnovších fotiek a hľadanie predmetov ide hneď po tvárach.",
+      "Denný limit Androidu už nie je chyba: pokojné oznámenie a pokračovanie po otvorení appky.",
+      "Na nabíjačke sa spracúva aj so zhasnutou obrazovkou. Na batérii nie.",
+      "„Zastaviť“ v oznámení zastaví celé spracovanie.",
+      "Model sa bez tvojho potvrdenia nikdy nesťahuje cez mobilné dáta.",
+      "Rozpoznávanie textu menej zaťažuje procesor."
+    ]],
+    ["Súkromie a zálohy", [
+      "Posledné na Domove skrývajú aj podpriečinky zamknutých priečinkov a vylúčené priečinky.",
+      "Záloha obľúbených nezahŕňa fotky zo zamknutých ani vylúčených priečinkov.",
+      "Prázdna alebo výrazne menšia záloha nevytlačí staršie zálohy s pomenovanými osobami.",
+      "PIN servera pre PC sa nezobrazí na zamknutej obrazovke."
+    ]],
+    ["Rodinné prepojenie", [
+      "Osoby, ktoré majú tváre len v zamknutých alebo vylúčených priečinkoch, už neodchádzajú na prepojený telefón.",
+      "Po novom spárovaní sa vrátia nevybavené návrhy a neposielajú sa znova všetky priradené tváre.",
+      "Zlyhaný kúsok veľkého videa už nespôsobí, že sa posiela celé odznova.",
+      "Fotky na výšku od telefónu so staršou Galériou+ sa spracujú správne.",
+      "Funguje aj s druhým telefónom, ktorý ostane na 0.67."
+    ]],
+    ["Server pre PC, web a Fotoaparát pre PC", [
+      "Server sa po 30 minútach nečinnosti sám vypne a oznámenie to hovorí pravdivo.",
+      "Veľké sťahovanie ZIP-u sa nepreruší, kým dáta tečú. „Skúsiť znova“ stiahne aj zvyšok výberu.",
+      "Web po novom spustení servera povie, že treba zadať nový PIN.",
+      "Fotoaparát pre PC sa po 10 minútach bez fotenia uspí a zapne sa tlačidlom „Pokračovať“."
+    ]],
+    ["Texty", [
+      "Appka všade tyká, aj v dialógoch, ktoré zdedila z pôvodnej galérie.",
+      "Rovnaké slová pre rovnaké veci: Kôš, priečinok, O aplikácii.",
+      "Názvy fotiek a priečinkov sú v slovenských úvodzovkách „…“."
+    ]],
+    ["Skúšobná kópia", [
+      "Dá sa nainštalovať vedľa ostrej appky a volá sa „Galéria+ skúška“.",
+      "Má vlastné osoby, nastavenia aj priečinok záloh, takže sa ostrej appky nedotkne.",
+      "Sama nespúšťa spracovanie knižnice a neprepája sa s iným telefónom."
+    ]]
+  ];
+  (function drawNews() {
+    var box = document.getElementById("news");
+    NEWS.forEach(function (n) {
+      var d = el("details"); d.appendChild(el("summary", null, n[0]));
+      var ul = el("ul"); n[1].forEach(function (s) { ul.appendChild(el("li", null, s)); });
+      d.appendChild(ul); box.appendChild(d);
+    });
+  })();
+
+  /* ---------- skúšobný zoznam ---------- */
+  var GROUPS = [
+    ["kopia", "Skúšobná kópia", "Inštaluje sa vedľa ostrej appky. Fotky sú tie isté: čo v nej zmažeš, zmažeš naozaj. Spracovanie celej knižnice v nej nespúšťaj."],
+    ["sfera1", "Sféra – snímanie", "Ide v skúšobnej kópii aj po aktualizácii."],
+    ["sfera2", "Sféra – skladanie a prehliadač", "Ide v skúšobnej kópii aj po aktualizácii."],
+    ["hladanie", "Hľadanie", "Až po aktualizácii ostrej appky, lebo potrebuje spracovanú knižnicu."],
+    ["spracovanie", "Spracovanie knižnice", "Až po aktualizácii ostrej appky."],
+    ["sukromie", "Súkromie a zálohy", "Až po aktualizácii ostrej appky."],
+    ["rodina", "Rodinné prepojenie", "Po aktualizácii, s manželkiným telefónom. Ten môže ostať na 0.67."],
+    ["server", "Server pre PC a web", "Po aktualizácii, s počítačom na tej istej sieti."],
+    ["ostatne", "Texty a drobnosti", null]
+  ];
+  var TESTS = [
+    { id: "kopia-prve-otvorenie", g: "kopia", k: "kopia", t: "Prvé otvorenie skúšobnej kópie",
+      h: "Nainštaluj súbor skúšobnej kópie (ostrú appku nechaj tak), otvor ju a povoľ prístup k fotkám.",
+      m: "Ukáže sa upozornenie „Skúšobná kópia“ s tlačidlom „Rozumiem“. Pod ikonou je názov „Galéria+ skúška“. Nespustí sa spracovanie knižnice." },
+    { id: "kopia-prepojenie", g: "kopia", k: "kopia", t: "Kópia sa neprepája s iným telefónom",
+      h: "V kópii otvor Nastavenia → „Prepojiť telefón“.",
+      m: "Vysvetlenie, že skúšobná kópia sa neprepája, a návrat späť. Žiadny kód na naskenovanie." },
+
+    { id: "sfera-objektivy", g: "sfera1", k: "obe", t: "Výber objektívu a hustoty",
+      h: "Otvor Sféru z ponuky („Guľová fotka 360° (Sféra)“).",
+      m: "Hore sú len 0,6× a 1×, predvolene 1×. Pod nimi je počet bodov a čas, približne „35 bodov · asi 2 min“. „Detailná“ zvýši počet na približne 53." },
+    { id: "sfera-zvuk", g: "sfera1", k: "obe", t: "Zvuk spúšte",
+      h: "Prepni mobil do tichého režimu a nasnímaj pár bodov. Potom ťukni na ikonu reproduktora na lište.",
+      m: "V tichom režime nič necvakne, záber potvrdí krátke zavibrovanie a bliknutie krúžku. Ikona prepína medzi „podľa telefónu“ a „vypnutý“." },
+    { id: "sfera-pohyb", g: "sfera1", k: "obe", t: "Menej „Pohol si sa“",
+      h: "Nasnímaj z ruky celú guľu s 1× a hustotou Štandard.",
+      m: "Hlásenie „Pohol si sa, skús znova“ príde len výnimočne. Ak mobil chvíľu neudržíš, Sféra po pár sekundách povolí a odfotí." },
+    { id: "sfera-navrat", g: "sfera1", k: "obe", t: "Návrat z inej appky",
+      h: "Počas snímania s 0,6× prepni do inej appky a vráť sa.",
+      m: "Obraz ostane široký a pokračuje sa tým istým objektívom. Nefotí skôr, než sa fotoaparát pripraví." },
+    { id: "sfera-zamok", g: "sfera1", k: "obe", t: "Zámok expozície a ostrenia",
+      h: "Zapni „Zamknúť expozíciu a ostrenie“ a nasnímaj guľu v miestnosti s oknom.",
+      m: "Zábery majú rovnaký jas aj ostrosť. „Nová guľa“ začne s novou expozíciou." },
+    { id: "sfera-zlozit-co-mam", g: "sfera1", k: "obe", t: "Zložiť, čo mám",
+      h: "Nasnímaj aspoň vodorovný rad a ťukni na „Zavrieť“.",
+      m: "Dialóg „Zahodiť rozrobenú guľu?“ ponúkne aj „Zložiť, čo mám“ a guľa sa z toho zloží." },
+
+    { id: "sfera-skladanie", g: "sfera2", k: "obe", t: "Skladanie dobehne",
+      h: "Po „Hotovo“ počkaj na zloženie, pokojne so zhasnutou obrazovkou.",
+      m: "„Guľa je hotová“. Prípadné upozornenia sú krátke vety, každá na vlastnom riadku. V galérii je guľa zaradená podľa času snímania." },
+    { id: "sfera-pocas-skladania", g: "sfera2", k: "obe", t: "Sféra otvorená počas skladania",
+      h: "Kým sa guľa skladá, ťukni na „Zavrieť“ a otvor Sféru znova z ponuky.",
+      m: "Ukáže sa priebeh skladania. Ponuka „Rozrobená guľa“ sa pre túto guľu neobjaví." },
+    { id: "sfera-prehliadac", g: "sfera2", k: "obe", t: "Prehliadač gule",
+      h: "Ťukni na „Zobraziť guľu“, otáčaj prstom, priblíž a otoč mobil na šírku.",
+      m: "Otvorí sa pohľadom na prvý záber. Obraz ide presne s prstom, okraje nie sú roztiahnuté a pri priblížení nie je kockovaný." },
+    { id: "sfera-svy", g: "sfera2", k: "obe", t: "Švy v miestnosti",
+      h: "Prezri si guľu z 1× nasnímanú v miestnosti.",
+      m: "Rovné hrany (zárubne, police) na seba nadväzujú a nie sú zdvojené. Ak nie, pripíš kde a ulož „Uložiť zdrojové zábery (ZIP)“." },
+    { id: "sfera-uw", g: "sfera2", k: "obe", t: "Guľa z 0,6×",
+      h: "Nasnímaj a zlož jednu guľu s 0,6×.",
+      m: "Bodov je menej, ide to rýchlejšie a guľa sa zloží bez chyby." },
+
+    { id: "hladanie-mikroskop", g: "hladanie", k: "ostra", t: "Mikroskop",
+      h: "V hľadaní napíš „mikroskop“, potom „s mikroskopom“.",
+      m: "Pod „Podobné podľa popisu“ sú fotky s mikroskopom, najpodobnejšie hore." },
+    { id: "hladanie-tvary", g: "hladanie", k: "ostra", t: "Tvary slov a celé vety",
+      h: "Skús „slúchadiel“, „pes na pláži“ a „bicykel pri lavičke“.",
+      m: "Výsledky sedia a nikde nie je hlásenie „Slovo … nepoznám“." },
+    { id: "hladanie-menej-iste", g: "hladanie", k: "ostra", t: "„Menej isté“ a „Zobraziť ďalšie“",
+      h: "Hľadaj niečo, čoho máš len pár fotiek, napríklad „žirafa“.",
+      m: "Isté zhody sú hore, slabšie pod oddeľovačom „Menej isté“. V riadku nad výsledkami je odkaz „Zobraziť ďalšie (počet)“, ktorý pridá ďalšie." },
+    { id: "hladanie-meno", g: "hladanie", k: "ostra", t: "Meno osoby",
+      h: "Hľadaj meno pomenovanej osoby, napríklad „Lukáš“.",
+      m: "Nájde osobu. Pod „Podobné podľa popisu“ nie sú lúky ani luky a neukáže sa hlásenie o nepoznanom slove." },
+    { id: "hladanie-blocek", g: "hladanie", k: "ostra", t: "Slovo, ktoré je na fotke napísané",
+      h: "Hľadaj názov obchodu alebo mesta z bločku či dokumentu, napríklad „lidl“.",
+      m: "Nájde fotky s tým textom a nad nimi nie je hlásenie „Slovo … nepoznám“ ani ponuka sťahovať model." },
+    { id: "hladanie-en", g: "hladanie", k: "ostra", t: "Anglický dopyt",
+      h: "Skús „red car“ a „birthday cake“.",
+      m: "Funguje ako doteraz, dopyt sa neprekladá." },
+    { id: "hladanie-priecinok", g: "hladanie", k: "ostra", t: "Hľadanie v priečinku",
+      h: "Otvor priečinok, vyhľadaj v ňom predmet, otvor výsledok a listuj.",
+      m: "Listuješ len vo výsledkoch hľadania, nie v celom priečinku." },
+    { id: "hladanie-podobne", g: "hladanie", k: "ostra", t: "Nájsť podobné fotky",
+      h: "V prehliadači fotky otvor ponuku a zvoľ „Nájsť podobné fotky“.",
+      m: "Do pár sekúnd sa ukáže zoznam „Podobné fotky“." },
+
+    { id: "spracovanie-noc", g: "spracovanie", k: "ostra", t: "Cez noc na nabíjačke",
+      h: "Večer pripoj nabíjačku s rozbehnutým spracovaním a zhasni obrazovku.",
+      m: "V oznámení je „Nabíja sa – spracúva sa aj so zhasnutou obrazovkou“. Ráno je percento v Nastaveniach → Spracovanie knižnice výrazne vyššie." },
+    { id: "spracovanie-limit", g: "spracovanie", k: "ostra", t: "Denný limit Androidu",
+      h: "Keď príde oznámenie „Spracovanie knižnice je pozastavené“, ťukni naň.",
+      m: "Otvorí sa appka a spracovanie hneď pokračuje. Nikde nie je slovo chyba. Ak máš automatické spracovanie vypnuté, oznámenie namiesto toho radí spustiť ho znova v Nastaveniach." },
+    { id: "spracovanie-zastavit", g: "spracovanie", k: "ostra", t: "Zastaviť",
+      h: "V trvalom oznámení spracovania ťukni na „Zastaviť“.",
+      m: "Oznámenie do pár sekúnd zmizne a nespustí sa ďalšia časť spracovania. Na Domove potom nie je „Chyba: … zastavené“, ani keď sa práve sťahoval model." },
+    { id: "spracovanie-vypnut-auto", g: "spracovanie", k: "ostra", t: "Vypnúť automatické spracovanie počas behu",
+      h: "Kým beží automatické spracovanie, v Nastaveniach → Galéria+ vypni „Automatické spracovanie“. Potom ho zapni späť.",
+      m: "Po vypnutí trvalé oznámenie do pár sekúnd zmizne. Po zapnutí sa spracovanie znova rozbehne." },
+    { id: "spracovanie-poradie", g: "spracovanie", k: "ostra", t: "Nové fotky prvé",
+      h: "Odfoť niečo nové, nechaj appku chvíľu spracúvať a vyhľadaj to.",
+      m: "Dnešné fotky nájdeš skôr než staré. V oznámení ide po tvárach „Hľadanie predmetov“ a až potom „Text na fotkách“." },
+
+    { id: "sukromie-posledne", g: "sukromie", k: "ostra", t: "Posledné na Domove",
+      h: "Pozri si Posledné na Domove.",
+      m: "Nie je tam žiadna fotka zo zamknutého priečinka, z jeho podpriečinkov ani z vylúčených priečinkov." },
+    { id: "sukromie-server-pin", g: "sukromie", k: "ostra", t: "PIN na zamknutej obrazovke",
+      h: "Spusti Server pre PC a zamkni mobil.",
+      m: "Na zamknutej obrazovke je len „Server pre PC beží – PIN a adresu uvidíš po odomknutí“." },
+    { id: "zalohy-nastavenia", g: "sukromie", k: "ostra", t: "Automatická záloha osôb",
+      h: "Otvor Nastavenia → „Automatická záloha osôb“.",
+      m: "Vidíš posledné zálohy vrátane tých z 0.67 a zrozumiteľné poznámky. Nič nehlási prázdnu zálohu." },
+
+    { id: "rodina-sync", g: "rodina", k: "ostra", t: "Synchronizácia s telefónom na 0.67",
+      h: "Na oboch telefónoch otvor Nastavenia → „Prepojiť telefón“ a spusti synchronizáciu.",
+      m: "Osoby sa nezdvoja a mená sedia. Osoby, ktoré majú tváre len v zamknutých priečinkoch, na druhom telefóne nepribudnú." },
+    { id: "rodina-poslat", g: "rodina", k: "ostra", t: "Poslať fotky a video",
+      h: "Pošli do prepojeného telefónu pár fotiek na výšku a jedno dlhšie video.",
+      m: "Dorazia celé a fotka na výšku nie je otočená." },
+
+    { id: "server-kamera", g: "server", k: "ostra", t: "Fotoaparát pre PC sa sám uspí",
+      h: "Otvor „Fotoaparát pre PC“ a 10 minút nič nerob.",
+      m: "Ukáže sa vysvetlenie, že fotoaparát je vypnutý, a displej smie zhasnúť. „Pokračovať“ ho znova zapne." },
+    { id: "server-web", g: "server", k: "ostra", t: "Web po novom spustení servera",
+      h: "Na PC nechaj otvorený web. Na mobile server zastav a spusti znova.",
+      m: "Web ukáže pruh „Mobil neodpovedá“ a potom výzvu zadať nový PIN. Po prihlásení pruh zmizne." },
+    { id: "server-zip", g: "server", k: "ostra", t: "Veľký ZIP",
+      h: "Stiahni z PC veľký výber fotiek ako ZIP.",
+      m: "Sťahovanie dobehne, server sa počas neho nevypne pre nečinnosť." },
+
+    { id: "texty-tykanie", g: "ostatne", k: "obe", t: "Tykanie a úvodzovky",
+      h: "Presuň fotku do Koša, premenuj priečinok a otvor „O aplikácii“.",
+      m: "Appka všade tyká („Naozaj chceš presunúť … do Koša?“) a názvy sú v „…“." },
+    { id: "mapa-otocenie", g: "ostatne", k: "ostra", t: "Mapa po otočení",
+      h: "Na mape ťukni na zhluk fotiek a hneď otoč mobil.",
+      m: "Mriežka fotiek ostane naplnená." },
+    { id: "kopie-upratat", g: "ostatne", k: "ostra", t: "Upratať presné kópie",
+      h: "V „Podobné a duplikáty“ otvor ponuku a pozri položku „Upratať presné kópie“.",
+      m: "Počet a veľkosť v ponuke sedia s tým, čo sa po potvrdení naozaj presunie do Koša." }
+  ];
+  var KDE = { kopia: "skúšobná kópia", ostra: "po aktualizácii", obe: "kópia aj ostrá" };
+  var ICO_OK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var ICO_BAD = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v6.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="12.6" r="1.2" fill="currentColor"/></svg>';
+
+  var ui = {};            // id -> prvky položky
+  var stavy = new Map();  // id -> {stav, poznamka, kedy} z úložiska
+  var filter = "vsetko";
+  var mozePisat = false, db = null;
+  var noteEl = document.getElementById("db-note");
+
+  function setNote(text, warn) {
+    noteEl.hidden = !text;
+    noteEl.textContent = text || "";
+    noteEl.className = "note" + (warn ? " warn" : "");
+  }
+  function cur(id) { var s = stavy.get(id) || {}; return { stav: s.stav === "ok" || s.stav === "problem" ? s.stav : "", poznamka: typeof s.poznamka === "string" ? s.poznamka : "" }; }
+
+  (function build() {
+    var box = document.getElementById("groups");
+    GROUPS.forEach(function (g) {
+      var sec = el("section", "grp"); sec.dataset.g = g[0];
+      var h = el("h3", null, g[1]); var cnt = el("small"); h.appendChild(cnt); sec.appendChild(h);
+      if (g[2]) sec.appendChild(el("p", null, g[2]));
+      var ol = el("ol", "tests");
+      TESTS.filter(function (t) { return t.g === g[0]; }).forEach(function (t) {
+        var li = el("li", "t"); li.dataset.id = t.id;
+        var head = el("div", "t-head"); head.appendChild(el("h4", null, t.t)); head.appendChild(el("span", "kde", KDE[t.k]));
+        var how = el("p", "t-how", t.h);
+        var exp = el("p", "t-exp"); exp.appendChild(el("b", null, "Má byť: ")); exp.appendChild(document.createTextNode(t.m));
+        var act = el("div", "t-act");
+        var bOk = el("button", "b ok"); bOk.type = "button"; bOk.innerHTML = ICO_OK; bOk.appendChild(document.createTextNode("Funguje"));
+        var bBad = el("button", "b bad"); bBad.type = "button"; bBad.innerHTML = ICO_BAD; bBad.appendChild(document.createTextNode("Problém"));
+        var bNote = el("button", "b ghost", "Poznámka"); bNote.type = "button";
+        var saved = el("span", "t-saved"); saved.setAttribute("role", "status");
+        [bOk, bBad, bNote].forEach(function (b) { b.disabled = true; b.setAttribute("aria-pressed", "false"); });
+        bNote.removeAttribute("aria-pressed"); bNote.setAttribute("aria-expanded", "false");
+        act.appendChild(bOk); act.appendChild(bBad); act.appendChild(bNote); act.appendChild(saved);
+        var ta = el("textarea"); ta.id = "n-" + t.id; ta.hidden = true; ta.maxLength = 2000;
+        ta.placeholder = "Čo sa stalo? Stačí pár slov.";
+        ta.setAttribute("aria-label", "Poznámka k položke " + t.t);
+        li.appendChild(head); li.appendChild(how); li.appendChild(exp); li.appendChild(act); li.appendChild(ta);
+        ol.appendChild(li);
+        ui[t.id] = { li: li, ok: bOk, bad: bBad, note: bNote, ta: ta, saved: saved, timer: 0, dirty: false };
+        bOk.addEventListener("click", function () { mark(t.id, "ok"); });
+        bBad.addEventListener("click", function () { mark(t.id, "problem"); });
+        bNote.addEventListener("click", function () { showNote(t.id, ta.hidden); if (!ta.hidden) ta.focus(); });
+        ta.addEventListener("input", function () {
+          var u = ui[t.id]; u.dirty = true; clearTimeout(u.timer);
+          u.timer = setTimeout(function () { saveNote(t.id); }, 900);
+        });
+        ta.addEventListener("blur", function () { var u = ui[t.id]; clearTimeout(u.timer); if (u.dirty) saveNote(t.id); });
+      });
+      sec.appendChild(ol); box.appendChild(sec);
+      sec._cnt = cnt;
+    });
+  })();
+
+  function showNote(id, on) { var u = ui[id]; u.ta.hidden = !on; u.note.setAttribute("aria-expanded", on ? "true" : "false"); }
+
+  function paint(id) {
+    var u = ui[id], c = cur(id);
+    u.li.classList.toggle("is-ok", c.stav === "ok");
+    u.li.classList.toggle("is-bad", c.stav === "problem");
+    u.ok.setAttribute("aria-pressed", c.stav === "ok" ? "true" : "false");
+    u.bad.setAttribute("aria-pressed", c.stav === "problem" ? "true" : "false");
+    if (!u.dirty && document.activeElement !== u.ta) u.ta.value = c.poznamka;
+    if (c.poznamka || c.stav === "problem") showNote(id, true);
+    u.note.textContent = c.poznamka ? "Poznámka ✓" : "Poznámka";
+  }
+  function paintAll() {
+    var okN = 0, badN = 0;
+    TESTS.forEach(function (t) { paint(t.id); var s = cur(t.id).stav; if (s === "ok") okN++; else if (s === "problem") badN++; });
+    var n = TESTS.length;
+    document.getElementById("s-cnt").textContent = (okN + badN) + " z " + n + " vyskúšaných";
+    var p = document.getElementById("s-prob");
+    p.hidden = badN === 0;
+    p.textContent = badN === 1 ? "1 problém" : (badN >= 2 && badN <= 4 ? badN + " problémy" : badN + " problémov");
+    document.getElementById("m-ok").style.width = (okN / n * 100) + "%";
+    document.getElementById("m-bad").style.width = (badN / n * 100) + "%";
+    applyFilter();
+  }
+  function applyFilter() {
+    var any = false;
+    document.querySelectorAll(".grp").forEach(function (sec) {
+      var vis = 0, tot = 0, done = 0;
+      sec.querySelectorAll(".t").forEach(function (li) {
+        var t = TESTS.find(function (x) { return x.id === li.dataset.id; }), s = cur(t.id).stav, show;
+        if (filter === "kopia") show = t.k === "kopia" || t.k === "obe";
+        else if (filter === "ostra") show = t.k === "ostra" || t.k === "obe";
+        else if (filter === "zvysok") show = !s;
+        else if (filter === "problem") show = s === "problem";
+        else show = true;
+        li.hidden = !show; tot++; if (s) done++; if (show) vis++;
+      });
+      sec.hidden = vis === 0; if (vis) any = true;
+      sec._cnt.textContent = done + " z " + tot;
+    });
+    document.getElementById("empty").hidden = any;
+  }
+  document.querySelectorAll(".chip").forEach(function (c) {
+    c.addEventListener("click", function () {
+      filter = c.dataset.f;
+      document.querySelectorAll(".chip").forEach(function (x) { x.setAttribute("aria-pressed", x === c ? "true" : "false"); });
+      try { localStorage.setItem("g068-filter", filter); } catch (ignored) { /* bez úložiska filter len neostane zapamätaný */ }
+      applyFilter();
+    });
+  });
+  try {
+    var f0 = localStorage.getItem("g068-filter");
+    var chip0 = f0 && document.querySelector('.chip[data-f="' + f0.replace(/[^a-z]/g, "") + '"]');
+    if (chip0) { filter = chip0.dataset.f; document.querySelectorAll(".chip").forEach(function (x) { x.setAttribute("aria-pressed", x === chip0 ? "true" : "false"); }); }
+  } catch (ignored) { /* filter ostane „Všetko“ */ }
+  paintAll();
+
+  /* ---------- ukladanie ---------- */
+  var cakajuce = new Map(), bezi = new Set();
+  function enable(on) {
+    mozePisat = on;
+    TESTS.forEach(function (t) { var u = ui[t.id]; u.ok.disabled = !on; u.bad.disabled = !on; u.note.disabled = !on && !u.ta.value; u.ta.readOnly = !on; });
+  }
+  function mark(id, stav) {
+    if (!mozePisat) return;
+    var c = cur(id), u = ui[id];
+    var next = { stav: c.stav === stav ? "" : stav, poznamka: u.dirty ? u.ta.value.trim() : c.poznamka };
+    u.dirty = false; clearTimeout(u.timer);
+    put(id, next);
+    if (next.stav === "problem") { showNote(id, true); u.ta.focus(); }
+  }
+  function saveNote(id) {
+    if (!mozePisat) return;
+    var u = ui[id], c = cur(id), text = u.ta.value.trim();
+    u.dirty = false;
+    if (text === c.poznamka) return;
+    put(id, { stav: c.stav, poznamka: text });
+  }
+  function put(id, body) {
+    body.kedy = new Date().toISOString();
+    stavy.set(id, body);            // hneď ukázať, úložisko potvrdí
+    paintAll();
+    cakajuce.set(id, body);
+    flush(id);
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function writeOnce(id, body) {
+    var ref = db.doc("vysledky/" + id);
+    if (!body.stav && !body.poznamka) return ref.delete();
+    return ref.set({ stav: body.stav, poznamka: body.poznamka, kedy: body.kedy });
+  }
+  async function flush(id) {
+    if (bezi.has(id)) return;
+    bezi.add(id);
+    var u = ui[id];
+    try {
+      while (cakajuce.has(id)) {
+        var body = cakajuce.get(id); cakajuce.delete(id);
+        u.saved.className = "t-saved"; u.saved.textContent = "Ukladám…";
+        try {
+          await writeOnce(id, body);
+        } catch (e1) {
+          var code = e1 && e1.code;
+          if (code === "invalid_argument" || code === "transform_error" || code === "quota_exceeded" || code === "resource_exhausted" || code === "revoked" || code === "not_granted" || code === "capability_disabled" || code === "capability_removed") throw e1;
+          await wait(400 + Math.random() * 600);   // prechodná chyba: jeden ďalší pokus
+          await writeOnce(id, body);
+        }
+        u.saved.textContent = "Uložené";
+        setTimeout(function () { if (u.saved.textContent === "Uložené") u.saved.textContent = ""; }, 2500);
+      }
+    } catch (e) {
+      cakajuce.delete(id);
+      u.saved.className = "t-saved err"; u.saved.textContent = "Neuložilo sa";
+      var c = e && e.code;
+      if (c === "invalid_argument" || c === "transform_error") { enable(false); setNote("Túto stránku máš len na čítanie. Označovať môže jej vlastník.", true); }
+      else if (c === "quota_exceeded") setNote("Úložisko stránky je plné, ďalšie výsledky sa neuložia. Napíš mi ich do chatu.", true);
+      else if (c === "resource_exhausted") setNote("Ukladáš rýchlejšie, než úložisko stíha. Počkaj chvíľu a ťukni znova.", true);
+      else if (c === "revoked" || c === "not_granted" || c === "capability_disabled" || c === "capability_removed") { enable(false); setNote("Ukladanie sa prerušilo. Čo si stihol označiť, ostalo uložené. Skús stránku otvoriť znova.", true); }
+      else setNote("Výsledok sa nepodarilo uložiť. Skontroluj pripojenie a ťukni znova.", true);
+    } finally {
+      bezi.delete(id);
+    }
+  }
+
+  (async function start() {
+    var c = window.claude, user = null;
+    var caka = setTimeout(function () { setNote("Uložené výsledky sa zatiaľ nepodarilo načítať. Zoznam si môžeš čítať, odklikávanie sa zapne, keď sa úložisko ozve.", true); }, 10000);
+    try { db = c && c.use ? await c.use("db") : null; } catch (ignored) { db = null; }
+    clearTimeout(caka);
+    if (!db) { setNote("Odklikávanie tu teraz nie je dostupné. Zoznam si môžeš prejsť aj tak a výsledok mi napísať do chatu."); return; }
+    try { user = await c.use("user"); } catch (ignored) { user = null; }
+    var smie = null;
+    try { smie = user ? await user.can("data.write") : null; } catch (ignored) { smie = null; }
+    var prvy = false, definitivny = false;
+    setNote("Načítavam uložené výsledky…");
+    var timer = setTimeout(function () {
+      if (!definitivny) setNote(prvy ? "Uložené výsledky sa nepodarilo overiť. To, čo vidíš, nemusí byť aktuálne." : "Uložené výsledky sa zatiaľ nepodarilo načítať. Skús to o chvíľu.", true);
+    }, 10000);
+    db.collection("vysledky").onSnapshot(function (snap) {
+      var next = new Map();
+      snap.docs.forEach(function (d) { if (ui[d.id]) next.set(d.id, d.data() || {}); });
+      cakajuce.forEach(function (body, id) { next.set(id, body); });   // neodoslané miestne zmeny majú prednosť
+      stavy = next;
+      if (!prvy) { prvy = true; if (smie !== false) enable(true); }
+      if (!snap.metadata.fromCache) { definitivny = true; clearTimeout(timer); }
+      if (smie === false) setNote("Túto stránku máš len na čítanie. Označovať môže jej vlastník.");
+      else if (definitivny) setNote("");
+      paintAll();
+    }, function (err) {
+      clearTimeout(timer); enable(false);
+      setNote("Uložené výsledky sa nedajú načítať. Zoznam si môžeš prejsť aj tak a výsledok mi napísať do chatu.", true);
+    });
+  })();
+})();
+</script>

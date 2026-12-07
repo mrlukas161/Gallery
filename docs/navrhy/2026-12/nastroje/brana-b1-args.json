@@ -1,0 +1,17 @@
+{
+ "wt": "/tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/wt/brana-b1",
+ "base": "322f702dd",
+ "head": "f034c5723",
+ "keys": [
+  "texty",
+  "sfera"
+ ],
+ "extra": [
+  {
+   "key": "kopia",
+   "title": "Skúšobná kópia a brána rodinného prepojenia",
+   "prompt": "Skúšobná kópia = ladiaca zostava fossDebug s ID balíka sk.havrila.galeria.debug. Inštaluje sa VEDĽA ostrej appky (sk.havrila.galeria) na tom istom telefóne a vidí tie isté fotky. Prejdi všetko, čo rozlišuje kópiu od ostrej appky: safety/TestCopy*, TestCopyNotice, family/FamilyNet a miesta, ktoré sa naň pýtajú (FamilyServer.acquire, FamilyClient.pair/openSession, FamilyAutoSync.hasPartners, FamilySend.isPaired, PairingActivity), vlastný priečinok záloh, názov pod ikonou, vypnuté automatické spracovanie, app/src/debug (manifest, zdroje) a všetky ďalšie miesta, kde sa číta packageName, BuildConfig.APPLICATION_ID, BuildConfig.DEBUG alebo applicationIdSuffix. Over dve veci. (A) OSTRÁ APPKA sa nezmenila: pre balík sk.havrila.galeria (release, flavory foss aj gplay) sú všetky tieto podmienky splnené presne ako pred zmenou. Nájdi každé miesto, kde by nová podmienka v ostrej appke vypla alebo zmenila rodinné prepojenie, zálohy, automatické spracovanie alebo uvítanie: porovnanie s namespace (APP_ID) namiesto applicationId, obrátená podmienka, predvolená hodnota parametra, čítanie packageName z nesprávneho kontextu, test, ktorý drží nesprávnu hodnotu. (B) KÓPIA nemôže poškodiť ostré dáta ani druhý telefón: žiadna sieťová cesta rodinného prepojenia (server, ohlásenie aj hľadanie cez NSD, klient, plánované úlohy FamilySyncJob, prijatie odkazu galeriaplus://, „Poslať“) sa v kópii nedá spustiť, ani po obnove zálohy ostrej appky do kópie (family.db je v DbFiles.BACKED_UP); kópia nezapisuje do priečinka záloh ostrej appky ani ho nerotuje; kópia a ostrá appka si navzájom neprepisujú súbory v zdieľanom úložisku (Documents/Galeria+…, Pictures/Sfera, Download, rovnaké názvy súborov), nezrazia sa na FileProvider authority, porte servera, názvoch kanálov a úloh. Over aj, čo spraví kópia so zamknutými a vylúčenými priečinkmi (nemá ich nastavené: čo potom spracuje a ukáže, a hovorí to upozornenie pri prvom otvorení pravdivo?) a či sa v kópii dá omylom spustiť niečo, čo fotky naozaj zmaže bez upozornenia, že fotky sú spoločné."
+  }
+ ],
+ "note": "Kontrolovaný strom f034c5723 = rel-0.68 so zlúčenými líniami „texty“ a „brana1“ (opravy 4 nálezov prvej krížovej kontroly Sféry a rodiny: /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/zadania/nalezy-brana1.json, zadania brana1-1.md a brana1-2.md). Pohľad „Sféra“ teda beží druhý raz: over, že opravy z brana1 naozaj držia (len 0,6× a 1×, ochrana skladanej relácie, hláška o pamäti, príznaky v bajtoch a rozpočet príznakov, poistka pri prelínaní), a hľadaj, čo ostalo. V 0.68 sú objektívy 2× a tele zámerne skryté (SphereLenses.LONG_LENSES = false) – nehlás, že chýbajú. Línia „brana2“ (5 drobných opráv spracovania knižnice a hľadania podľa /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/zadania/vysledok-brana-a.json) ešte nie je zlúčená – jej body nehlás."
+}
