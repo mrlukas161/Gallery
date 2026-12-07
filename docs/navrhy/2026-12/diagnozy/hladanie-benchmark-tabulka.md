@@ -1,6 +1,6 @@
 # Meranie modelov hľadania – surová tabuľka (7. 12. 2026)
 
-Stĺpce: text / obraz / sada / výrez / dopyt. Priebežný stav, SigLIP 2 s výrezmi ešte dobieha.
+Stĺpce: text / obraz / sada / výrez / dopyt.
 
 | text / obraz / sada / výrez / dopyt | mAP | R@10 | P@10 | R@50 | frázy mAP | R-prec. malé | R-prec. stredné | R-prec. veľké | nerel. ≥0.23 | ms text |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -9,6 +9,11 @@ Stĺpce: text / obraz / sada / výrez / dopyt. Priebežný stav, SigLIP 2 s výr
 | clip / vitb32 / caltech / app / sk_bez_diakritiky | 0.095 | 0.092 | 0.077 | 0.127 | nan | – | – | – | 0.079 | 77 |
 | clip / vitb32 / caltech / app / en | 0.838 | 0.856 | 0.787 | 0.938 | nan | – | – | – | 0.045 | 91 |
 | clip / vitb32 / caltech / app / en_foto | 0.818 | 0.833 | 0.767 | 0.936 | nan | – | – | – | 0.071 | 87 |
+| clip / vitb32 / caltech / full / sk_appka_SkEnDict | 0.150 | 0.150 | 0.133 | 0.180 | nan | – | – | – | 0.049 | 77 |
+| clip / vitb32 / caltech / full / sk | 0.035 | 0.033 | 0.030 | 0.054 | nan | – | – | – | 0.052 | 74 |
+| clip / vitb32 / caltech / full / sk_bez_diakritiky | 0.087 | 0.086 | 0.072 | 0.120 | nan | – | – | – | 0.070 | 85 |
+| clip / vitb32 / caltech / full / en | 0.832 | 0.846 | 0.778 | 0.928 | nan | – | – | – | 0.043 | 93 |
+| clip / vitb32 / caltech / full / en_foto | 0.806 | 0.820 | 0.753 | 0.924 | nan | – | – | – | 0.090 | 82 |
 | clip / vitb32 / coco1k / app / sk_appka_SkEnDict | 0.345 | 0.418 | 0.417 | 0.409 | 0.290 | 0.117 | 0.224 | 0.494 | 0.027 | 60 |
 | clip / vitb32 / coco1k / app / sk | 0.153 | 0.177 | 0.177 | 0.185 | 0.085 | 0.073 | 0.151 | 0.261 | 0.033 | 59 |
 | clip / vitb32 / coco1k / app / sk_bez_diakritiky | 0.161 | 0.188 | 0.187 | 0.198 | 0.090 | 0.064 | 0.152 | 0.280 | 0.042 | 58 |
@@ -29,6 +34,11 @@ Stĺpce: text / obraz / sada / výrez / dopyt. Priebežný stav, SigLIP 2 s výr
 | clip / vitb32 / coco / app / sk_bez_diakritiky | 0.152 | 0.197 | 0.197 | 0.165 | 0.087 | 0.098 | 0.144 | 0.271 | 0.040 | 53 |
 | clip / vitb32 / coco / app / en | 0.523 | 0.766 | 0.765 | 0.629 | 0.417 | 0.208 | 0.331 | 0.652 | 0.025 | 56 |
 | clip / vitb32 / coco / app / en_foto | 0.510 | 0.761 | 0.759 | 0.613 | 0.399 | 0.196 | 0.308 | 0.639 | 0.043 | 50 |
+| clip / vitb32_q8 / caltech / app / sk_appka_SkEnDict | 0.150 | 0.147 | 0.130 | 0.173 | nan | – | – | – | 0.069 | 67 |
+| clip / vitb32_q8 / caltech / app / sk | 0.035 | 0.031 | 0.028 | 0.046 | nan | – | – | – | 0.075 | 62 |
+| clip / vitb32_q8 / caltech / app / sk_bez_diakritiky | 0.093 | 0.088 | 0.073 | 0.123 | nan | – | – | – | 0.093 | 60 |
+| clip / vitb32_q8 / caltech / app / en | 0.834 | 0.850 | 0.782 | 0.937 | nan | – | – | – | 0.052 | 59 |
+| clip / vitb32_q8 / caltech / app / en_foto | 0.815 | 0.834 | 0.767 | 0.935 | nan | – | – | – | 0.080 | 60 |
 | ml / vitb32 / caltech / app / sk | 0.410 | 0.433 | 0.388 | 0.571 | nan | – | – | – | 0.157 | 21 |
 | ml / vitb32 / caltech / app / sk_bez_diakritiky | 0.263 | 0.272 | 0.238 | 0.379 | nan | – | – | – | 0.186 | 21 |
 | ml / vitb32 / caltech / app / en | 0.784 | 0.810 | 0.743 | 0.916 | nan | – | – | – | 0.073 | 24 |
@@ -53,18 +63,42 @@ Stĺpce: text / obraz / sada / výrez / dopyt. Priebežný stav, SigLIP 2 s výr
 | siglip2_q8mm / siglip2 / caltech / native / sk_bez_diakritiky | 0.285 | 0.307 | 0.280 | 0.374 | nan | – | – | – | 0.000 | 33 |
 | siglip2_q8mm / siglip2 / caltech / native / en | 0.972 | 0.978 | 0.897 | 0.995 | nan | – | – | – | 0.000 | 36 |
 | siglip2_q8mm / siglip2 / caltech / native / en_foto | 0.969 | 0.977 | 0.897 | 0.989 | nan | – | – | – | 0.000 | 31 |
-| siglip2_q8row / siglip2 / caltech / native / sk | 0.912 | 0.915 | 0.838 | 0.961 | nan | – | – | – | 0.000 | 74 |
-| siglip2_q8row / siglip2 / caltech / native / sk_bez_diakritiky | 0.730 | 0.737 | 0.672 | 0.801 | nan | – | – | – | 0.000 | 81 |
-| siglip2_q8row / siglip2 / caltech / native / en | 0.979 | 0.980 | 0.898 | 0.996 | nan | – | – | – | 0.000 | 80 |
-| siglip2_q8row / siglip2 / caltech / native / en_foto | 0.969 | 0.972 | 0.892 | 0.990 | nan | – | – | – | 0.000 | 80 |
+| siglip2_q8row / siglip2 / caltech / native / sk | 0.912 | 0.915 | 0.838 | 0.961 | nan | – | – | – | 0.000 | 110 |
+| siglip2_q8row / siglip2 / caltech / native / sk_bez_diakritiky | 0.730 | 0.737 | 0.672 | 0.801 | nan | – | – | – | 0.000 | 112 |
+| siglip2_q8row / siglip2 / caltech / native / en | 0.979 | 0.980 | 0.898 | 0.996 | nan | – | – | – | 0.000 | 109 |
+| siglip2_q8row / siglip2 / caltech / native / en_foto | 0.969 | 0.972 | 0.892 | 0.990 | nan | – | – | – | 0.000 | 95 |
 | siglip2_q8row / siglip2 / coco / native / sk | 0.596 | 0.841 | 0.839 | 0.684 | 0.478 | 0.227 | 0.412 | 0.670 | 0.000 | 104 |
 | siglip2_q8row / siglip2 / coco / native / sk_bez_diakritiky | 0.531 | 0.739 | 0.739 | 0.605 | 0.391 | 0.221 | 0.373 | 0.610 | 0.000 | 109 |
 | siglip2_q8row / siglip2 / coco / native / en | 0.700 | 0.927 | 0.925 | 0.789 | 0.540 | 0.264 | 0.498 | 0.837 | 0.000 | 114 |
 | siglip2_q8row / siglip2 / coco / native / en_foto | 0.665 | 0.899 | 0.897 | 0.759 | 0.531 | 0.252 | 0.455 | 0.796 | 0.000 | 111 |
+| siglip2_q8row / siglip2_q8 / caltech / native / sk | 0.685 | 0.728 | 0.677 | 0.799 | nan | – | – | – | 0.000 | 113 |
+| siglip2_q8row / siglip2_q8 / caltech / native / sk_bez_diakritiky | 0.564 | 0.596 | 0.547 | 0.663 | nan | – | – | – | 0.000 | 112 |
+| siglip2_q8row / siglip2_q8 / caltech / native / en | 0.753 | 0.790 | 0.728 | 0.850 | nan | – | – | – | 0.000 | 108 |
+| siglip2_q8row / siglip2_q8 / caltech / native / en_foto | 0.721 | 0.770 | 0.708 | 0.818 | nan | – | – | – | 0.000 | 116 |
+| siglip2_q8row / siglip2_w4 / caltech / native / sk | 0.912 | 0.912 | 0.835 | 0.961 | nan | – | – | – | 0.000 | 111 |
+| siglip2_q8row / siglip2_w4 / caltech / native / sk_bez_diakritiky | 0.732 | 0.735 | 0.670 | 0.804 | nan | – | – | – | 0.000 | 106 |
+| siglip2_q8row / siglip2_w4 / caltech / native / en | 0.976 | 0.975 | 0.893 | 0.996 | nan | – | – | – | 0.000 | 99 |
+| siglip2_q8row / siglip2_w4 / caltech / native / en_foto | 0.960 | 0.957 | 0.877 | 0.987 | nan | – | – | – | 0.000 | 101 |
+| siglip2_q8row / siglip2_w8 / caltech / native / sk | 0.911 | 0.914 | 0.837 | 0.961 | nan | – | – | – | 0.000 | 105 |
+| siglip2_q8row / siglip2_w8 / caltech / native / sk_bez_diakritiky | 0.730 | 0.736 | 0.670 | 0.801 | nan | – | – | – | 0.000 | 101 |
+| siglip2_q8row / siglip2_w8 / caltech / native / en | 0.980 | 0.980 | 0.898 | 0.996 | nan | – | – | – | 0.000 | 107 |
+| siglip2_q8row / siglip2_w8 / caltech / native / en_foto | 0.969 | 0.970 | 0.890 | 0.990 | nan | – | – | – | 0.000 | 105 |
 | siglip2 / siglip2 / caltech / native / sk | 0.914 | 0.917 | 0.840 | 0.966 | nan | – | – | – | 0.000 | 159 |
 | siglip2 / siglip2 / caltech / native / sk_bez_diakritiky | 0.739 | 0.745 | 0.678 | 0.819 | nan | – | – | – | 0.000 | 143 |
 | siglip2 / siglip2 / caltech / native / en | 0.981 | 0.982 | 0.900 | 0.996 | nan | – | – | – | 0.000 | 130 |
 | siglip2 / siglip2 / caltech / native / en_foto | 0.972 | 0.979 | 0.898 | 0.990 | nan | – | – | – | 0.000 | 127 |
+| siglip2 / siglip2 / coco1k / app / sk | 0.589 | 0.743 | 0.739 | 0.664 | 0.485 | 0.248 | 0.390 | 0.667 | 0.000 | 153 |
+| siglip2 / siglip2 / coco1k / app / sk_bez_diakritiky | 0.538 | 0.671 | 0.670 | 0.611 | 0.385 | 0.243 | 0.366 | 0.629 | 0.000 | 174 |
+| siglip2 / siglip2 / coco1k / app / en | 0.704 | 0.859 | 0.853 | 0.767 | 0.514 | 0.284 | 0.495 | 0.827 | 0.000 | 154 |
+| siglip2 / siglip2 / coco1k / app / en_foto | 0.665 | 0.824 | 0.818 | 0.741 | 0.507 | 0.303 | 0.469 | 0.784 | 0.000 | 148 |
+| siglip2 / siglip2 / coco1k / grid4 / sk | 0.603 | 0.768 | 0.764 | 0.686 | 0.496 | 0.216 | 0.392 | 0.693 | 0.000 | 128 |
+| siglip2 / siglip2 / coco1k / grid4 / sk_bez_diakritiky | 0.558 | 0.713 | 0.709 | 0.636 | 0.426 | 0.211 | 0.369 | 0.670 | 0.000 | 116 |
+| siglip2 / siglip2 / coco1k / grid4 / en | 0.730 | 0.879 | 0.870 | 0.798 | 0.527 | 0.266 | 0.517 | 0.859 | 0.000 | 110 |
+| siglip2 / siglip2 / coco1k / grid4 / en_foto | 0.678 | 0.839 | 0.830 | 0.759 | 0.514 | 0.229 | 0.465 | 0.821 | 0.000 | 110 |
+| siglip2 / siglip2 / coco1k / native / sk | 0.606 | 0.749 | 0.742 | 0.684 | 0.494 | 0.243 | 0.420 | 0.685 | 0.000 | 142 |
+| siglip2 / siglip2 / coco1k / native / sk_bez_diakritiky | 0.553 | 0.677 | 0.675 | 0.626 | 0.395 | 0.236 | 0.373 | 0.650 | 0.000 | 171 |
+| siglip2 / siglip2 / coco1k / native / en | 0.714 | 0.861 | 0.856 | 0.772 | 0.540 | 0.273 | 0.513 | 0.838 | 0.000 | 165 |
+| siglip2 / siglip2 / coco1k / native / en_foto | 0.677 | 0.826 | 0.821 | 0.751 | 0.525 | 0.287 | 0.469 | 0.808 | 0.000 | 170 |
 | siglip2 / siglip2 / coco / native / sk | 0.598 | 0.835 | 0.833 | 0.683 | 0.493 | 0.229 | 0.410 | 0.669 | 0.000 | 126 |
 | siglip2 / siglip2 / coco / native / sk_bez_diakritiky | 0.537 | 0.753 | 0.753 | 0.611 | 0.407 | 0.219 | 0.372 | 0.634 | 0.000 | 123 |
 | siglip2 / siglip2 / coco / native / en | 0.701 | 0.923 | 0.922 | 0.788 | 0.540 | 0.271 | 0.501 | 0.836 | 0.000 | 112 |
@@ -73,6 +107,14 @@ Stĺpce: text / obraz / sada / výrez / dopyt. Priebežný stav, SigLIP 2 s výr
 | siglip2_trim / siglip2 / caltech / native / sk_bez_diakritiky | 0.734 | 0.744 | 0.677 | 0.809 | nan | – | – | – | 0.000 | 86 |
 | siglip2_trim / siglip2 / caltech / native / en | 0.980 | 0.980 | 0.898 | 0.996 | nan | – | – | – | 0.000 | 80 |
 | siglip2_trim / siglip2 / caltech / native / en_foto | 0.969 | 0.972 | 0.892 | 0.990 | nan | – | – | – | 0.000 | 76 |
+| xlmrb_q8row / xlmrb / caltech / native / sk | 0.783 | 0.810 | 0.740 | 0.896 | nan | – | – | – | 0.000 | 118 |
+| xlmrb_q8row / xlmrb / caltech / native / sk_bez_diakritiky | 0.623 | 0.647 | 0.590 | 0.728 | nan | – | – | – | 0.000 | 119 |
+| xlmrb_q8row / xlmrb / caltech / native / en | 0.909 | 0.910 | 0.833 | 0.971 | nan | – | – | – | 0.000 | 113 |
+| xlmrb_q8row / xlmrb / caltech / native / en_foto | 0.888 | 0.891 | 0.818 | 0.950 | nan | – | – | – | 0.000 | 103 |
+| xlmrb_q8row / xlmrb_q8 / caltech / native / sk | 0.790 | 0.814 | 0.743 | 0.897 | nan | – | – | – | 0.000 | 105 |
+| xlmrb_q8row / xlmrb_q8 / caltech / native / sk_bez_diakritiky | 0.625 | 0.655 | 0.598 | 0.730 | nan | – | – | – | 0.000 | 114 |
+| xlmrb_q8row / xlmrb_q8 / caltech / native / en | 0.916 | 0.915 | 0.840 | 0.970 | nan | – | – | – | 0.000 | 114 |
+| xlmrb_q8row / xlmrb_q8 / caltech / native / en_foto | 0.894 | 0.902 | 0.828 | 0.956 | nan | – | – | – | 0.000 | 100 |
 | xlmrb / xlmrb / caltech / native / sk | 0.788 | 0.819 | 0.748 | 0.891 | nan | – | – | – | 0.000 | 96 |
 | xlmrb / xlmrb / caltech / native / sk_bez_diakritiky | 0.630 | 0.647 | 0.590 | 0.731 | nan | – | – | – | 0.000 | 98 |
 | xlmrb / xlmrb / caltech / native / en | 0.914 | 0.921 | 0.843 | 0.971 | nan | – | – | – | 0.000 | 96 |

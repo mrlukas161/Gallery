@@ -29,9 +29,18 @@ COCO val (80 kategórií + 8 fráz, 3000 fotiek). Čísla sú mAP pri slovenskom
 6. Dopyt bez diakritiky sa musí preložiť rovnako ako s diakritikou (kľúče slovníka bez diakritiky).
 
 ## Rozhodnutie pre 0.69 (nový model)
-- Cieľ: **SigLIP 2 B/16 viacjazyčný** ako model hľadania. Slovenčinu vie priamo (bez slovníka), predmety 0,91.
-- Textový model musí byť kvantovaný „po riadkoch" (265 MB) alebo s orezaným slovníkom; naivné int8 slovenčinu
-  rozbije. Obrazový model int8 má 91 MB a beží približne tak rýchlo ako dnešný B/32 fp32; vplyv na kvalitu
-  treba domerať.
-- Vyžaduje nový index (prestaviteľný, smie sa) a hosting upravených modelov (vydanie v repozitári – treba
-  Lukášov súhlas a zapnuté Actions alebo jeho PC).
+- Cieľ: **SigLIP 2 B/16-224 viacjazyčný** (immich-app/ViT-B-16-SigLIP2__webli, revízia 5f3fc291) ako model
+  hľadania. Slovenčinu vie priamo, slovník netreba. Predmety 0,91, scény 0,60. „Mikroskop" je na 1. mieste
+  (dnes na 30., teda mimo zobrazených 40). Diakritiku v dopyte treba ponechať (bez nej 0,74).
+- Do telefónu len s kvantizáciou VÁH: obraz 4-bit (61 MB), text 4-bit + vnorenia int8 po riadkoch (278 MB),
+  spolu mAP 0,912 (fp32 0,914). **Dynamická int8 kvantizácia je zakázaná** (obraz 0,69, text 0,43).
+  Orezanie slovníka textu na latinku by text zmenšilo na ~135 MB (len výpočet, nezmerané).
+- Predspracovanie: celá fotka zmenšená na 224 (nie stredový výrez), index 768 × fp16 (31 MB na 20 000 fotiek).
+  Viac výrezov na fotku nepomáha. Prah kosínusu ~0,08, vždy ukázať aspoň 20 najlepších.
+- Záloha, ak bude SigLIP 2 na telefóne pomalý: XLM-R base + ViT-B/32 (0,79 / 0,50, asi 3× rýchlejší obraz).
+- Treba ešte overiť NA TELEFÓNE: rýchlosť a pamäť, podpora operátora MatMulNBits v ONNX Runtime, ktorý appka
+  má, a tokenizér (Gemma BPE) v Kotline oproti referencii. Hosting upravených modelov s pevnou SHA-256:
+  vydanie v repozitári (treba Lukášov súhlas a zapnuté Actions alebo jeho PC). Licencia SigLIP 2 je
+  Apache-2.0; právo hostovať odvodené súbory treba potvrdiť.
+- Pôvodná prvá adresa modelov v appke (IacobIonut01/Gallery) vracia 401, appka reálne sťahuje zálohu
+  immich ViT-B/32 fp32. Línia hľadania adresy pripína na revíziu a SHA-256.
