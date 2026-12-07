@@ -2,6 +2,7 @@ package org.fossify.gallery.helpers
 
 import org.fossify.gallery.helpers.ProcessingPolicy.Decision
 import org.fossify.gallery.helpers.ProcessingPolicy.Indexer
+import org.fossify.gallery.helpers.ProcessingPolicy.Interruption.LimitResume
 import org.fossify.gallery.helpers.ProcessingPolicy.Profile
 import org.fossify.gallery.helpers.ProcessingPolicy.Trigger
 import org.junit.Assert.assertEquals
@@ -247,5 +248,75 @@ class ProcessingPolicyTest {
         assertFalse(policy.canStart(running = false, stillFinishing = true))
         assertFalse(policy.canStart(running = true, stillFinishing = false))
         assertFalse(policy.canStart(running = true, stillFinishing = true))
+    }
+
+    // brana4: automatický beh po ťuknutí na oznámenie dobehne úlohu hneď aj na batérii len v Plnom profile bez
+    // voľby „Nové fotky hneď…" (neznáma dávka = veľká) a nie prepočty tvárí — tie čakajú na nabíjanie
+    @Test
+    fun resumesOnBatteryOnlyWhenAutoRunRunsWithoutCharger() {
+        val policy = ProcessingPolicy.Interruption
+        assertFalse(policy.resumesOnBattery(Profile.LIGHT, false, Indexer.FACES))
+        assertFalse(policy.resumesOnBattery(Profile.LIGHT, false, Indexer.GEO))
+        assertFalse(policy.resumesOnBattery(Profile.FULL, false, Indexer.FACE_V2))
+        assertFalse(policy.resumesOnBattery(Profile.FULL, false, Indexer.FACE_META))
+        assertTrue(policy.resumesOnBattery(Profile.FULL, false, Indexer.FACES))
+        assertTrue(policy.resumesOnBattery(Profile.FULL, false, Indexer.OCR))
+        assertTrue(policy.resumesOnBattery(Profile.FULL, false, Indexer.OTHER))
+        assertFalse(policy.resumesOnBattery(Profile.FULL, true, Indexer.FACES))
+        assertFalse(policy.resumesOnBattery(Profile.FULL, true, Indexer.CLIP))
+    }
+
+    // brana4: oznámenie o dennom limite má tri stavy — ťukni a pokračuje sa / pokračuje sa pri nabíjaní /
+    // spusti znova v Nastaveniach (spolu s limitNoticeResumes a autoCovers ako v onTimeout)
+    @Test
+    fun limitResumeHasThreeStates() {
+        val policy = ProcessingPolicy.Interruption
+        val kinds = mapOf(
+            "faces" to Indexer.FACES, "geo" to Indexer.GEO, "qr" to Indexer.QR, "ocr" to Indexer.OCR,
+            "phash" to Indexer.PHASH, "clip" to Indexer.CLIP, "clipml" to Indexer.OTHER,
+            "facev2" to Indexer.FACE_V2, "facemeta" to Indexer.FACE_META,
+        )
+        fun resume(
+            autoIndex: Boolean,
+            profile: Profile,
+            newFirst: Boolean,
+            vararg interrupted: String,
+        ): LimitResume {
+            val covered = kinds.filter { policy.autoCovers(profile, it.value) }.keys
+            val resumes = policy.limitNoticeResumes(autoIndex, interrupted.toList(), covered)
+            val interruptedKinds = interrupted.map { kinds[it] ?: Indexer.OTHER }
+            return policy.limitResume(resumes, profile, newFirst, interruptedKinds)
+        }
+        assertEquals(LimitResume.MANUAL, resume(false, Profile.FULL, false, "faces"))
+        assertEquals(LimitResume.MANUAL, resume(true, Profile.FULL, false, "faces", "reembed"))
+        assertEquals(LimitResume.MANUAL, resume(true, Profile.LIGHT, false, "ocr"))
+        assertEquals(LimitResume.AT_CHARGING, resume(true, Profile.LIGHT, false, "faces"))
+        assertEquals(LimitResume.AT_CHARGING, resume(true, Profile.LIGHT, false, "faces", "geo"))
+        assertEquals(LimitResume.RESUMES, resume(true, Profile.FULL, false, "faces", "ocr", "clip", "clipml"))
+        assertEquals(LimitResume.AT_CHARGING, resume(true, Profile.FULL, false, "faces", "facev2"))
+        assertEquals(LimitResume.AT_CHARGING, resume(true, Profile.FULL, true, "faces"))
+        // limit medzi dvoma úlohami reťaze — posudzuje sa ako bežná úloha automatického behu (tváre)
+        assertEquals(LimitResume.RESUMES, resume(true, Profile.FULL, false))
+        assertEquals(LimitResume.AT_CHARGING, resume(true, Profile.LIGHT, false))
+        assertEquals(LimitResume.AT_CHARGING, resume(true, Profile.FULL, true))
+        assertEquals(LimitResume.MANUAL, resume(false, Profile.FULL, false))
+    }
+
+    // brana4: pravidlá batérie zastavia len bežiacu, automaticky spustenú a ešte nezastavenú úlohu — ručne
+    // spustenú nie, ani keď po skoršom automatickom behe ostal jej záznam vo watched
+    @Test
+    fun batteryRuleAppliesOnlyToRunningAutoTask() {
+        val policy = ProcessingPolicy.Interruption
+        for (running in listOf(false, true)) {
+            for (autoRun in listOf(false, true)) {
+                for (alreadyStopped in listOf(false, true)) {
+                    assertEquals(
+                        "running=$running autoRun=$autoRun alreadyStopped=$alreadyStopped",
+                        Triple(running, autoRun, alreadyStopped) == Triple(true, true, false),
+                        policy.batteryRuleApplies(running, autoRun, alreadyStopped),
+                    )
+                }
+            }
+        }
     }
 }

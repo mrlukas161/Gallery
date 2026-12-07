@@ -34,6 +34,19 @@ class IndexingFailRunTest {
         }
     }
 
+    // brana4: pravidlá batérie platia len pre automaticky spustené behy — reťaz sa ich pri ručnom spustení
+    // nepýta (allowedNow len pri run.auto) a onBatteryChanged zastaví len úlohu z autoRunning
+    @Test
+    fun batteryRulesOnlyForAutoRuns() {
+        val file = File(SourceTree.kotlinDir, "org/fossify/gallery/services/IndexingService.kt")
+        val text = COMMENT.replace(file.readText()) { " ".repeat(it.value.length) }
+        check("allowed = ::allowedNow" !in text) {
+            "IndexingService: reťaz sa pýta pravidiel batérie aj pri ručnom spustení → allowed = { !run.auto || … }"
+        }
+        check("!run.auto || allowedNow(" in text) { "IndexingService.chain: nenašiel som !run.auto || allowedNow(…)" }
+        check("batteryRuleApplies(" in text) { "IndexingService.onBatteryChanged: nenašiel som batteryRuleApplies" }
+    }
+
     // telo (blok { … }) funkcie s parametrom `run: Launch`; null = iný parameter alebo telo vo výraze (= …),
     // kde by nájdená zložená zátvorka patrila až ďalšej funkcii
     private fun bodyWithRun(text: String, fn: MatchResult): IntRange? {

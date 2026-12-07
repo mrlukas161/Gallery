@@ -3,6 +3,8 @@
     <!-- Línia „spracovanie" (0.68): denný limit Androidu a spracovanie na nabíjačke (IndexingService) -->
     <string name="spr_limit_notif_title">Spracovanie knižnice je pozastavené</string>
     <string name="spr_limit_notif_text">Android dnes ukončil prácu na pozadí (limit 6 hodín za deň). Nič sa nestratilo – ťukni a pokračuje sa.</string>
+    <!-- automatický beh by prerušené na batérii len odložil (Ľahký profil, prepočty tvárí, voľba „Nové fotky hneď…") -->
+    <string name="spr_limit_notif_text_charging">Android dnes ukončil prácu na pozadí (limit 6 hodín za deň). Nič sa nestratilo – pokračuje sa, keď appku otvoríš pri nabíjaní.</string>
     <!-- pri vypnutom automatickom spracovaní alebo prerušenej úlohe, ktorú automatický beh nedobehne -->
     <string name="spr_limit_notif_text_manual">Android dnes ukončil prácu na pozadí (limit 6 hodín za deň). Nič sa nestratilo – spracovanie spusti znova v Nastaveniach → Galéria+.</string>
     <string name="spr_notif_screen_off">Nabíja sa – spracúva sa aj so zhasnutou obrazovkou</string>
