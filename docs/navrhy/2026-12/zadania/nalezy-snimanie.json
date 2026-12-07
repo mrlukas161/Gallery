@@ -1,0 +1,241 @@
+{
+ "bugs": [
+  {
+   "title": "Zoom (objektív) sa po návrate z pozadia neobnoví – CameraX ho resetne",
+   "severity": "P1",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereCaptureActivity.kt",
+   "scenario": "Ultraširoký (0,6×), niekoľko záberov, potom zhasne displej alebo príde hovor (onStop). V CameraX 1.6.2 LifecycleCamera.onStop zavolá detachUseCases, UseCaseManager.refreshAttachedUseCases(∅) a ZoomControl.reset, takže zoom sa vráti na predvolený (overené javapom). onZoomReady sa nezavolá, lebo zoomInit=true (r. 90, 448-464). Ďalšie zábery idú cez 1×, kým relácia a ciele počítajú s FOV 0,6×. Skladanie potom zlyhá alebo zábery zle zarovná. Či zostanú zámky AE/AWB, neoverené.",
+   "fix": "Pri cameraState OPEN alebo v onStart (ak frames.isNotEmpty) znova zavolať setZoomRatio(lens.zoomRatio) a setAeAwbLock(true). Kým nie je zoomState == lens.zoomRatio, blokovať spúšť (S3)."
+  },
+  {
+   "title": "Zvuk spúšte ignoruje tichý režim (Sféra aj PC kamera)",
+   "severity": "P2",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereCaptureActivity.kt",
+   "scenario": "Telefón v tichom režime: pri každom automatickom zábere zaznie MediaActionSound.SHUTTER_CLICK (r. 564-571, volané z onCaptureStarted r. 547). Rovnako PcCameraActivity.kt:383-387. Kód nečíta ringerMode ani mustPlayShutterSound. Hlásil to Lukáš.",
+   "fix": "Zvuk len pri mustPlayShutterSound() alebo ringerMode == NORMAL a zapnutom prepínači, inak len haptika (S1)."
+  },
+  {
+   "title": "Falošné „Pohol si sa“ – pohyb sa meria až po uložení JPEG",
+   "severity": "P2",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/CaptureGuide.kt",
+   "scenario": "onCaptureStarted zapamätá natočenie a zaznie zvuk alebo haptika (SphereCaptureActivity.kt:543-548). onCaptureFinished sa volá až v onImageSaved (r. 550-551, 574), teda po kódovaní a zápise JPEG (pri MAXIMIZE_QUALITY stovky ms, odhad). Kto sa po cvaknutí pohne o viac než 2° (MAX_MOVE_DEG, CaptureGuide.kt:197), stratí ostrý záber (r. 575-580).",
+   "fix": "Merať pohyb len počas expozície (+100 ms) z gyroskopu a spätnú väzbu dať po skončení expozície (S5)."
+  },
+  {
+   "title": "TargetLayout orezáva FOV na ≥ 30° a obmedzuje počet na 46, takže úzke objektívy majú diery",
+   "severity": "P2",
+   "file": "app/spherecore/src/main/kotlin/org/fossify/gallery/spherecore/TargetLayout.kt",
+   "scenario": "Merané: 2× výrez (31,5×41,2°) potrebuje 60 bodov, limit je 46 (r. 34, 166), núdzová vetva (r. 182-198) nechá 72 nepokrytých smerov a zvislý prekryv 5,6 %. Tele 24,4×32,2° sa oreže na 30° (r. 45-46): 51 bodov a 3886 nepokrytých smerov. Dnes je to latentné (appka ponúka len 0,6× a 1×), pri pridaní objektívov sa to prejaví hneď.",
+   "fix": "Zrušiť alebo znížiť orez, MAX_TARGETS podľa hustoty, test prekryvu so susedom (S7)."
+  },
+  {
+   "title": "Základné FOV z prvého ohniska logickej multikamery",
+   "severity": "P2",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereCaptureActivity.kt",
+   "scenario": "readBaseFov berie LENS_INFO_AVAILABLE_FOCAL_LENGTHS.firstOrNull() (r. 472). Na logickej multikamere môže pole obsahovať ohniská viacerých objektívov a prvé nemusí patriť 1× (odhad, neoverené na Xiaomi 15). Ciele, náhľad aj odhad pre skladač potom vychádzajú z chybného FOV (fromSensor prijme 20-140°).",
+   "fix": "FOV pri zoome 1 brať z CaptureResult.LENS_FOCAL_LENGTH (aktívny fyzický objektív) a ohnisko s FOV zodpovedajúcim zoomu 1. Hodnoty logovať do session.json (S8)."
+  },
+  {
+   "title": "bindCamera mimo try – pád pri zlyhaní väzby kamery",
+   "severity": "P3",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereCaptureActivity.kt",
+   "scenario": "Pri prvom štarte je bindCamera v try (r. 377-384). Opakovanie po 9 s (r. 419-424) a „Nová guľa“ (r. 948-949) ju však volajú bez try. Ak bindToLifecycle vyhodí výnimku (kamera obsadená inou appkou, IllegalArgumentException alebo IllegalStateException), appka spadne.",
+   "fix": "Obaliť bindToLifecycle do try/catch s Toastom sfera_c_camera_failed."
+  },
+  {
+   "title": "Príliš mierny prah pokoja – rozmazané zábery v interiéri",
+   "severity": "P3",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/CaptureGuide.kt",
+   "scenario": "STILL_RAD_S = 0,15 rad/s = 8,6 °/s (r. 195). Pri 1/30 s doma to je 0,29° ≈ 15 px rozmazania pri 1× (3000 px / 58,9°) a ~10 px pri UW. Menej ostrých bodov SIFT, horšie švy.",
+   "fix": "Prah odvodiť z expozičného času (≤ 1,5 px), typicky 0,03-0,05 rad/s (S5)."
+  },
+  {
+   "title": "Miniatúra záberu zmizne celá, keď je jeden roh za kamerou",
+   "severity": "P3",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereGuideView.kt",
+   "scenario": "drawThumbs pri c[2] ≤ 0,1 pre ktorýkoľvek roh záber preskočí (r. 176-179). Pri mierení k pólom alebo pri širokom zábere hotové zábery blikajú alebo miznú. Používateľ nevidí, čo už má.",
+   "fix": "Kresliť po dlaždiciach (drawBitmapMesh 4×4) a vynechať len neviditeľné dlaždice (S6)."
+  },
+  {
+   "title": "Dialógy Sféry nie cez getAlertDialogBuilder + setupDialogStuff",
+   "severity": "P3",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereCaptureActivity.kt",
+   "scenario": "Dialógy na r. 247, 297, 319, 355, 964, 977 používajú AlertDialog.Builder(this, Theme_DeviceDefault_Dialog_Alert), čo porušuje jednotné ovládanie (železné pravidlo projektu).",
+   "fix": "Prejsť na getAlertDialogBuilder + setupDialogStuff (S10)."
+  },
+  {
+   "title": "Test TargetLayoutTest meria prekryv nesprávne",
+   "severity": "P3",
+   "file": "app/spherecore/src/test/kotlin/org/fossify/gallery/spherecore/TargetLayoutTest.kt",
+   "scenario": "„minPrekryv“ (r. 415-428) je podiel záberu pokrytý AKÝMKOĽVEK iným záberom. Vychádza 0,99-1,0 (zmerané), takže pokles prekryvu so susedom pod 30 % test nezachytí.",
+   "fix": "Merať plošný prekryv so susedom v rade a so susedným radom (vzor LayoutDiagTest.kt) a žiadať ≥ 45 %."
+  },
+  {
+   "title": "Prvý zvuk spúšte môže vypadnúť a voľba objektívu sa nepamätá",
+   "severity": "P3",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereCaptureActivity.kt",
+   "scenario": "MediaActionSound sa vytvorí, načíta a hneď prehrá až pri prvom zábere (r. 567), takže zvuk sa načítava asynchrónne. wideChosen = hasWide pri každom štarte aj pri Nová guľa (r. 452-457, 934), takže sa vždy predvolí ultraširoký.",
+   "fix": "Načítať zvuk pri štarte kamery; voľbu objektívu a hustoty ukladať do prefs (S1, S2)."
+  }
+ ],
+ "proposals": [
+  {
+   "id": "S1",
+   "title": "Zvuk spúšte podľa tichého režimu + prepínač (Sféra aj PC kamera)",
+   "what": "Spoločný pomocník ShutterFeedback: zvuk len keď MediaActionSound.mustPlayShutterSound() (SDK ≥ 33) alebo ringerMode == RINGER_MODE_NORMAL a prepínač je zapnutý. Inak len haptika (CONFIRM/VIRTUAL_KEY) a zablikanie krúžku. Ikona reproduktora na lište Sféry (prefs galeria_sfera), pre Sféru jemný tik FOCUS_COMPLETE, MediaActionSound načítať pri štarte kamery. To isté v PcCameraActivity.onShutter.",
+   "why": "Lukáš to priamo hlási: appka cvaká pri každom z 19-50 automatických záberov aj v tichom režime.",
+   "effort": "S",
+   "risk": "Nízke; pozor na krajiny s povinným zvukom (rieši mustPlayShutterSound).",
+   "files": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereCaptureActivity.kt (r. 115, 564-571, layout lišty), app/src/main/kotlin/org/fossify/gallery/pccamera/PcCameraActivity.kt (r. 217, 383-387), nový sphere/ShutterFeedback.kt alebo spoločný util, res/layout/activity_sphere_capture.xml, strings_sfera_capture.xml",
+   "verification": "Unit test logiky soundAllowed (ringerMode NORMAL/VIBRATE/SILENT × prepínač × mustPlay); na Xiaomi 15 v tichom režime nasnímať 3 body, má byť ticho a vibrácia."
+  },
+  {
+   "id": "S2",
+   "title": "Predvolene hlavný objektív 1× a voľba hustoty Rýchla / Štandard / Detailná",
+   "what": "Namiesto hľadania minima (TargetLayout.search) použiť pevné parametre TargetLayout.build podľa hustoty. Ultraširoký: 19 / 27 (prekryv 0,5, ±1 rad na 40°) / 39 (prekryv 0,5, ±2 rady, najvyšší na 60°). Hlavný 1×: 33 / 35 (prekryv 0,5, ±45°) / 53 (prekryv 0,5, ±30° a ±60°). Predvolene 1× Štandard. Pod čipmi ukázať „35 bodov · ~1,5 min“. Voľbu objektívu a hustoty pamätať v prefs. Hustotu uložiť do session.json.",
+   "why": "Odpovedá na (a): dnes sa predvolene vyberie ultraširoký s 19 bodmi a prekryvom 37-39 %. Pri 1× je zvislý prekryv len 29 %. Návrh dá prekryv 50-58 % a švy bližšie k stredu záberov.",
+   "effort": "M",
+   "risk": "Dlhšie snímanie (+0,1 až +0,8 min). Treba upraviť TargetLayoutSpeedTest (očakávané počty) a demo režim.",
+   "files": "app/spherecore/src/main/kotlin/org/fossify/gallery/spherecore/TargetLayout.kt, app/src/main/kotlin/org/fossify/gallery/sphere/CaptureGuide.kt (TargetCache kľúč + hustota), SphereCaptureActivity.kt (r. 452-457, 494-520, 714-724), SphereSession.kt, layout + strings",
+   "verification": "LayoutDiagTest-typ testu: pre každý objektív a hustotu 0 nepokrytých smerov, prekryv so susedom ≥ 48 %, zvislý ≥ 40 % (Štandard) / ≥ 55 % (Detailná); syntetické skladanie StitchSyntheticTest s novými rozloženiami."
+  },
+  {
+   "id": "S3",
+   "title": "Obnoviť zoom a zámky AE/AWB po návrate z pozadia",
+   "what": "Sledovať camera.cameraInfo.cameraState (OPEN) alebo onStart. Ak už je nasnímaný aspoň jeden záber, znova zavolať setZoomRatio(lens.zoomRatio) a setAeAwbLock(true). Alternatíva: zoomObserver pri frames.isNotEmpty() a zoomRatio ≠ lens.zoomRatio → setZoomRatio. Kým sa zoom neobnoví, blokovať spúšť (targetsReady/busy).",
+   "why": "Overené v CameraX 1.6.2: onStop → detachUseCases → ZoomControl.reset (predvolený zoom). Appka obnovuje zoom len pri prvom ZoomState (zoomInit). Pri ultraširokom by po prijatí hovoru alebo zhasnutí displeja išli zábery cez 1× s chybným FOV v relácii.",
+   "effort": "S",
+   "risk": "Nízke.",
+   "files": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereCaptureActivity.kt (r. 88-90, 179-183, 448-464)",
+   "verification": "Na telefóne: ultraširoký, 3 zábery, vypnúť a zapnúť displej, ďalší záber. V EXIF alebo CaptureResult skontrolovať ohnisko a že zoomState.zoomRatio == lens.zoomRatio."
+  },
+  {
+   "id": "S4",
+   "title": "Ponúknuť všetky zadné objektívy (0,6× / 1× / 2× / 3×) podľa toho, čo telefón má",
+   "what": "Zistiť objektívy z ProcessCameraProvider.availableCameraInfos (BACK): intrinsicZoomRatio, getPhysicalCameraInfos, Camera2CameraInfo (cameraId, LENS_INFO_AVAILABLE_FOCAL_LENGTHS, SENSOR_INFO_PHYSICAL_SIZE, LOGICAL_MULTI_CAMERA_PHYSICAL_IDS cez CameraManager). Čipy: 0,6× (zoom < 0,95 alebo samostatná kamera), 1×, 2× (tele alebo výrez hlavného), 3×/2,6× (ak zoom ≥ 2,5 a existuje fyzický tele). Výber cez CameraSelector.addCameraFilter alebo setZoomRatio. Pre 2× a tele ponúknuť len pás okolo horizontu (56 / 73 záberov) alebo varovanie „~110 záberov“. Pri zlyhaní zoomu návrat na 1×.",
+   "why": "Odpovedá na (b): chce aj hlavný a priblížený objektív. Dnes sa pri telefóne bez zoomu < 1 oba čipy skryjú a tele ani 2× nie sú.",
+   "effort": "M",
+   "risk": "Stredné: Xiaomi môže fyzické kamery skrývať. Vyžaduje S7 (inak 2× a tele majú diery) a S8 (overiť skutočné FOV).",
+   "files": "SphereCaptureActivity.kt (bindCamera, onZoomReady, readBaseFov, applyLens), SphereProjection.kt (LensFov), layout čipov, strings",
+   "verification": "Diagnostický výpis z Xiaomi 15 a POCO F8 (S8); na telefóne nasnímať pás 2× a skontrolovať zložený výsledok; unit testy LensFov pre zoom 2/2,6/3."
+  },
+  {
+   "id": "S5",
+   "title": "Ostrejšie zábery: prah pokoja podľa expozície, pohyb len počas expozície, zámok ostrenia, korekcia skreslenia UW",
+   "what": "(a) Z CaptureResult (Camera2Interop setSessionCaptureCallback na Preview) čítať SENSOR_EXPOSURE_TIME a nastaviť STILL_RAD_S tak, aby rozmazanie bolo ≤ 1,5 px (typicky 0,03-0,05 rad/s). (b) Pohyb merať len v okne expozícia + 100 ms po onCaptureStarted (integrovať gyroskop), nie až po onImageSaved. Zvuk alebo haptiku dať až po skončení expozície. (c) Po prvom zábere zamknúť ostrenie: CONTROL_AF_MODE_OFF + LENS_FOCUS_DISTANCE z prvého záberu. (d) Pri UW DISTORTION_CORRECTION_MODE_HIGH_QUALITY, ak je dostupné.",
+   "why": "Dnes pri 1/30 s doma prah 8,6 °/s pripustí ~15 px rozmazania pri 1×. „Pohol si sa“ zahadzuje dobré zábery, lebo kontrola beží aj počas ukladania JPEG. Meniace sa ostrenie mení ohnisko medzi zábermi.",
+   "effort": "M",
+   "risk": "Prísnejší prah predĺži držanie, treba vyladiť na telefóne.",
+   "files": "CaptureGuide.kt (r. 156-161, 193-198), SphereCaptureActivity.kt (r. 533-601, 644-671), SphereOrientation.kt",
+   "verification": "Unit test CaptureGuide s dynamickým prahom; na telefóne počet zamietnutí „Pohol si sa“ a ostrosť (Laplace variancia) záberov pred a po zmene."
+  },
+  {
+   "id": "S6",
+   "title": "Náhľad snímania ako Google: širší virtuálny pohľad so živým oknom a nalepenými zábermi",
+   "what": "SphereGuideView a celé zobrazenie: virtuálna kamera s FOV ≈ 1,6× objektívu, živý PreviewView zmenšený do okna v strede, okolo neho nepriehľadné nasnímané zábery v perspektíve gule (drawBitmapMesh 4×4 s orezaním za kamerou namiesto skrytia celej miniatúry) a bodky v priestore.",
+   "why": "Odpovedá na pocit „roztiahnuté“ pri snímaní a zlepší orientáciu, kde ešte chýba záber. Dnes miniatúry pri póloch miznú (SphereGuideView.kt:176-179).",
+   "effort": "L",
+   "risk": "Stredné: výkon Canvasu pri ~50 miniatúrach (do 10 MB pamäte), presné zarovnanie živého okna.",
+   "files": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereGuideView.kt, SphereProjection.kt, SphereCaptureActivity.kt, activity_sphere_capture.xml",
+   "verification": "Demo režim (demo_sweep) na emulátore alebo telefóne, snímky obrazovky; kontrola zarovnania miniatúr so živým obrazom pri 0,6× a 1×."
+  },
+  {
+   "id": "S7",
+   "title": "TargetLayout: bez orezu FOV na 30° a limitu 46, test prekryvu so susedom",
+   "what": "Zrušiť coerceIn(30..130) v generate (TargetLayout.kt:45-46) alebo ho znížiť na 15°. MAX_TARGETS odvodiť od hustoty a objektívu. Do TargetLayoutTest pridať meranie plošného prekryvu so susedom v rade a so susedným radom (podľa LayoutDiagTest) namiesto dnešného minPrekryv ≈ 1,0.",
+   "why": "Merané: 2× dnes vyjde s 72 dierami a zvislým prekryvom 5,6 %, tele s 3886 dierami. Bez tejto opravy S4 nefunguje.",
+   "effort": "S",
+   "risk": "Nízke; TargetLayoutSpeedTest treba upraviť.",
+   "files": "app/spherecore/src/main/kotlin/org/fossify/gallery/spherecore/TargetLayout.kt, app/spherecore/src/test/kotlin/org/fossify/gallery/spherecore/TargetLayoutTest.kt, TargetLayoutSpeedTest.kt",
+   "verification": "gw.sh /home/user/gallery :spherecore:test; pre 24,4×32,2 a 31,5×41,2 0 nepokrytých smerov."
+  },
+  {
+   "id": "S8",
+   "title": "Diagnostika fotoaparátu do relácie (a do ZIP)",
+   "what": "Do session.json pridať cameraId, zoom range, intrinsicZoomRatio, všetky ohniská, fyzické ID a ich ohniská a snímače, z CaptureResult pri každom zábere LENS_FOCAL_LENGTH, CONTROL_ZOOM_RATIO, SCALER_CROP_REGION, SENSOR_EXPOSURE_TIME, SENSITIVITY, LENS_FOCUS_DISTANCE, DISTORTION_CORRECTION_MODE, a tiež hustotu. Verziu formátu zvýšiť na 2 (fromJson ostáva spätne kompatibilné cez opt*).",
+   "why": "Bez výpisu z Xiaomi 15 sa nedá overiť, či HyperOS ponúka 0,6× a tele a aké je skutočné FOV. Lukáš pošle ZIP a ostatné sa dá rozhodnúť bez hádania.",
+   "effort": "S",
+   "risk": "Nízke.",
+   "files": "SphereSession.kt, SphereCaptureActivity.kt (bindCamera: Camera2Interop.Extender.setSessionCaptureCallback), SphereStore.exportZip (už balí session.json)",
+   "verification": "SphereSession toJson/fromJson test so starou aj novou verziou; ZIP z telefónu."
+  },
+  {
+   "id": "S9",
+   "title": "Pri zatváraní ponúknuť „Zložiť, čo mám“ a „Nechať na neskôr“",
+   "what": "Dialóg pri X/Späť s ≥ 2 zábermi rozšíriť: Zložiť (finishSession), Nechať (uložiť finished=false a ukončiť, ponúkne sa pri ďalšom otvorení), Zahodiť (cez potvrdenie). Pri offerResume uviesť dátum a počet záberov.",
+   "why": "Dnes je pri zatváraní len Zahodiť alebo Pokračovať (r. 241-260). Nekompletná guľa sa dá zložiť len cez Hotovo.",
+   "effort": "S",
+   "risk": "Nízke.",
+   "files": "SphereCaptureActivity.kt (r. 241-260, 348-373), strings_sfera_capture.xml",
+   "verification": "Ručne: 3 zábery → X → Nechať → znovu otvoriť → ponuka zložiť."
+  },
+  {
+   "id": "S10",
+   "title": "Dialógy Sféry cez getAlertDialogBuilder + setupDialogStuff, bindCamera v try",
+   "what": "Nahradiť AlertDialog.Builder(…, Theme_DeviceDefault_Dialog_Alert) za jednotné dialógy projektu. bindCamera obaliť try/catch (opakovanie po 9 s, Nová guľa) s Toastom sfera_c_camera_failed.",
+   "why": "Je to železné pravidlo projektu (jednotné ovládanie). Výnimka z bindToLifecycle mimo try = pád.",
+   "effort": "S",
+   "risk": "Nízke; tmavý vzhľad na čiernej obrazovke kamery treba skontrolovať.",
+   "files": "SphereCaptureActivity.kt (r. 247, 297, 319, 355, 387-429, 948-949, 964, 977)",
+   "verification": "Kompilácia :app (po povolení jitpack); vizuálna kontrola dialógov."
+  }
+ ],
+ "not_verified": [
+  "Či HyperOS na Xiaomi 15 ponúka logickej zadnej kamere zoom < 1 (0,6×) a tele cez zoom, alebo ich skrýva – treba diagnostický výpis (S8).",
+  "Ktorým objektívom Lukáš 7. 12. snímal (19 alebo 33 bodov) – z kódu sa to nedá určiť; session.json/ZIP by to ukázal (lens.zoomRatio).",
+  "Presný mechanizmus, prečo HyperOS nestíši MediaActionSound (stream s vynútenou počuteľnosťou) – potvrdené je len, že appka tichý režim nekontroluje.",
+  "Či CameraX po onStop zachová zámky AE/AWB z Camera2CameraControl (reset zoomu je overený v bytecode, zámky nie).",
+  "Či LENS_INFO_AVAILABLE_FOCAL_LENGTHS na logickej kamere Xiaomi 15 začína ohniskom 1×.",
+  "Výrez náhľadu pri stabilizácii (EIS) oproti FOV zo snímača a korekcia skreslenia ultraširokého v ISP pre ImageCapture tretích strán.",
+  "Časy snímania sú modelové (35 °/s mierenie, 1,7 s na záber), nie merané na telefóne; veľkosť JPEG ~4-6 MB je odhad.",
+  "Počty bodov Google Photo Sphere sú z pamäti (desiatky, rady + póly), neoverené.",
+  "Kompilácia :app sa nespúšťala (čaká sa na jitpack); overené len :spherecore testy vo vlastnej pracovnej kópii."
+ ],
+ "measurements": [
+  {
+   "name": "Body UW 14 mm (85,7×102,1°)",
+   "value": "19 (horizont 7, ±45° po 5, 2 póly)",
+   "note": "prekryv so susedom 39 % / 37 %, zvisle 54 %, dvojité pokrytie 99,5 %, odhad ~1,0 min"
+  },
+  {
+   "name": "Body 1× 23 mm (58,9×73,9°)",
+   "value": "33 (13 + 9 + 9 na ±54° + 2)",
+   "note": "vodorovne 51-56 %, zvisle 29 %, pól 46 %, ~1,4 min"
+  },
+  {
+   "name": "Body 2× výrez (31,5×41,2°)",
+   "value": "60, nad limitom → 72 nepokrytých smerov",
+   "note": "zvisle 5,6 %, dvojité pokrytie 44 %"
+  },
+  {
+   "name": "Body tele 60 mm (24,4×32,2°)",
+   "value": "51, FOV orezané na 30° → 3886 nepokrytých smerov",
+   "note": "zvisle 0 %"
+  },
+  {
+   "name": "Návrh UW Štandard / Detailná",
+   "value": "27 / 39 bodov",
+   "note": "prekryv 49-57 %, zvisle 59 % / 65 %, ~1,3 / ~1,7 min"
+  },
+  {
+   "name": "Návrh 1× Štandard / Detailná",
+   "value": "35 / 53 bodov",
+   "note": "zvisle 40 % / 57-58 %, pól 36 % / 55 %, ~1,5 / ~2,2 min"
+  },
+  {
+   "name": "Návrh 2× / tele celá guľa",
+   "value": "108-197 / 169-295 bodov",
+   "note": "4-7 / 6-10 min; pás okolo horizontu 56 / 73 záberov"
+  },
+  {
+   "name": "Čas generovania TargetLayout (PC)",
+   "value": "6-56 ms (najhorší 40×52: 112 ms)",
+   "note": "TargetLayoutSpeedTest prešiel"
+  },
+  {
+   "name": "Rozmazanie pri prahu pokoja",
+   "value": "~15 px pri 1×, ~10 px pri UW",
+   "note": "8,6 °/s × 1/30 s; 51 px/° pri 1×"
+  }
+ ]
+}

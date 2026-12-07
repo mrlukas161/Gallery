@@ -1,0 +1,293 @@
+{
+ "bugs": [
+  {
+   "title": "SIGSEGV v SIFT.detectAndCompute – finalizér uvoľní objekt SIFT alebo masku počas natívneho volania",
+   "severity": "P1",
+   "file": "app/spherecore/src/main/kotlin/org/fossify/gallery/spherecore/Matching.kt:36-39",
+   "scenario": "`val sift = SIFT.create(...)` a dočasná `Mat()` maska sú po načítaní nativeObj mŕtve. C2/ART ich môže zozbierať, Mat.finalize zmaže natívny objekt a detectAndCompute skočí na adresu 0. :spherecore:test padá 3/3 (aj u iného agenta, hs_err_pid16050). A/B: pôvodný 2/4, sériový zámok 2/4, reachabilityFence 0/10. Na Androide by to zhodilo celý proces galérie (odhad, OpenCV 4.12 Android má rovnaké finalize).",
+   "fix": "Držať referencie: po volaní `sift.empty()`/`mask.release()` (minSdk 26, Reference.reachabilityFence je až API 28) a explicitne uvoľniť. To isté pre BFMatcher v matchPair a dočasný MatOfInt v imwrite."
+  },
+  {
+   "title": "Prehliadač otvára guľu otočenú na sever (InitialViewHeading=0 a PoseHeading=kompas)",
+   "severity": "P2",
+   "file": "app/spherecore/src/main/kotlin/org/fossify/gallery/spherecore/PanoStitcherImpl.kt:364-372",
+   "scenario": "Pri dostupnom kompase je yaw = wrap180(0 − heading) (SphereViewerLoader.kt:91), takže prvý pohľad nesmeruje na prvý záber. Nekompletná guľa sa otvorí do čiernej, nenasnímanej časti. To isté zapisuje SphereStitchService.writeMetadata:155-170.",
+   "fix": "initialViewHeadingDeg = session.headingDeg ?: 0.0 v oboch zápisoch."
+  },
+  {
+   "title": "Zorné pole prehliadača pozdĺž kratšej strany – na výšku 119° až 145° zvisle",
+   "severity": "P2",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereRenderer.kt:130-139",
+   "scenario": "Pri 75° (predvolené) a displeji 1200×2670 je zvisle 119°, okraj natiahnutý 3,9×. Pri MAX_FOV 110° je to 145° a 11×. Najpravdepodobnejší zdroj dojmu „roztiahnuté fotky“.",
+   "fix": "FOV definovať pozdĺž dlhšej strany (alebo uhlopriečky), predvolené ~90–100°, max ~120°. degPerPx prepočítať."
+  },
+  {
+   "title": "mediump súradnice textúry vo fragment shaderi",
+   "severity": "P2",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereRenderer.kt:264",
+   "scenario": "fp16 krok u pri textúre 8192 px je 4 texely pre u≥0,5 a 2 texely pre u~0,3. Pravá polovica panorámy je kockatá alebo rozmazaná, pri priblížení bloky ~7 px (odhad, ak GPU interpoluje varying v fp16).",
+   "fix": "`#ifdef GL_FRAGMENT_PRECISION_HIGH precision highp float; #endif` alebo `varying highp vec2 vUv`."
+  },
+  {
+   "title": "Pri zrušení alebo chybe sa neuvoľní natívna pamäť (pyramída Blendera, pracovné Mat-y, lows)",
+   "severity": "P2",
+   "file": "app/spherecore/src/main/kotlin/org/fossify/gallery/spherecore/PanoStitcherImpl.kt:66-90",
+   "scenario": "Zrušenie vo fáze BLEND pri 8192 nechá ~363 MB num/den a ďalšie Mat-y, kým nezbehne finalizér. Rýchle Opakovať po Zrušiť znamená dvojnásobnú natívnu špičku a riziko LMK.",
+   "fix": "Blender a zoznamy Mat-ov ako polia triedy, v catch/finally blender.release(), used.forEach{work.release()}, lows.release()."
+  },
+  {
+   "title": "SphereStitchService bez onTimeout a s tichým zlyhaním startForeground",
+   "severity": "P3",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereStitchService.kt:284-296",
+   "scenario": "Android 15+ dáva dataSync 6 h/24 h spoločne s IndexingService. Pri vyčerpaní startForeground vyhodí výnimku, ktorá sa ticho prehltne, a systém appku zhodí (DidNotStartInTime). Počas behu chýba onTimeout, takže hrozí DidNotStopInTime.",
+   "fix": "onTimeout: cancelFlag=true, stopSelf. Pri výnimke zo startForeground stopSelf a stav Failed so slovenským textom."
+  },
+  {
+   "title": "Súbeh so spracovaním knižnice v tom istom procese",
+   "severity": "P3",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereStitchService.kt:52-77",
+   "scenario": "IndexingService (ONNX/MediaPipe) môže bežať súčasne. Natívna pamäť sa sčíta (skladanie 8192 ~1 GB, 16384 ~4 GB) a LMK zabije oboje. CPU sa delí, čas je ~2×.",
+   "fix": "Počas skladania pozastaviť indexery (IndexingService už má stopTask) a po dokončení obnoviť."
+  },
+  {
+   "title": "Používateľ vidí surové technické hlásenia",
+   "severity": "P3",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereStitchService.kt:95-97",
+   "scenario": "Failed(message = e.message) môže byť anglický text výnimky OpenCV. Varovania obsahujú mená súborov a stupne („záber f_012.jpg sa po doladení vzdialil o 13,4°…“).",
+   "fix": "Kódy varovaní → slovenské vety s tykaním („Pár záberov sa nepodarilo spojiť – skús viac textúry v zábere“), technické detaily len do stitch_log."
+  },
+  {
+   "title": "Nekompletná guľa sa neoreže vodorovne",
+   "severity": "P3",
+   "file": "app/spherecore/src/main/kotlin/org/fossify/gallery/spherecore/PanoStitcherImpl.kt:336-342,366-367",
+   "scenario": "Pri 180° snímania ostane polovica JPEG čierna. Plochý prehliadač aj mriežka ukazujú čierne plochy a súbor je zbytočne veľký.",
+   "fix": "Orezať aj stĺpce (najväčšia súvislá nepokrytá medzera, s obalením 0/360°), zapísať CroppedAreaLeft/Width. Prehliadač to už podporuje."
+  },
+  {
+   "title": "DATE_TAKEN = čas uloženia, nie čas snímania",
+   "severity": "P3",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereStitchService.kt:181",
+   "scenario": "Guľa zložená neskôr (Opakovať, ZIP) sa v časovej osi zaradí podľa času skladania.",
+   "fix": "DATE_TAKEN = čas prvého záberu (firstMs, ten istý ako EXIF)."
+  },
+  {
+   "title": "Zabitie procesu počas skladania",
+   "severity": "P3",
+   "file": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereStitchService.kt:76,98-106",
+   "scenario": "START_NOT_STICKY a statický state. Po zabití ostane pano_tmp.jpg (až desiatky MB), oznámenie zmizne a používateľ sa nič nedozvie, kým znova neotvorí Sféru.",
+   "fix": "Pri štarte appky alebo Sféry zmazať osirelé pano_tmp.jpg a ponúknuť „Dokončiť skladanie“. Alternatíva: zapísať značku stitching.lock."
+  }
+ ],
+ "proposals": [
+  {
+   "id": "K1",
+   "title": "Prehliadač: zorné pole pozdĺž dlhšej strany a highp UV",
+   "what": "SphereRenderer: fovShort → fovLong (alebo uhlopriečka), predvolené 90–100°, MIN 30, MAX ~120 pre dlhšiu stranu. Fragment shader s highp vUv. degPerPx podľa dlhšej strany.",
+   "why": "Výpočet: na výšku teraz 119° zvisle a okraj 3,9× natiahnutý; po zmene 2,0–2,4×. Fp16 UV dáva bloky 4 texely. Najlacnejšia zmena proti „roztiahnutému“ vzhľadu a zasiahne aj staré gule.",
+   "effort": "S",
+   "risk": "Nízke; mení sa len zobrazenie. Na šírku treba skontrolovať, či úvodný pohľad nie je príliš úzky.",
+   "files": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereRenderer.kt, SphereViewerActivity.kt",
+   "verification": "Na Xiaomi 15 a POCO F8 otvoriť tú istú guľu na výšku aj na šírku, porovnať snímky obrazovky (rovné hrany dverí na okraji). Pri priblížení 30° v pravej polovici panorámy nesmú byť bloky."
+  },
+  {
+   "id": "K2",
+   "title": "Oprava pádu SIFT (reachability) a explicitné uvoľnenie OpenCV objektov",
+   "what": "V Matching.detect držať SIFT a masku živé (volanie sift.empty() po detectAndCompute, mask.release()), to isté pre BFMatcher a MatOfInt v imwrite. Natívne objekty uvoľňovať explicitne.",
+   "why": "Testy jadra padajú 3/3; A/B 2/4 → 0/10 pádov. Na telefóne natívny pád zhodí celú galériu.",
+   "effort": "S",
+   "risk": "Nízke.",
+   "files": "app/spherecore/src/main/kotlin/org/fossify/gallery/spherecore/Matching.kt, PanoStitcherImpl.kt",
+   "verification": "gw.sh :spherecore:test opakovane 5× bez hs_err, DiagExp A/B (sift_ab.txt)."
+  },
+  {
+   "id": "K3",
+   "title": "Paralaxa: návod pri snímaní a upozornenie po zložení",
+   "what": "Po zložení: ak focalScale odbehne o >4 % a rms > 0,2°, zobraziť „Blízke predmety sa posunuli – otáčaj mobil okolo objektívu, nie okolo seba“. Pri snímaní (agent snímania): detekcia posunu (lineárne zrýchlenie) a animovaný návod.",
+   "why": "Paralaxa je v meraní najväčší zdroj chyby: 20 cm → chyba póz 1,48°, ohnisko +13 %, švy 6,7. Pri 5 cm je to 0,39°, +3 % a 3,5. Hustejšie body ani pevné ohnisko nepomôžu (F15, F14).",
+   "effort": "S",
+   "risk": "Nízke (len hlásenie). Prah zladiť na reálnych reláciách.",
+   "files": "PanoStitcherImpl.kt (StitchResult.focalPx/rms už existujú), SphereCaptureActivity.kt, strings_sfera_capture.xml",
+   "verification": "Syntetické S12/F20/S13/S14 dajú f/f 1,00/1,03/1,06/1,13. Na mobile jedna relácia „správne“ a jedna „na vystretej ruke“."
+  },
+  {
+   "id": "K4",
+   "title": "Úvodný smer = prvý záber (InitialViewHeadingDegrees)",
+   "what": "Pri zápise GPano nastaviť initialViewHeadingDeg = headingDeg ?: 0.",
+   "why": "Nekompletná guľa sa teraz otvára na sever, teda často do čiernej.",
+   "effort": "S",
+   "risk": "Žiadne; staré súbory ostanú, ako sú.",
+   "files": "PanoStitcherImpl.kt:364-372, SphereStitchService.kt:155-170",
+   "verification": "XmpGPanoTest + nový test: yaw z readMeta = 0 pre zložený súbor s headingDeg 123,5."
+  },
+  {
+   "id": "K5",
+   "title": "Model radiálneho skreslenia k1 (a k2) v doladení",
+   "what": "PoseRefiner: 1–2 spoločné parametre k1, k2 (pre objektív), bearing = undistort(x,y). Warp.coarseMaps: distort pri mapovaní. Voliteľne štart z CameraCharacteristics.LENS_DISTORTION fyzickej kamery.",
+   "why": "Pri 5 % zvyškovom skreslení ultraširokého objektívu klesne PSNR z 33,1 na 23,2 dB (SSIM 0,97 → 0,57) a hustejšie body vrátia len 1,7 dB. Indikátor: rms > 0,1° pri vzdialenej scéne.",
+   "effort": "M",
+   "risk": "Stredné: viac parametrov s paralaxou môže ujsť; potrebná väzba (σ) a test na S08/S14.",
+   "files": "PoseRefiner.kt, Matching.kt (bearing), Warp.kt, PanoStitcherImpl.kt",
+   "verification": "S07–S09 po zmene ≥ 31 dB; S01/S12 bez zhoršenia; reálna relácia z ultraširokého objektívu – rms pred a po."
+  },
+  {
+   "id": "K6",
+   "title": "Uvoľnenie natívnej pamäte pri zrušení a chybe, pozastavenie indexovania počas skladania",
+   "what": "try/finally s blender.release() a release pracovných Mat-ov. SphereStitchService pri štarte pozastaví indexery a po skončení ich obnoví. Pridať onTimeout a ošetriť zlyhanie startForeground.",
+   "why": "~0,4 GB natívnej pamäte (pri 8192) visí po Zrušiť; súbeh s ONNX v jednom procese hrozí LMK; chýbajúci onTimeout hrozí pádom.",
+   "effort": "S",
+   "risk": "Nízke.",
+   "files": "PanoStitcherImpl.kt, Blend.kt, SphereStitchService.kt, IndexingService.kt",
+   "verification": "Test g_cancellation + meranie VmRSS po zrušení (DiagExp); na mobile: skladanie počas behu indexovania."
+  },
+  {
+   "id": "K7",
+   "title": "Voľba kvality výstupu podľa objektívu a pamäte",
+   "what": "Štandard 8192; Vysoká = min(2π·f, 12288) pre hlavný objektív (16384 len pri ≥12 GB a bez indexovania); ultraširoký max ~10240. Prehliadač aj tak 8192, takže pre plnú kvalitu treba plochý zoom (subsampling) alebo neskôr dlaždicový prehliadač. Dlhodobo prelínanie po pásoch.",
+   "why": "Hlavný objektív má natívne 16 700 px, 8192 zahodí ~51 % lineárneho detailu. Merané SSIM 0,913/0,942/0,979 pri 4096/8192/12288. Cena: čas 42 → 97 → 148 s a natívna špička +1,0 / +2,3 GB oproti 8192.",
+   "effort": "M",
+   "risk": "Stredné: LMK na telefóne. Pred skladaním kontrolovať MemoryInfo.availMem.",
+   "files": "SphereStitchService.kt (outWidthForDevice), PanoStitcher.kt, Blend.kt, SphereViewerLoader.kt",
+   "verification": "results_width.txt na PC; na Xiaomi 15 skladanie 12288 s meraním času a Debug.getNativeHeapAllocatedSize."
+  },
+  {
+   "id": "K8",
+   "title": "Vodorovné orezanie nekompletnej gule",
+   "what": "Nájsť najväčšiu nepokrytú medzeru stĺpcov (s obalením) a zapísať CroppedAreaLeft/Width.",
+   "why": "Čierne plochy v plochom prehliadači a mriežke, väčší súbor. Prehliadač oblasť už podporuje.",
+   "effort": "S",
+   "risk": "Nízke; treba test obalenia cez 0/360°.",
+   "files": "PanoStitcherImpl.kt, Blend.kt (rowCoverage → aj colCoverage)",
+   "verification": "e_partialHorizonRing rozšíriť o čiastočný horizont (targetFilter yaw)."
+  },
+  {
+   "id": "K9",
+   "title": "Galéria: guľa priamo v 360° a zrozumiteľné hlásenia",
+   "what": "V PhotoFragment pri GPano od Sféry výraznejšie tlačidlo „Pozrieť ako 360°“ (alebo otvorenie priamo). Varovania a chyby skladania preložiť do slovenských viet s tykaním, technické detaily len do stitch_log.",
+   "why": "Plochý ekvidištančný obrázok má póly natiahnuté 2–3×. Súčasné hlásenia sú technické.",
+   "effort": "S",
+   "risk": "Nízke.",
+   "files": "PhotoFragment.kt, SphereStitchService.kt, PanoStitcherImpl.kt (kódy varovaní), strings_sfera_capture.xml",
+   "verification": "Ručne na mobile."
+  },
+  {
+   "id": "K10",
+   "title": "Hustejšie rozloženie bodov len ako voliteľné (ultraširoký)",
+   "what": "Neodporúčam ako hlavnú opravu. Prípadne voľba „viac bodov“ pre ultraširoký (layout 0,667 → 36 namiesto 19 záberov).",
+   "why": "Merané: pri ideálnej geometrii +0,15 dB, pri paralaxe 0, pri 5 % skreslení +1,7 dB. Čas +67 % a +45 % záberov.",
+   "effort": "S",
+   "risk": "Nízke.",
+   "files": "TargetLayout.kt, SphereCaptureActivity.kt",
+   "verification": "meranie_kvalita.csv S02, S10, F15."
+  },
+  {
+   "id": "K11",
+   "title": "(bod d, hlas používateľa) Zvuk spúšte len keď je povolený",
+   "what": "V SphereCaptureActivity.feedback() a PcCameraActivity hrať SHUTTER_CLICK len ak MediaActionSound.mustPlayShutterSound() (API 33+) alebo AudioManager.ringerMode == RINGER_MODE_NORMAL; inak len haptika.",
+   "why": "Lukáš: appka pípala aj pri vypnutom zvuku. SHUTTER_CLICK sa teraz hrá vždy (SphereCaptureActivity.kt:567-568, PcCameraActivity.kt:217,386).",
+   "effort": "S",
+   "risk": "Nízke; v krajinách s povinným zvukom ho mustPlayShutterSound zachová.",
+   "files": "app/src/main/kotlin/org/fossify/gallery/sphere/SphereCaptureActivity.kt, app/src/main/kotlin/org/fossify/gallery/pccamera/PcCameraActivity.kt",
+   "verification": "Na Xiaomi 15 v tichom režime a s vibráciou nasnímať Sféru – žiadny zvuk, vibrácia áno."
+  }
+ ],
+ "not_verified": [
+  "Či výstup ultraširokého objektívu Xiaomi 15 cez CameraX (zoom 0,6) je v ISP korigovaný na skreslenie – simulované 0–10 %, reálne neznáme. Treba stitch_log.txt z Lukášovej relácie (rms a ohnisko ×).",
+  "Či Adreno 830 interpoluje mediump varying vo fp16 (bloky 4 texely) – vypočítané, na zariadení neoverené.",
+  "GL_MAX_TEXTURE_SIZE na Xiaomi 15 / POCO F8 (odhad 16384) a heapgrowthlimit (bez largeHeap).",
+  "Pád SIFT na Androide s OpenCV 4.12 – reprodukovaný len s desktop OpenCV 4.9 (openpnp); mechanizmus (finalize počas JNI) platí aj pre ART, pravdepodobnosť neznáma.",
+  "Časy a pamäť na telefóne – merané na PC (4 jadrá, 3 vlákna, súbežní agenti); na Snapdragon 8 Elite je to len odhad.",
+  "Rozmer displeja POCO F8 (2772×1280) – odhad.",
+  "Či Lukáš videl guľu v 360° prehliadači alebo plochý obrázok v galérii – nevieme; obe vysvetlenia sú v správe.",
+  "Správanie dataSync budget-u Androidu 15/16 pri štarte z popredia – podľa dokumentácie, neoverené na zariadení.",
+  "Celá appka (:app) sa nekompilovala (čaká sa na jitpack); zmeny v app/ som len čítal."
+ ],
+ "measurements": [
+  {
+   "name": "far hlavný objektív, základ (S01)",
+   "value": "33 záberov, rms 0,025°, chyba póz 0,025°, PSNR 33,70 dB, SSIM 0,955, švy 2,14, 17,6 s",
+   "note": "W=4096, záber 1500×2000"
+  },
+  {
+   "name": "far hlavný, hustejšie +50 % prekrytia (S02)",
+   "value": "48 záberov, PSNR 33,85 dB, SSIM 0,956, švy 1,92, 29,4 s"
+  },
+  {
+   "name": "šum senzora 1° / 3° (S03/S04)",
+   "value": "PSNR 33,69 / 33,62 dB, chyba póz 0,025°"
+  },
+  {
+   "name": "šum 3° bez doladenia (S05)",
+   "value": "chyba póz 2,05° (max 6,4°), PSNR 14,3 dB, švy 11,3"
+  },
+  {
+   "name": "ultraširoký, skreslenie 0/2/5/10 % (S06-S09)",
+   "value": "PSNR 33,1/29,3/23,2/19,4 dB; SSIM 0,97/0,88/0,57/0,32; rms 0,047/0,118/0,288/0,527°"
+  },
+  {
+   "name": "ultraširoký 5 % + hustejšie (S10)",
+   "value": "36 záberov, PSNR 24,9 dB, švy 4,3, 46,6 s"
+  },
+  {
+   "name": "hlavný objektív 2 % skreslenie (S18)",
+   "value": "PSNR 27,6 dB, SSIM 0,80"
+  },
+  {
+   "name": "zorné pole o 10 % zlé, voľné / pevné ohnisko (S11/F11)",
+   "value": "f/f 1,002, PSNR 33,65 / chyba póz 2,79°, PSNR 13,8"
+  },
+  {
+   "name": "paralaxa izba, rameno 0/5/10/20 cm (S12,F20,S13,S14)",
+   "value": "chyba póz 0,02/0,39/0,80/1,48°; f/f 1,000/1,031/1,064/1,131; švy 2,0/3,5/4,6/6,7",
+   "note": "PSNR voči pivotu 34,4/18,7/15,8/14,4 dB (pri paralaxe pesimistické)"
+  },
+  {
+   "name": "paralaxa 20 cm: hustejšie / σf 1 % / pevné f / bez doladenia",
+   "value": "1,47° / 1,48° / 5,51° (8 vrátených) / 1,03° pri švoch 14,9"
+  },
+  {
+   "name": "šírka 4096/8192/12288/16384 – čas (hlavný, 33 záberov 3000×4000)",
+   "value": "28,9 / 41,6 / 96,8 / 147,7 s",
+   "note": "PC 4 jadrá, 3 vlákna, súbežní agenti"
+  },
+  {
+   "name": "šírka 4096/8192/12288/16384 – VmHWM procesu",
+   "value": "1666 / 2120 / 3150 / 4462 MB"
+  },
+  {
+   "name": "šírka – Java halda použitá",
+   "value": "275 / 247 / 294 / 411 MB; s -Xmx256m: 8192 aj 16384 OK (115/139 MB)"
+  },
+  {
+   "name": "šírka – SSIM (zmenšené na 2048) / JPEG",
+   "value": "0,913 / 0,942 / 0,979 / –; 4,1 / 13,7 / 26,1 / 42,5 MB"
+  },
+  {
+   "name": "ultraširoký 8192 / 12288",
+   "value": "32,7 s, 2209 MB / 74,5 s, 3382 MB"
+  },
+  {
+   "name": "pyramída Blendera (výpočet)",
+   "value": "96 / 363 / 800 / 1408 MB pri 4096/8192/12288/16384"
+  },
+  {
+   "name": "natívne rozlíšenie 360°",
+   "value": "ultraširoký 10 165 px, hlavný 16 700 px, tele 43 566 px"
+  },
+  {
+   "name": "zorné pole prehliadača na výšku",
+   "value": "75° krátka strana → 119,3° dlhá, okraj 3,9×; 110° → 145,1°, 11,1×"
+  },
+  {
+   "name": "mediump UV pri textúre 8192",
+   "value": "krok 4 texely pri u≥0,5; riadok 1200 px dostane 427 texelov namiesto 1200"
+  },
+  {
+   "name": "zhoda projekcie skladač↔prehliadač",
+   "value": "max. rozdiel 2,8e-14°"
+  },
+  {
+   "name": "pád SIFT: pôvodný / zámok / reachabilityFence",
+   "value": "2/4 / 2/4 / 0/10 pádov; gradle test 3/3 pád, threads=1 17/17 OK"
+  }
+ ]
+}

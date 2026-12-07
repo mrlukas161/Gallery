@@ -26,3 +26,9 @@ Urob:
 6. **B11** je súčasťou bodu 1.
 Na konci: testy TargetLayout v :spherecore (ako v kroku 1), celé unit testy appky, detekt a `:app:lintFossDebug`
 (Camera2 interop vyžaduje @OptIn – lint to stráži), commit, push.
+
+Doplnené po diagnóze skladača:
+7. **Rada proti paralaxe pri snímaní**: najviac kvalitu výslednej gule kazí, keď sa mobil otáča okolo ruky
+   (natiahnutá ruka = rameno 20 cm), nie okolo vlastného objektívu. Do úvodných rád na obrazovke snímania
+   (sphereTips / prvé spustenie) pridaj krátku radu: „Drž mobil blízko tela nad jedným miestom a otáčaj sa okolo
+   neho – nie mobilom okolo seba. Blízke predmety (do 1 m) sa inak nespoja presne."
