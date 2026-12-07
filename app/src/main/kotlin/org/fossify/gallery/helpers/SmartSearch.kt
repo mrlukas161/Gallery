@@ -58,7 +58,7 @@ object SmartSearch {
         add(qrMatches(context, whole), ExactKind.QR)
 
         // Dopyt sedí na meno osoby: hľadá sa človek, nie scéna — zhody podľa popisu by obrazovka aj tak
-        // zahodila („peter -> mačky"), takže CLIP sa vôbec nespúšťa (ani viacjazyčný model ~500 MB do pamäte)
+        // zahodila („peter -> mačky"), takže CLIP sa vôbec nespúšťa (ani viacjazyčný model ~540 MB do pamäte)
         // a riadok stavu nehlási „nepoznané" meno s diakritikou („Lukáš").
         val described = if (personPaths != null) {
             DescriptionOutcome.empty(DescriptionStatus.State.NOT_RUN)
@@ -172,8 +172,15 @@ data class SmartSearchResult(
 
     // Riadok stavu nad výsledkami (null = nie je čo povedať). Pri hľadaní osoby nikdy — zhody podľa popisu
     // sa vtedy neukazujú, takže hlásenie o modeli, nepoznanom slove či neúplnom indexe by len mýlilo.
-    fun notice(multilingualPresent: Boolean): DescriptionNotice? =
-        if (namedPerson) null else DescriptionLogic.notice(description, multilingualPresent)
+    // hasExact = mriežka má presné zhody (aj v názve súboru, SearchScreen.Grid.hasExact): slovo sa našlo
+    // (text na fotke, QR, názov), takže „Slovo … nepoznám" by odporovalo fotkám pod ním; ostatné sa hlási ďalej.
+    fun notice(multilingualPresent: Boolean, hasExact: Boolean): DescriptionNotice? =
+        if (namedPerson) {
+            null
+        } else {
+            DescriptionLogic.notice(description, multilingualPresent)
+                .takeUnless { hasExact && it is DescriptionNotice.UnknownWords }
+        }
 
     companion object {
         val EMPTY = SmartSearchResult(

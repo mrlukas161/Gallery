@@ -73,13 +73,36 @@ class SmartSearchResultTest {
     fun personQueryHasNoStatusLine() {
         val unknown = DescriptionStatus(DescriptionStatus.State.OK, 10, 20_000, listOf("lukáš"))
         val person = result(listOf("/x/lukas.jpg"), emptyList(), person = true).copy(description = unknown)
-        assertNull(person.notice(false))
-        assertNull(person.copy(description = DescriptionStatus(DescriptionStatus.State.MODEL_MISSING)).notice(false))
-        // bez osoby sa to isté slovo hlási
+        assertNull(person.notice(false, hasExact = true))
+        val missing = person.copy(description = DescriptionStatus(DescriptionStatus.State.MODEL_MISSING))
+        assertNull(missing.notice(false, hasExact = true))
+        // bez osoby (a bez presných zhôd) sa to isté slovo hlási
         assertEquals(
             DescriptionNotice.UnknownWords(listOf("lukáš"), true),
-            person.copy(namedPerson = false).notice(false),
+            person.copy(namedPerson = false).notice(false, hasExact = false),
         )
+    }
+
+    // brana2: „lidl" na bločkoch (presné zhody z textu na fotke) — „Slovo „lidl" nepoznám" by odporovalo
+    // fotkám pod riadkom; bez presných zhôd sa hlási ako doteraz
+    @Test
+    fun unknownWordIsNotReportedAboveExactMatches() {
+        val unknown = DescriptionStatus(DescriptionStatus.State.OK, 10, 20, listOf("lidl"))
+        val r = result(listOf("/x/blocek.jpg"), emptyList()).copy(description = unknown)
+        assertNull(r.notice(false, hasExact = true))
+        assertEquals(DescriptionNotice.UnknownWords(listOf("lidl"), true), r.notice(false, hasExact = false))
+    }
+
+    // chýbajúci model a neúplný index sa hlásia aj nad presnými zhodami (je čo ponúknuť)
+    @Test
+    fun otherNoticesStayAboveExactMatches() {
+        val r = result(listOf("/x/blocek.jpg"), emptyList())
+        val missing = r.copy(description = DescriptionStatus(DescriptionStatus.State.MODEL_MISSING))
+        assertEquals(DescriptionNotice.ModelMissing, missing.notice(false, hasExact = true))
+        val empty = r.copy(description = DescriptionStatus(DescriptionStatus.State.INDEX_EMPTY, total = 120))
+        assertEquals(DescriptionNotice.Incomplete(0, 120), empty.notice(false, hasExact = true))
+        val partial = r.copy(description = DescriptionStatus(DescriptionStatus.State.OK, 10, 120))
+        assertEquals(DescriptionNotice.Incomplete(10, 120), partial.notice(false, hasExact = true))
     }
 
     @Test

@@ -118,8 +118,8 @@
     <string name="clip_result">Spracované fotky: %1$d — predmety hľadaj cez lupu</string>
     <!-- Hľadanie priamo po slovensky (AI model) -->
     <string name="clip_ml_title">Hľadanie po slovensky (AI model)</string>
-    <string name="clip_ml_download_hint">Ťuknutím stiahneš viacjazyčný model (~500 MB, Wi-Fi) — hľadanie potom rozumie priamo po slovensky. Fotky netreba spracovať znova.</string>
-    <string name="clip_ml_downloading">Sťahujem model pre slovenčinu (~500 MB)…</string>
+    <string name="clip_ml_download_hint">Ťuknutím stiahneš viacjazyčný model (~540 MB, Wi-Fi) — hľadanie potom rozumie priamo po slovensky. Fotky netreba spracovať znova.</string>
+    <string name="clip_ml_downloading">Sťahujem model pre slovenčinu (~540 MB)…</string>
     <string name="clip_ml_on">Zapnuté — hľadanie rozumie priamo po slovensky (ťuknutím vypneš)</string>
     <string name="clip_ml_off">Stiahnuté, vypnuté — používa sa slovníkový preklad (ťuknutím zapneš)</string>
     <!-- Hub Preskúmať -->

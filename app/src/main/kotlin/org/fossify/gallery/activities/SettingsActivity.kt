@@ -1655,7 +1655,7 @@ class SettingsActivity : SimpleActivity() {
                 }
                 !org.fossify.gallery.clip.ClipMlModels.present(this) -> {
                     // stiahnuť model a rovno zapnúť (aktivuje sa po dokončení sťahovania);
-                    // na mobilných dátach až po potvrdení (~500 MB)
+                    // na mobilných dátach až po potvrdení (~540 MB)
                     confirmClipDownloadOnMetered(getString(R.string.a3_clip_size_ml)) {
                         prefs.edit().putBoolean("clip_ml", true).apply()
                         org.fossify.gallery.services.IndexingService.start(this, org.fossify.gallery.services.IndexingService.TASK_CLIP_ML)

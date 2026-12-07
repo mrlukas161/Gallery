@@ -9,7 +9,7 @@ import java.io.File
 // Model: ajaleksa/clip-onnx-models -> text-multilingual (DistilBERT multilingual + projekcia 768->512,
 // výstup L2-normalizovaný, zarovnaný na OpenAI ViT-B/32). To je ROVNAKÝ priestor ako naše obrázkové
 // embeddingy (immich ViT-B-32__openai) -> BEZ re-indexácie fotiek (overené meraním 12/2026, diag/benchmark).
-// Sťahuje sa až na výslovné zapnutie (~500 MB). Vizuálny model ostáva pôvodný.
+// Sťahuje sa až na výslovné zapnutie (~540 MB). Vizuálny model ostáva pôvodný.
 object ClipMlModels {
     // pripnuté na commit + SHA-256 (ModelChecksum); overené 12/2026 — model je zarovnaný s ViT-B/32 (meranie
     // na Caltech-256 a COCO: anglické dopyty takmer rovnako ako pôvodný text enkodér nad tými istými vektormi)
@@ -19,7 +19,7 @@ object ClipMlModels {
     private const val TEXT_SHA256 = "5bd22dbfc18be10318d51db3512a700fbbe54a2954eb1385e4a58cbe1bb6f48e"
     private const val TOKENIZER_URL = "$REPO/tokenizer.json"
     private const val TOKENIZER_SHA256 = "2559494e39f3b9db569650f75dd5cee79571a63950be9f4d52bafb453fe6e793"
-    private const val TEXT_MIN = 120_000_000L      // fp32 ~500 MB; konzervatívny prah proti useknutému súboru
+    private const val TEXT_MIN = 120_000_000L      // fp32 ~540 MB; konzervatívny prah proti useknutému súboru
     private const val TOKENIZER_MIN = 1_000_000L   // tokenizer.json (multilingválny vocab) ~ niekoľko MB
 
     @Volatile
