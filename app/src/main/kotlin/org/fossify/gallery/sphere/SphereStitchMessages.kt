@@ -54,6 +54,17 @@ object SphereStitchMessages {
         }
         is OutOfMemoryError -> Failure.MEMORY
         is IOException -> Failure.STORAGE
-        else -> Failure.GENERIC
+        else -> if (isNativeOutOfMemory(e)) Failure.MEMORY else Failure.GENERIC
     }
+
+    /**
+     * Nedostatok natívnej pamäte v OpenCV: väzby ho hlásia ako CvException „… (-4:Insufficient memory) …"
+     * (cv::Error::StsNoMem) alebo ako výnimku s textom „std::bad_alloc". Prehľadá sa aj reťaz príčin.
+     */
+    fun isNativeOutOfMemory(e: Throwable): Boolean = generateSequence(e) { it.cause.takeIf { c -> c !== it } }
+        .take(MAX_CAUSES)
+        .any { t -> t is OutOfMemoryError || NATIVE_OOM.any { t.message.orEmpty().contains(it) } }
+
+    private const val MAX_CAUSES = 8
+    private val NATIVE_OOM = listOf("Insufficient memory", "bad_alloc")
 }

@@ -65,7 +65,7 @@
     <string name="sfera_c_resume_new">Začať novú</string>
 
     <string name="sfera_c_result_running">Skladám guľu…</string>
-    <string name="sfera_c_result_note">Skladanie pokračuje aj na pozadí.</string>
+    <string name="sfera_c_result_note">Skladanie pokračuje aj na pozadí. Novú guľu môžeš začať, keď skladanie dobehne.</string>
     <string name="sfera_c_result_done">Guľa je hotová</string>
     <string name="sfera_c_result_failed">Skladanie zlyhalo</string>
     <string name="sfera_c_result_cancelled">Skladanie bolo zrušené</string>

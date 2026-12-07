@@ -16,7 +16,7 @@
     <string name="sphere_stitch_notice_sensors">Zábery sa nepodarilo spojiť podľa obsahu, guľa je zložená len podľa senzorov a švy môžu byť viditeľné.</string>
     <string name="sphere_stitch_err_no_frames">V relácii nie sú použiteľné zábery. Skús guľu nasnímať znova.</string>
     <string name="sphere_stitch_err_session">Reláciu snímania sa nepodarilo načítať (chýba alebo je poškodená).</string>
-    <string name="sphere_stitch_err_memory">Na zloženie gule chýba pamäť. Zatvor ostatné appky a skús to znova.</string>
+    <string name="sphere_stitch_err_memory">Na zloženie gule chýba pamäť. Zábery ostali uložené: zavri Galériu+, znova ju otvor, spusti Sféru a v ponuke „Rozrobená guľa“ ťukni na „Zložiť rozrobenú guľu“. Ak to nepomôže, nasnímaj guľu s menej bodmi.</string>
     <string name="sphere_stitch_err_storage">Guľu sa nepodarilo uložiť. Skontroluj voľné miesto v telefóne a skús to znova.</string>
     <string name="sphere_stitch_err_start">Skladanie sa nepodarilo spustiť – otvor appku a skús to znova.</string>
     <string name="sphere_stitch_err_timeout">Android zastavil skladanie, lebo bežalo na pozadí príliš dlho. Otvor appku a skús to znova.</string>
