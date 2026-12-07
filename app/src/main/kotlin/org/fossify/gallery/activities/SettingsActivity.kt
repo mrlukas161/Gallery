@@ -52,6 +52,9 @@ class SettingsActivity : SimpleActivity() {
     private var cachedPhotoCountAt = 0L
     private val overviewRefreshing = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    // prehľad spracovania ukazuje „spracované, chýba model" — ťuk vtedy stiahne model (ako Domov)
+    private var overviewClipModelOnly = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
@@ -1414,6 +1417,13 @@ class SettingsActivity : SimpleActivity() {
     private fun setupIndexOverview() {
         refreshIndexOverview()
         binding.settingsIndexOverviewHolder.setOnClickListener {
+            if (overviewClipModelOnly) {
+                // všetko spracované, chýba len model hľadania predmetov: stiahni ho rovnakou cestou ako Domov —
+                // „spracovať všetko" by ho pri ľahkom profile nestiahlo (CLIP v ňom nebeží)
+                SearchScreen.downloadClip(this)
+                binding.settingsIndexOverviewSummary.postDelayed({ refreshIndexOverview() }, 1200)
+                return@setOnClickListener
+            }
             val begin = {
                 org.fossify.gallery.services.IndexingService.start(
                     this, org.fossify.gallery.services.IndexingService.TASK_ALL, allowMetered = true,
@@ -1457,14 +1467,16 @@ class SettingsActivity : SimpleActivity() {
                     if (isDestroyed) return@runOnUiThread
                     binding.settingsIndexOverviewBar.setProgressCompat(pct, true)
                     val live = org.fossify.gallery.services.IndexingService.liveProgress
+                    overviewClipModelOnly =
+                        live.isEmpty() && overviewDoneWithoutClip(paused, err, running, pct, clipModelMissing)
                     binding.settingsIndexOverviewSummary.text = when {
                         live.isNotEmpty() -> live
                         // denný limit Androidu nie je chyba — pokojný stav, pokračuje sa po otvorení appky
                         paused -> getString(R.string.c1_indexing_timeout)
                         err != null -> getString(R.string.index_overview_error, err)
                         running -> getString(R.string.index_overview_running, pct)
-                        // bez CLIP modelu nikdy nepovedať čisté „Hotovo" — povedať, čo chýba a že ťuk to stiahne
-                        pct >= 100 && clipModelMissing -> getString(R.string.a3_index_overview_done_no_clip)
+                        // bez CLIP modelu nikdy nepovedať „Hotovo" — rovnaký text ako Domov, ťuk model stiahne
+                        pct >= 100 && clipModelMissing -> getString(R.string.hladanie_home_clip_missing)
                         pct >= 100 -> getString(R.string.index_overview_done)
                         else -> getString(R.string.index_overview_summary, pct)
                     }
@@ -1474,6 +1486,15 @@ class SettingsActivity : SimpleActivity() {
             }
         }
     }
+
+    // prehľad hovorí „spracované, chýba model" (rovnaké poradie podmienok ako text v refreshIndexOverview)
+    private fun overviewDoneWithoutClip(
+        paused: Boolean,
+        err: String?,
+        running: Boolean,
+        pct: Int,
+        clipMissing: Boolean,
+    ) = !paused && err == null && !running && pct >= 100 && clipMissing
 
     private fun showIndexDetail() {
         ensureBackgroundThread {

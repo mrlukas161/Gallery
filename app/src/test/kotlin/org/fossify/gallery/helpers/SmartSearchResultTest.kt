@@ -1,5 +1,7 @@
 package org.fossify.gallery.helpers
 
+import org.fossify.gallery.clip.DescribedPage
+import org.fossify.gallery.clip.DescribedPlan
 import org.fossify.gallery.clip.DescriptionNotice
 import org.fossify.gallery.clip.DescriptionStatus
 import org.fossify.gallery.clip.ScoredPath
@@ -45,7 +47,8 @@ class SmartSearchResultTest {
         val r = result(emptyList(), listOf("/x/m1.jpg"))
         val parts = r.splitForGrid(listOf("/x/a.jpg", "/x/m1.jpg"), "mikroskop") { name(it) }
         assertTrue(parts.exact.isEmpty())
-        assertEquals(listOf("header", "/x/m1.jpg"), parts.compose(emptyList(), "header") { it })
+        val first = parts.plan.page(0)
+        assertEquals(listOf("header", "/x/m1.jpg"), parts.compose(emptyList(), "header", "less", first) { it })
     }
 
     @Test
@@ -82,14 +85,52 @@ class SmartSearchResultTest {
     @Test
     fun composeAddsHeaderOnlyAboveDescribed() {
         val withDescribed = GridParts(listOf("e"), listOf("d1", "d2"))
+        val all = withDescribed.plan.page(0)
         assertEquals(
             listOf("2024", "e", "header", "d1", "d2"),
-            withDescribed.compose(listOf("2024", "e"), "header") { it },
+            withDescribed.compose(listOf("2024", "e"), "header", "less", all) { it },
         )
         // bez nadpisu (vodorovné posúvanie)
-        assertEquals(listOf("e", "d1", "d2"), withDescribed.compose(listOf("e"), null) { it })
+        assertEquals(listOf("e", "d1", "d2"), withDescribed.compose(listOf("e"), null, null, all) { it })
         // bez zhôd podľa popisu žiadny prázdny oddiel
-        assertEquals(listOf("e"), GridParts(listOf("e"), emptyList<String>()).compose(listOf("e"), "header") { it })
+        val none = GridParts(listOf("e"), emptyList<String>())
+        assertEquals(listOf("e"), none.compose(listOf("e"), "header", "less", none.plan.page(0)) { it })
+    }
+
+    @Test
+    fun composeShowsPageWithLessSureSeparator() {
+        val parts = GridParts(emptyList(), listOf("s1", "s2", "w1", "w2", "w3"), DescribedPlan(2, 1, 2, 2))
+        // prvá dávka: 2 isté, 1 doplnená pod „Menej isté"
+        val first = parts.plan.page(0)
+        assertEquals(listOf("H", "s1", "s2", "L", "w1"), parts.compose(emptyList(), "H", "L", first) { it })
+        // po „Zobraziť ďalšie" všetko, oddeľovač stále za istými
+        assertEquals(
+            listOf("H", "s1", "s2", "L", "w1", "w2", "w3"),
+            parts.compose(emptyList(), "H", "L", parts.plan.page(1)) { it },
+        )
+        // prvá dávka prázdna: žiadny nadpis ani oddeľovač
+        assertEquals(listOf("e"), parts.compose(listOf("e"), "H", "L", DescribedPage(0, 0, 5)) { it })
+        // len slabé zhody po ťuku: nadpis oddielu a hneď „Menej isté"
+        assertEquals(listOf("H", "L", "s1"), parts.compose(emptyList(), "H", "L", DescribedPage(1, 0, 4)) { it })
+    }
+
+    @Test
+    fun planIsComputedFromShownDescribedScores() {
+        // isté 0,30 a 0,29, slabšie 0,26 a 0,24; „/x/box.jpg" (0,30) je medzi presnými, takže sa nepočíta
+        val described = listOf("/x/box.jpg" to 0.30f, "/x/a.jpg" to 0.29f, "/x/b.jpg" to 0.26f, "/x/c.jpg" to 0.24f)
+        val r = SmartSearchResult(
+            exact = mapOf("/x/box.jpg" to setOf(ExactKind.TEXT)),
+            described = described.map { ScoredPath(it.first, it.second) },
+            description = status,
+            namedPerson = false,
+        )
+        val grid = listOf("/x/box.jpg", "/x/a.jpg", "/x/b.jpg", "/x/c.jpg")
+        val parts = r.splitForGrid(grid, "zzz") { name(it) }
+        assertEquals(listOf("/x/a.jpg", "/x/b.jpg", "/x/c.jpg"), parts.described)
+        assertEquals(DescribedPlan(1, 1, 1, 1), parts.plan)
+        // viacjazyčný model: prahy neplatia, prvých 40 bez oddeľovača
+        val ml = r.copy(description = status.copy(multilingual = true)).splitForGrid(grid, "zzz") { name(it) }
+        assertEquals(DescribedPlan(3, 0, 0, 3), ml.plan)
     }
 
     @Test

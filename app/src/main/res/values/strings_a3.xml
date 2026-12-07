@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Prehľad spracovania knižnice (IndexStatus / SettingsActivity) -->
-    <string name="a3_index_overview_done_no_clip">Hotovo ✓ — model na hľadanie predmetov nie je stiahnutý (ťuknutím ho stiahneš)</string>
     <string name="a3_index_detail_model_missing">" (model nestiahnutý)"</string>
 
     <!-- Sťahovanie CLIP modelov na mobilných dátach (SettingsActivity / IndexingService) -->

@@ -35,12 +35,22 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
     private companion object {
         // pauza po poslednom písmene, po ktorej sa hľadanie spustí
         const val SEARCH_DEBOUNCE_MS = 150L
+
+        // rozbalené dávky „Zobraziť ďalšie" prežijú otočenie obrazovky (k dopytu, ku ktorému patria)
+        const val STATE_MORE_QUERY = "hladanie_more_query"
+        const val STATE_MORE_EXTRA = "hladanie_more_extra"
     }
 
     private var mLastSearchedText = ""
 
     // cesty posledných výsledkov — prehliadač po ťuku listuje LEN v nich (ako PeopleSearchActivity)
     private var mLastResultPaths = ArrayList<String>()
+
+    // „Zobraziť ďalšie": koľko dávok zhôd podľa popisu je rozbalených pre dopyt mMoreQuery a posledný
+    // výsledok hľadania (rozbalenie ho len znova zobrazí, nehľadá znova)
+    private var mMoreQuery = ""
+    private var mMoreExtra = 0
+    private var mLastResult: Pair<String, org.fossify.gallery.helpers.SmartSearchResult>? = null
 
     private var mCurrAsyncTask: GetMediaAsynctask? = null
     private var mAllMedia = ArrayList<ThumbnailItem>()
@@ -61,8 +71,18 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
             padBottomImeAndSystem = listOf(binding.searchGrid)
         )
         binding.searchEmptyTextPlaceholder.setTextColor(getProperTextColor())
+        savedInstanceState?.let {
+            mMoreQuery = it.getString(STATE_MORE_QUERY, "")
+            mMoreExtra = it.getInt(STATE_MORE_EXTRA, 0)
+        }
         getAllMedia()
         binding.searchFastscroller.updateColors(getProperPrimaryColor())
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_MORE_QUERY, mMoreQuery)
+        outState.putInt(STATE_MORE_EXTRA, mMoreExtra)
     }
 
     override fun onResume() {
@@ -130,6 +150,12 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
 
     private fun textChanged(text: String) {
         val generation = mSearchGeneration.incrementAndGet()
+        // nový dopyt začína zase prvou dávkou; ten istý (obnova, otočenie) si rozbalenie nechá
+        if (text != mMoreQuery) {
+            mMoreQuery = text
+            mMoreExtra = 0
+        }
+        val extra = mMoreExtra
         ensureBackgroundThread {
             try {
                 // okrem názvu súboru zaraď aj zhody podľa mien osôb, OCR textu, QR a popisu (CLIP)
@@ -137,40 +163,70 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
                 if (generation != mSearchGeneration.get()) {
                     return@ensureBackgroundThread
                 }
-
-                // súkromie: výsledky (aj zhody z OCR/osôb/CLIP) len z viditeľných priečinkov — poistka
-                // aj pre prípad, že by sa zamknutá/vylúčená/skrytá fotka dostala do zoznamu všetkých médií;
-                // presné zhody podľa dátumu, pod nimi oddiel „Podobné podľa popisu" podľa podobnosti
-                val visibility = org.fossify.gallery.helpers.Visibility(applicationContext)
-                val grouped = SearchScreen.gridItems(applicationContext, result, mAllMedia, text, "") {
-                    visibility.isVisible(it.path)
-                }
-                val resultPaths = ArrayList(grouped.filterIsInstance<Medium>().map { it.path })
-                val notice = SearchScreen.notice(applicationContext, result)
-                runOnUiThread {
-                    if (isDestroyed || generation != mSearchGeneration.get()) {
-                        return@runOnUiThread
-                    }
-
-                    mLastResultPaths = resultPaths
-                    SearchScreen.bindNotice(this, binding.searchStatus, notice)
-                    if (grouped.isEmpty()) {
-                        binding.searchEmptyTextPlaceholder.text = getString(org.fossify.commons.R.string.no_items_found)
-                        binding.searchEmptyTextPlaceholder.beVisible()
-                    } else {
-                        binding.searchEmptyTextPlaceholder.beGone()
-                    }
-
-                    handleGridSpacing(grouped)
-                    getMediaAdapter()?.updateMedia(grouped)
-                }
+                showResult(text, result, extra, generation)
             } catch (e: Throwable) {
-                // hľadanie zlyhalo (databáza, model...) — povedz to namiesto pádu appky
-                runOnUiThread {
-                    if (!isDestroyed && generation == mSearchGeneration.get()) {
-                        toast(R.string.c4_search_failed)
-                    }
-                }
+                searchFailed(generation)
+            }
+        }
+    }
+
+    // „Zobraziť ďalšie": ďalšia dávka zhôd podľa popisu z posledného výsledku (len ak patrí k aktuálnemu dopytu)
+    private fun showMoreDescribed() {
+        val (text, result) = mLastResult ?: return
+        if (text != mLastSearchedText || text != mMoreQuery) return
+        mMoreExtra++
+        val extra = mMoreExtra
+        val generation = mSearchGeneration.incrementAndGet()
+        ensureBackgroundThread {
+            try {
+                showResult(text, result, extra, generation)
+            } catch (e: Throwable) {
+                searchFailed(generation)
+            }
+        }
+    }
+
+    // na pozadí: mriežka z výsledku, potom zobrazenie (ak medzitým nezačalo novšie hľadanie)
+    private fun showResult(
+        text: String,
+        result: org.fossify.gallery.helpers.SmartSearchResult,
+        extra: Int,
+        generation: Int,
+    ) {
+        // súkromie: výsledky (aj zhody z OCR/osôb/CLIP) len z viditeľných priečinkov — poistka
+        // aj pre prípad, že by sa zamknutá/vylúčená/skrytá fotka dostala do zoznamu všetkých médií;
+        // presné zhody podľa dátumu, pod nimi oddiel „Podobné podľa popisu" podľa podobnosti
+        val visibility = org.fossify.gallery.helpers.Visibility(applicationContext)
+        val grid = SearchScreen.gridItems(applicationContext, result, mAllMedia, text, "", extra) {
+            visibility.isVisible(it.path)
+        }
+        val grouped = grid.items
+        val notice = SearchScreen.notice(applicationContext, result)
+        runOnUiThread {
+            if (isDestroyed || generation != mSearchGeneration.get()) {
+                return@runOnUiThread
+            }
+
+            mLastResult = text to result
+            mLastResultPaths = grid.paths
+            SearchScreen.bindNotice(this, binding.searchStatus, notice, grid.page) { showMoreDescribed() }
+            if (grouped.isEmpty()) {
+                binding.searchEmptyTextPlaceholder.text = getString(org.fossify.commons.R.string.no_items_found)
+                binding.searchEmptyTextPlaceholder.beVisible()
+            } else {
+                binding.searchEmptyTextPlaceholder.beGone()
+            }
+
+            handleGridSpacing(grouped)
+            getMediaAdapter()?.updateMedia(grouped)
+        }
+    }
+
+    // hľadanie zlyhalo (databáza, model...) — povedz to namiesto pádu appky
+    private fun searchFailed(generation: Int) {
+        runOnUiThread {
+            if (!isDestroyed && generation == mSearchGeneration.get()) {
+                toast(R.string.c4_search_failed)
             }
         }
     }

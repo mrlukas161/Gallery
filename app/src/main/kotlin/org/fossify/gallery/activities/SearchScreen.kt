@@ -4,7 +4,11 @@ import android.app.Activity
 import android.content.Context
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.text.TextPaint
+import android.text.method.LinkMovementMethod
+import android.text.style.ClickableSpan
 import android.text.style.UnderlineSpan
+import android.view.View
 import android.widget.TextView
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
@@ -15,6 +19,7 @@ import org.fossify.commons.extensions.toast
 import org.fossify.gallery.R
 import org.fossify.gallery.clip.ClipMlModels
 import org.fossify.gallery.clip.ClipModels
+import org.fossify.gallery.clip.DescribedPage
 import org.fossify.gallery.clip.DescriptionNotice
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.MediaFetcher
@@ -28,50 +33,97 @@ import org.fossify.gallery.services.IndexingService
 // zhodami a oddielom „Podobné podľa popisu" a riadok stavu hľadania podľa popisu nad výsledkami.
 internal object SearchScreen {
 
+    // mriežka hľadania: položky, cesty fotiek v zobrazenom poradí (pre prehliadač) a koľko zhôd podľa
+    // popisu ostalo za „Zobraziť ďalšie"
+    class Grid(val items: ArrayList<ThumbnailItem>, val page: DescribedPage) {
+        val paths: ArrayList<String> = items.mapNotNullTo(ArrayList()) { (it as? Medium)?.path }
+    }
+
     // Položky mriežky (volať na pozadí): presné zhody zoskupené podľa nastavení (dátum) ako doteraz, pod nimi
-    // oddiel „Podobné podľa popisu" v poradí podobnosti. Pri vodorovnom posúvaní nadpisy oddielov nie sú.
+    // oddiel „Podobné podľa popisu" v poradí podobnosti — isté, za nimi „Menej isté" (DescribedPlan),
+    // a k tomu `extra` dávok rozbalených cez „Zobraziť ďalšie". Pri vodorovnom posúvaní nadpisy oddielov nie sú.
     fun gridItems(
         context: Context,
         result: SmartSearchResult,
         media: List<ThumbnailItem>,
         text: String,
         groupPath: String,
+        extra: Int,
         accept: (Medium) -> Boolean = { true },
-    ): ArrayList<ThumbnailItem> {
+    ): Grid {
         val parts = result.splitForGrid(media, text) { item ->
             (item as? Medium)?.takeIf(accept)?.let { it.path to it.name }
         }
         val exact = parts.exact.filterIsInstanceTo(ArrayList<Medium>())
         val grouped = MediaFetcher(context).groupMedia(exact, groupPath)
-        val header = if (context.config.scrollHorizontally) {
-            null
-        } else {
-            ThumbnailSection(context.getString(R.string.hladanie_described_header))
-        }
-        return ArrayList(parts.compose<ThumbnailItem>(grouped, header) { it })
+        val sections = !context.config.scrollHorizontally
+        val header = if (sections) ThumbnailSection(context.getString(R.string.hladanie_described_header)) else null
+        val lessSure = if (sections) ThumbnailSection(context.getString(R.string.hladanie_less_sure_header)) else null
+        val page = parts.plan.page(extra)
+        return Grid(ArrayList(parts.compose<ThumbnailItem>(grouped, header, lessSure, page) { it }), page)
     }
 
     // čo povedať v riadku stavu (volať na pozadí — zisťuje, či je stiahnutý viacjazyčný model)
     fun notice(context: Context, result: SmartSearchResult): DescriptionNotice? =
         if (result.namedPerson) null else result.notice(ClipMlModels.present(context))
 
-    // riadok stavu nad výsledkami; ťuk pri chýbajúcom modeli ho stiahne, pri neúplnom indexe spracuje zvyšok,
-    // pri neznámom slove ponúkne slovenské hľadanie (sťahovanie cez mobilné dáta až po potvrdení)
-    fun bindNotice(activity: Activity, view: TextView, notice: DescriptionNotice?) {
-        if (notice == null) {
+    // Riadok stavu nad výsledkami; ťuk pri chýbajúcom modeli ho stiahne, pri neúplnom indexe spracuje zvyšok,
+    // pri neznámom slove ponúkne slovenské hľadanie (sťahovanie cez mobilné dáta až po potvrdení). Na konci
+    // ponuka „Zobraziť ďalšie (N)" zhôd podľa popisu (page.remaining), ťuk zavolá onMore. Je tu a nie ako
+    // riadok na konci mriežky: mriežka pri vodorovnom posúvaní nadpisy ani riadky mimo fotiek nemá.
+    // Jedna ponuka = ťuk kdekoľvek na riadok; dve = každá svoja časť textu.
+    fun bindNotice(
+        activity: Activity,
+        view: TextView,
+        notice: DescriptionNotice?,
+        page: DescribedPage? = null,
+        onMore: () -> Unit = {},
+    ) {
+        val parts = listOfNotNull(
+            notice?.let { content(activity, it) },
+            page?.takeIf { it.remaining > 0 }?.let { moreContent(activity, it) to onMore },
+        )
+        if (parts.isEmpty()) {
             view.beGone()
             return
         }
-        val (text, action) = content(activity, notice)
+        val actions = parts.mapNotNull { it.second }
+        val text = SpannableStringBuilder()
+        parts.forEach { (part, action) ->
+            if (text.isNotEmpty()) text.append(' ')
+            val start = text.length
+            text.append(part)
+            if (actions.size > 1 && action != null) {
+                text.setSpan(ActionSpan(action), start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
         view.text = text
         view.setTextColor(activity.getProperTextColor())
-        if (action == null) {
-            view.setOnClickListener(null)
-            view.isClickable = false
-        } else {
-            view.setOnClickListener { action() }
+        view.movementMethod = if (actions.size > 1) LinkMovementMethod.getInstance() else null
+        when (actions.size) {
+            0 -> {
+                view.setOnClickListener(null)
+                view.isClickable = false
+            }
+
+            1 -> view.setOnClickListener { actions.first()() }
+            else -> view.setOnClickListener(null)
         }
         view.beVisible()
+    }
+
+    // „Zobraziť ďalšie (N)", pri prázdnej prvej dávke s vetou „Nič isté som nenašiel."
+    private fun moreContent(activity: Activity, page: DescribedPage): CharSequence {
+        val offer = activity.getString(R.string.hladanie_show_more, page.remaining)
+        val lead = if (page.nothingSure) activity.getString(R.string.hladanie_nothing_sure) else ""
+        return withOffer(lead, offer)
+    }
+
+    // časť riadku stavu s vlastnou akciou (keď má riadok dve ponuky); vzhľad necháva tak, ako je
+    private class ActionSpan(private val action: () -> Unit) : ClickableSpan() {
+        override fun onClick(widget: View) = action()
+
+        override fun updateDrawState(ds: TextPaint) = Unit
     }
 
     private fun content(activity: Activity, notice: DescriptionNotice): Pair<CharSequence, (() -> Unit)?> =
@@ -97,7 +149,8 @@ internal object SearchScreen {
 
     // text riadku + podčiarknutá ponuka (čo spraví ťuk)
     private fun withOffer(text: String, offer: String): CharSequence {
-        val out = SpannableStringBuilder(text).append(' ')
+        val out = SpannableStringBuilder(text)
+        if (text.isNotEmpty()) out.append(' ')
         val start = out.length
         out.append(offer)
         out.setSpan(UnderlineSpan(), start, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)

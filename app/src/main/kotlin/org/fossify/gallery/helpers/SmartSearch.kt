@@ -2,6 +2,8 @@ package org.fossify.gallery.helpers
 
 import android.content.Context
 import org.fossify.gallery.clip.ClipSearch
+import org.fossify.gallery.clip.DescribedPage
+import org.fossify.gallery.clip.DescribedPlan
 import org.fossify.gallery.clip.DescriptionLogic
 import org.fossify.gallery.clip.DescriptionNotice
 import org.fossify.gallery.clip.DescriptionOutcome
@@ -20,15 +22,16 @@ import org.fossify.gallery.faces.QrDatabase
 // „mikroskop" na krabici úplne vypla). Obrazovka ich drží oddelene, takže „podobné" fotky nezaplavia presné
 // (spätná väzba „napísal som peter a dostal som mačky").
 // Všetko prejde spoločným filtrom viditeľnosti (Visibility) a voliteľným filtrom volajúceho (otvorený priečinok);
-// prvých CLIP_TOP_N zhôd podľa popisu sa vyberá až PO týchto filtroch.
+// koľko zhôd podľa popisu ukázať (isté, „Menej isté", „Zobraziť ďalšie") sa rozhoduje až PO týchto filtroch
+// (DescribedPlan).
 object SmartSearch {
 
     // posledný hľadaný výraz — TextSelectActivity ním predznačí nájdené slová priamo na fotke
     @Volatile
     var lastQuery: String = ""
 
+    // najnižšie skóre zhody podľa popisu — zhody pod istými (DescribedPlan) ponúkne „Zobraziť ďalšie"
     private const val CLIP_MIN_COS = 0.23f
-    private const val CLIP_TOP_N = 40
 
     // scope = zúženie volajúceho (otvorený priečinok); null = celá knižnica
     fun search(context: Context, query: String, scope: ((String) -> Boolean)? = null): SmartSearchResult {
@@ -64,7 +67,7 @@ object SmartSearch {
         }
         return SmartSearchResult(
             exact = exact,
-            described = DescriptionLogic.select(described.matches, allowed, CLIP_TOP_N),
+            described = described.matches.filter { allowed(it.path) },
             description = described.status,
             namedPerson = personPaths != null,
         )
@@ -111,23 +114,33 @@ object SmartSearch {
 // druh presnej zhody
 enum class ExactKind { PERSON, TEXT, QR }
 
-// časti mriežky hľadania: presné zhody a pod nimi oddiel „Podobné podľa popisu"
-data class GridParts<T>(val exact: List<T>, val described: List<T>) {
-    // Výsledný zoznam: presné (už zoskupené obrazovkou), nadpis oddielu (null = bez nadpisu, napr. pri
-    // vodorovnom posúvaní) a zhody podľa popisu v poradí podobnosti, bez delenia podľa dátumu.
-    fun <R> compose(exactGrouped: List<R>, header: R?, map: (T) -> R): List<R> {
-        val out = ArrayList<R>(exactGrouped.size + described.size + 1)
+// časti mriežky hľadania: presné zhody a pod nimi oddiel „Podobné podľa popisu" (všetky zhody podľa popisu
+// v poradí podobnosti; koľko z nich ukázať, hovorí plan)
+data class GridParts<T>(
+    val exact: List<T>,
+    val described: List<T>,
+    val plan: DescribedPlan = DescribedPlan(described.size, 0, 0, described.size), // všetko isté
+) {
+    // Výsledný zoznam: presné (už zoskupené obrazovkou), nadpis oddielu a prvých page.shown zhôd podľa popisu
+    // v poradí podobnosti, bez delenia podľa dátumu; za istými oddeľovač „Menej isté". Nadpisy null = bez
+    // nadpisov (vodorovné posúvanie).
+    fun <R> compose(exactGrouped: List<R>, header: R?, lessSure: R?, page: DescribedPage, map: (T) -> R): List<R> {
+        val shown = described.take(page.shown)
+        val out = ArrayList<R>(exactGrouped.size + shown.size + 2)
         out.addAll(exactGrouped)
-        if (described.isNotEmpty()) {
+        if (shown.isNotEmpty()) {
             header?.let { out.add(it) }
-            described.mapTo(out, map)
+            shown.forEachIndexed { i, item ->
+                if (i == page.sureShown) lessSure?.let { out.add(it) }
+                out.add(map(item))
+            }
         }
         return out
     }
 }
 
 // Výsledok SmartSearch: presné zhody (cesta -> druhy) v poradí osoba, text, QR; zhody podľa popisu
-// od najpodobnejšej (už po filtri viditeľnosti a priečinka, najviac CLIP_TOP_N) a stav hľadania podľa popisu.
+// od najpodobnejšej (všetky nad CLIP_MIN_COS po filtri viditeľnosti a priečinka) a stav hľadania podľa popisu.
 data class SmartSearchResult(
     val exact: Map<String, Set<ExactKind>>,
     val described: List<ScoredPath>,
@@ -137,7 +150,8 @@ data class SmartSearchResult(
     // Rozdelenie položiek mriežky (cesta, názov súboru; null = nie fotka) na dve časti obrazovky:
     //  - presné: zhoda v názve súboru alebo presná zhoda (osoba, text na fotke, QR) v poradí mriežky, názov
     //    začínajúci dopytom navrchu (ako doteraz; obrazovka ich ďalej zoskupí podľa dátumu),
-    //  - podľa popisu: od najpodobnejšej, bez fotiek, ktoré už sú medzi presnými (nič sa neukáže dvakrát).
+    //  - podľa popisu: od najpodobnejšej, bez fotiek, ktoré už sú medzi presnými (nič sa neukáže dvakrát),
+    //    s plánom zobrazenia z ich skóre (DescribedPlan: anglický model isté / „Menej isté", viacjazyčný prvých 40).
     // Keď dopyt sedí na meno osoby, podľa popisu sa nepridáva nič (hľadá sa človek, nie scéna — „peter -> mačky").
     fun <T> splitForGrid(items: List<T>, text: String, info: (T) -> Pair<String, String>?): GridParts<T> {
         val byPath = LinkedHashMap<String, Pair<T, String>>()
@@ -146,12 +160,14 @@ data class SmartSearchResult(
             .filter { (path, v) -> v.second.contains(text, true) || exact.containsKey(path) }
             .sortedBy { !it.value.second.startsWith(text, true) }
         val exactPaths = exactHits.mapTo(HashSet()) { it.key }
-        val describedItems = if (namedPerson) {
+        val describedHits = if (namedPerson) {
             emptyList()
         } else {
-            described.map { it.path }.distinct().filter { it !in exactPaths }.mapNotNull { byPath[it]?.first }
+            val seen = HashSet<String>()
+            described.filter { it.path !in exactPaths && it.path in byPath && seen.add(it.path) }
         }
-        return GridParts(exactHits.map { it.value.first }, describedItems)
+        val plan = DescribedPlan.of(describedHits.map { it.score }, english = !description.multilingual)
+        return GridParts(exactHits.map { it.value.first }, describedHits.map { byPath.getValue(it.path).first }, plan)
     }
 
     // Riadok stavu nad výsledkami (null = nie je čo povedať). Pri hľadaní osoby nikdy — zhody podľa popisu

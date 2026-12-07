@@ -8,8 +8,13 @@
     <string name="hladanie_notice_unknown_one">Slovo %1$s nepoznám – skús iné slovo alebo ho napíš po anglicky.</string>
     <string name="hladanie_notice_unknown_more">Slová %1$s nepoznám – skús iné slová alebo ich napíš po anglicky.</string>
     <string name="hladanie_offer_multilingual">Stiahnuť slovenské hľadanie (540 MB)</string>
+    <!-- isté zhody podľa popisu, pod oddeľovačom slabšie; ďalšie dávky cez riadok stavu (DescribedPlan) -->
+    <string name="hladanie_less_sure_header">Menej isté</string>
+    <string name="hladanie_show_more">Zobraziť ďalšie (%1$d)</string>
+    <string name="hladanie_nothing_sure">Nič isté som nenašiel.</string>
 
-    <!-- Domov: všetko spracované, ale hľadanie predmetov nemá model (MainActivity, ťuk -> SearchScreen.downloadClip) -->
+    <!-- Domov aj Nastavenia → prehľad spracovania: všetko spracované, ale hľadanie predmetov nemá model
+         (MainActivity, SettingsActivity; ťuk -> SearchScreen.downloadClip pri každom profile spracovania) -->
     <string name="hladanie_home_clip_missing">Fotky sú spracované – hľadanie predmetov čaká na model. Ťukni a stiahne sa.</string>
 
     <!-- „Nájsť podobné fotky" v prehliadači (ViewPagerActivity / SimilarPhotos) -->
