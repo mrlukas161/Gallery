@@ -154,8 +154,12 @@ class CameraGate {
     var relockPending = false
         private set
     private var token = 0
+    private var failures = 0
 
     val ready: Boolean get() = zoomConfirmed && !relockPending
+
+    /** Nastavenie priblíženia opakovane zlyhalo a ďalší pokus sa sám nespustí (pomôže [retry]). */
+    val stalled: Boolean get() = !zoomConfirmed && failures > MAX_RETRIES
 
     fun isCurrent(t: Int) = t == token
 
@@ -166,15 +170,39 @@ class CameraGate {
         return ++token
     }
 
+    /** Nová voľba objektívu: čerstvé pokusy o nastavenie priblíženia. */
+    fun selectZoom(z: Double): Int {
+        failures = 0
+        return requestZoom(z)
+    }
+
     /** Výsledok nastavenia priblíženia z kamery. */
     fun zoomResult(t: Int, ok: Boolean) {
-        if (t == token && ok) zoomConfirmed = true
+        if (t == token && ok) {
+            zoomConfirmed = true
+            failures = 0
+        }
     }
+
+    /** Nastavenie priblíženia zlyhalo: true = skúsiť znova, false = vzdať to (kým nepríde [retry]). */
+    fun zoomFailed(): Boolean = failures++ < MAX_RETRIES
+
+    /** Ručný nový pokus po vzdaní ([stalled]): vráti číslo požiadavky. */
+    fun retry(): Int = selectZoom(zoom)
 
     /** Kamera sa (znova) otvorila: priblíženie sa nastaví znova (vráti číslo požiadavky), zámky treba obnoviť. */
     fun cameraOpened(exposureLocked: Boolean): Int {
         relockPending = exposureLocked
-        return requestZoom(zoom)
+        return selectZoom(zoom)
+    }
+
+    /**
+     * Kamera sa zavrela (pozadie, odpojenie): kým sa znova neotvorí a nepotvrdí priblíženie, nefotí sa.
+     * Pri 1× by to inak nepostrehlo [zoomObserved] (vynulované priblíženie = zvolené).
+     */
+    fun cameraClosed() {
+        zoomConfirmed = false
+        token++ // neskorý výsledok starej požiadavky už bránu neotvorí
     }
 
     /** Kamera hlási iné priblíženie, než je potvrdené (napr. po vynulovaní): vráti číslo novej požiadavky. */
@@ -187,5 +215,8 @@ class CameraGate {
 
     companion object {
         const val ZOOM_TOLERANCE = 0.02
+
+        /** Koľkokrát sa nastavenie priblíženia samo zopakuje, kým sa to vzdá. */
+        const val MAX_RETRIES = 3
     }
 }

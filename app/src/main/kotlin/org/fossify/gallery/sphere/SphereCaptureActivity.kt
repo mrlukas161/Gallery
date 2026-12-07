@@ -108,7 +108,6 @@ class SphereCaptureActivity : SimpleActivity() {
 
     // zvolené priblíženie a zámky musia platiť aj po návrate z pozadia; kým nie sú potvrdené, nefotí sa
     private val gate = CameraGate()
-    private var zoomRetries = 0
     private var cameraOpen = false
 
     // z výsledkov snímania (vlákno kamery)
@@ -262,8 +261,9 @@ class SphereCaptureActivity : SimpleActivity() {
 
     override fun onStop() {
         orientation?.stop()
-        // CameraX pri zastavení odpojí kameru a vynuluje priblíženie; po návrate sa nastaví znova (onCameraOpened)
+        // CameraX pri zastavení odpojí kameru a vynuluje priblíženie; po návrate sa nastaví znova (onCameraState)
         cameraOpen = false
+        gate.cameraClosed()
         handler.removeCallbacks(relockRunnable)
         handler.removeCallbacks(pollRunnable)
         super.onStop()
@@ -390,7 +390,10 @@ class SphereCaptureActivity : SimpleActivity() {
 
     private fun onShutter() {
         if (busy || mode != Mode.CAPTURE || imageCapture == null || !targetsReady) return
-        if (!gate.ready) return // priblíženie ešte nie je potvrdené
+        if (!gate.ready) { // priblíženie ešte nie je potvrdené
+            retryStalledZoom()
+            return
+        }
         binding.sphereTips.visibility = View.GONE
         if (!guide.hasFirstFrame) {
             if (lastState?.firstFrameReady != true) {
@@ -565,6 +568,8 @@ class SphereCaptureActivity : SimpleActivity() {
         imageCapture = ic
         val cam = p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, pv, ic)
         camera = cam
+        // voľby Camera2 (zámok AE/AWB) prežijú odpojenie: nová guľa nesmie zdediť expozíciu predchádzajúcej
+        if (!exposureLocked) clearRequestOptions(cam)
         zoomInit = false
         streaming = false
         cameraOpen = false
@@ -619,11 +624,21 @@ class SphereCaptureActivity : SimpleActivity() {
         if (open && !cameraOpen) {
             handler.removeCallbacks(relockRunnable)
             if (exposureLocked) setAeAwbLock(false) // zamkne sa znova, až sa expozícia ustáli
-            zoomRetries = 0
             // CameraX pri odpojení zruší aj zámok ostrenia: obnoví sa spolu s expozíciou
             applyZoom(gate.cameraOpened(exposureLocked || focusLocked))
+        } else if (!open) {
+            // zatvorená (alebo ešte neotvorená) kamera: nefotí sa, kým sa neotvorí a nepotvrdí priblíženie a zámky
+            handler.removeCallbacks(relockRunnable)
+            gate.cameraClosed()
         }
         cameraOpen = open
+    }
+
+    /** Ručná spúšť, keď sa priblíženie nepodarilo nastaviť: skúsi sa znova (inak by snímanie stálo). */
+    private fun retryStalledZoom() {
+        if (!cameraOpen || !gate.stalled) return
+        Toast.makeText(this, R.string.sfera_c_lens_retry, Toast.LENGTH_SHORT).show()
+        applyZoom(gate.retry())
     }
 
     private fun applyZoom(token: Int) {
@@ -644,18 +659,18 @@ class SphereCaptureActivity : SimpleActivity() {
         if (isDestroyed || !gate.isCurrent(token)) return
         gate.zoomResult(token, ok)
         if (ok) {
-            zoomRetries = 0
             if (gate.relockPending) handler.postDelayed(relockRunnable, RELOCK_SETTLE_MS)
             return
         }
         if (!cameraOpen) return // kamera je zatvorená: priblíženie sa nastaví znova, keď sa otvorí
-        if (zoomRetries++ < MAX_ZOOM_RETRIES) {
+        if (gate.zoomFailed()) {
             handler.postDelayed({ if (gate.isCurrent(token)) applyZoom(gate.requestZoom(gate.zoom)) }, ZOOM_RETRY_MS)
-        } else {
+        } else if (frames.isEmpty() && lensKey != SphereLenses.KEY_MAIN) {
+            // záloha: hlavný objektív (selectLens začne s čerstvými pokusmi)
             Toast.makeText(this, R.string.sfera_c_lens_failed, Toast.LENGTH_SHORT).show()
-            if (frames.isEmpty() && lensKey != SphereLenses.KEY_MAIN) {
-                selectLens(SphereLenses.KEY_MAIN, remember = false)
-            }
+            selectLens(SphereLenses.KEY_MAIN, remember = false)
+        } else {
+            Toast.makeText(this, R.string.sfera_c_lens_failed_retry, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -752,7 +767,7 @@ class SphereCaptureActivity : SimpleActivity() {
         val chip = SphereLenses.pick(chips, key)
         lensKey = chip.key
         if (remember) prefs().edit().putString(PREF_LENS, chip.key).apply()
-        applyZoom(gate.requestZoom(chip.zoom))
+        applyZoom(gate.selectZoom(chip.zoom))
         applyPlan(chip)
     }
 
@@ -956,15 +971,19 @@ class SphereCaptureActivity : SimpleActivity() {
         }
     }
 
-    @androidx.annotation.OptIn(markerClass = [androidx.camera.camera2.interop.ExperimentalCamera2Interop::class])
     private fun unlockExposure() {
         unlockFocus()
         if (!exposureLocked) return
+        camera?.let { clearRequestOptions(it) }
+        exposureLocked = false
+    }
+
+    @androidx.annotation.OptIn(markerClass = [androidx.camera.camera2.interop.ExperimentalCamera2Interop::class])
+    private fun clearRequestOptions(c: Camera) {
         try {
-            camera?.let { Camera2CameraControl.from(it.cameraControl).clearCaptureRequestOptions() }
+            Camera2CameraControl.from(c.cameraControl).clearCaptureRequestOptions()
         } catch (_: Throwable) {
         }
-        exposureLocked = false
     }
 
     @androidx.annotation.OptIn(markerClass = [androidx.camera.camera2.interop.ExperimentalCamera2Interop::class])
@@ -1289,6 +1308,7 @@ class SphereCaptureActivity : SimpleActivity() {
         sessionDir = null
         resultDir = null
         headingDeg = null
+        unlockExposure() // zruší aj zámok ostrenia; voľby kamery sa vyčistia aj pri bindCamera
         exposureLocked = false
         focusLocked = false
         busy = false
@@ -1354,7 +1374,6 @@ class SphereCaptureActivity : SimpleActivity() {
         private const val PREF_DENSITY = "density"
         private const val RELOCK_SETTLE_MS = 1000L
         private const val ZOOM_RETRY_MS = 300L
-        private const val MAX_ZOOM_RETRIES = 3
         private const val NS_PER_S = 1e9
         private const val LONG_ZOOM = 1.95
         private const val LONG_COLOR = "#FFFFC107"

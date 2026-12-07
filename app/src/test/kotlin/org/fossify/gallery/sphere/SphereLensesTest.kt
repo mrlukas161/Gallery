@@ -161,6 +161,73 @@ class SphereLensesTest {
         assertEquals(0.6, g.zoom, 0.0)
     }
 
+    @Test
+    fun gateClosedAfterStopUntilReopened() {
+        val g = CameraGate()
+        g.zoomResult(g.selectZoom(1.0), ok = true) // predvolený 1×
+        assertTrue(g.ready)
+        // odchod do pozadia: CameraX vynuluje priblíženie na 1,0 = zvolené, zoomObserved to nepostrehne
+        val stale = g.requestZoom(1.0)
+        g.zoomResult(stale, ok = false)
+        g.zoomResult(g.selectZoom(1.0), ok = true)
+        g.cameraClosed()
+        assertFalse("po zatvorení kamery sa nesmie fotiť", g.ready)
+        assertNull(g.zoomObserved(1.0))
+        assertFalse(g.ready)
+        // po otvorení: najprv potvrdený zoom, potom obnovené zámky
+        val t = g.cameraOpened(exposureLocked = true)
+        assertFalse(g.ready)
+        g.zoomResult(t, ok = true)
+        assertFalse(g.ready)
+        g.relocked()
+        assertTrue(g.ready)
+    }
+
+    @Test
+    fun lateZoomResultAfterCloseIsIgnored() {
+        val g = CameraGate()
+        val t = g.selectZoom(2.0)
+        g.cameraClosed()
+        g.zoomResult(t, ok = true) // výsledok z kamery, ktorá sa medzitým zavrela
+        assertFalse(g.ready)
+        assertFalse(g.isCurrent(t))
+    }
+
+    @Test
+    fun gateStallsAfterRetriesAndManualRetryRestarts() {
+        val g = CameraGate()
+        g.selectZoom(2.0)
+        repeat(CameraGate.MAX_RETRIES) {
+            assertTrue(g.zoomFailed())
+            assertFalse(g.stalled)
+        }
+        assertFalse("po vyčerpaní pokusov sa to vzdá", g.zoomFailed())
+        assertTrue(g.stalled)
+        // ručná spúšť: nový pokus s čerstvými opakovaniami
+        val t = g.retry()
+        assertFalse(g.stalled)
+        assertEquals(2.0, g.zoom, 0.0)
+        assertTrue(g.zoomFailed())
+        g.zoomResult(t, ok = true)
+        assertTrue(g.ready)
+        assertFalse(g.stalled)
+    }
+
+    @Test
+    fun fallbackLensStartsWithFreshRetries() {
+        val g = CameraGate()
+        g.selectZoom(3.0)
+        repeat(CameraGate.MAX_RETRIES + 1) { g.zoomFailed() }
+        assertTrue(g.stalled)
+        g.selectZoom(1.0) // záloha na hlavný objektív
+        assertFalse(g.stalled)
+        assertTrue("záloha má vlastné pokusy", g.zoomFailed())
+        // znovuotvorenie kamery tiež začína s čerstvými pokusmi
+        repeat(CameraGate.MAX_RETRIES) { g.zoomFailed() }
+        g.cameraOpened(exposureLocked = false)
+        assertTrue(g.zoomFailed())
+    }
+
     // ---- miniatúry (B8) ----
 
     private val world = PanoFrame(
@@ -202,5 +269,53 @@ class SphereLensesTest {
         // úplne za kamerou: nič
         val behind = PanoFrame.cameraLookingAt(world, 180.0, 0.0)
         assertTrue(SphereProjection.thumbTiles(view, behind, 58.9, 73.9).isEmpty())
+    }
+
+    @Test
+    fun thumbBehindIsCulledWithoutTiling() {
+        val behind = PanoFrame.cameraLookingAt(world, 180.0, 0.0)
+        assertFalse(SphereProjection.mayBeOnScreen(view, behind, 58.9, 73.9))
+        assertFalse(SphereProjection.mayBeOnScreen(view, PanoFrame.cameraLookingAt(world, 120.0, 0.0), 31.5, 41.2))
+        // čiastočne viditeľné ostávajú
+        assertTrue(SphereProjection.mayBeOnScreen(view, PanoFrame.cameraLookingAt(world, 80.0, 0.0), 85.7, 102.1))
+        assertTrue(SphereProjection.mayBeOnScreen(view, PanoFrame.cameraLookingAt(world, 0.0, 0.0), 24.4, 32.2))
+    }
+
+    @Test
+    fun cullingNeverHidesAnythingOnScreen() {
+        // náhľad s pásmi nad a pod obrazom (FIT_CENTER): obrazovka 1080 × 1840
+        val views = listOf(
+            view,
+            SphereProjection.ViewRect(
+                PanoFrame.cameraLookingAt(world, 10.0, 30.0), 58.9, 73.9, 0.0, 200.0, 1080.0, 1440.0
+            ),
+            SphereProjection.ViewRect(
+                PanoFrame.cameraLookingAt(world, -40.0, -60.0), 85.7, 102.1, 100.0, 0.0, 880.0, 1840.0
+            ),
+        )
+        val fovs = listOf(85.7 to 102.1, 58.9 to 73.9, 31.5 to 41.2, 24.4 to 32.2)
+        val rots = ArrayList<Pair<String, org.fossify.gallery.spherecore.Mat3>>()
+        for (yaw in -180 until 180 step 10) for (pitch in -90..90 step 15) {
+            rots.add("yaw $yaw, pitch $pitch" to PanoFrame.cameraLookingAt(world, yaw.toDouble(), pitch.toDouble()))
+        }
+        var culled = 0
+        for (k in 0 until views.size * rots.size * fovs.size) {
+            val v = views[k % views.size]
+            val (label, r) = rots[k / views.size % rots.size]
+            val (h, fv) = fovs[k / (views.size * rots.size)]
+            if (SphereProjection.mayBeOnScreen(v, r, h, fv)) continue
+            culled++
+            val tiles = SphereProjection.thumbGrid(v, r, h, fv, SphereProjection.THUMB_TILES)
+            assertEquals("vyradená miniatúra je na obrazovke ($label, $h°)", 0, tiles.count { !offScreen(v, it) })
+        }
+        assertTrue("väčšina miniatúr za chrbtom sa vyradí: $culled", culled > 500)
+    }
+
+    /** Dlaždica celá mimo obrazovky (rám náhľadu je v nej vycentrovaný). */
+    private fun offScreen(v: SphereProjection.ViewRect, t: FloatArray): Boolean {
+        val xs = (SphereProjection.SRC_SIZE until SphereProjection.TILE_SIZE step 2).map { t[it] }
+        val ys = (SphereProjection.SRC_SIZE + 1 until SphereProjection.TILE_SIZE step 2).map { t[it] }
+        val offX = xs.max() < 0 || xs.min() > v.width + 2 * v.left
+        return offX || ys.max() < 0 || ys.min() > v.height + 2 * v.top
     }
 }

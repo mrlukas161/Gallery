@@ -9,6 +9,8 @@
     <string name="sfera_c_plan">%1$d bodov · asi %2$d min</string>
     <string name="sfera_c_plan_long">%1$d bodov · asi %2$d min · dlhé snímanie</string>
     <string name="sfera_c_lens_failed">Objektív sa nepodarilo nastaviť</string>
+    <string name="sfera_c_lens_failed_retry">Objektív sa nepodarilo nastaviť. Ťukni na spúšť a skúsim to znova.</string>
+    <string name="sfera_c_lens_retry">Skúšam znova nastaviť objektív…</string>
     <string name="sfera_c_lock_exposure">Zamknúť expozíciu a ostrenie</string>
     <string name="sfera_c_sound_phone">Zvuk spúšte: podľa telefónu</string>
     <string name="sfera_c_sound_off">Zvuk spúšte: vypnutý</string>

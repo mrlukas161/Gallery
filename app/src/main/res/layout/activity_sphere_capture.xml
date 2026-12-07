@@ -86,7 +86,7 @@
                 android:src="@drawable/ic_sfera_more" />
         </LinearLayout>
 
-        <!-- objektívy (len tie, ktoré telefón má) a odhad počtu bodov a času -->
+        <!-- objektívy (len tie, ktoré telefón má) -->
         <LinearLayout
             android:id="@+id/sphere_options"
             android:layout_width="match_parent"
@@ -146,19 +146,20 @@
                 android:paddingEnd="10dp"
                 android:textSize="14sp"
                 android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/sphere_plan_info"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:gravity="end"
-                android:maxLines="2"
-                android:textColor="@android:color/white"
-                android:textSize="13sp"
-                android:visibility="invisible" />
         </LinearLayout>
+
+        <!-- pod čipmi: „35 bodov · asi 2 min" -->
+        <TextView
+            android:id="@+id/sphere_plan_info"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:maxLines="2"
+            android:paddingStart="14dp"
+            android:paddingEnd="12dp"
+            android:textColor="@android:color/white"
+            android:textSize="13sp"
+            android:visibility="invisible" />
 
         <!-- hustota bodov a zámok expozície a ostrenia -->
         <LinearLayout
