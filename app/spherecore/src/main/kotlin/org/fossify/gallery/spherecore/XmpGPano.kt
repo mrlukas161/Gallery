@@ -14,6 +14,7 @@ data class GPanoInfo(
     val usePanoramaViewer: Boolean = true,
     /** Kompasový azimut stredu panorámy, null = neznámy. */
     val poseHeadingDeg: Double? = null,
+    /** Kompasový azimut úvodného pohľadu; Sféra zapisuje azimut prvého záberu (= stred obrázka). */
     val initialViewHeadingDeg: Double = 0.0,
     val initialHorizontalFovDeg: Double = 75.0,
     val sourcePhotosCount: Int = 0,
@@ -21,12 +22,44 @@ data class GPanoInfo(
     /** ISO 8601 UTC, napr. 2026-11-26T08:15:00.000Z; prázdne = nezapisovať. */
     val firstPhotoDate: String = "",
     val lastPhotoDate: String = "",
-    val software: String = "Galéria+ Sféra",
+    val software: String = SFERA_SOFTWARE,
 ) {
     /** Celá guľa 360° × 180° (nie výrez). */
     val isFullSphere: Boolean
         get() = croppedLeft == 0 && croppedTop == 0 && croppedWidth == fullPanoWidth && croppedHeight == fullPanoHeight &&
             fullPanoWidth == 2 * fullPanoHeight
+
+    /**
+     * Úvodný azimut pohľadu voči stredu obrázka (stupne −180..180, doprava kladný). GPano azimuty sú kompasové
+     * a stred obrázka má azimut PoseHeading. Gule zo Sféry pred 0.68 mali InitialViewHeading = 0 a PoseHeading =
+     * kompas, takže by sa otvorili na sever (pri nekompletnej guli často do čiernej); pri nich platí stred obrázka,
+     * teda prvý záber.
+     */
+    fun initialViewYawDeg(): Double {
+        val pose = poseHeadingDeg ?: 0.0
+        val legacySfera = software == SFERA_SOFTWARE && initialViewHeadingDeg == 0.0 && pose != 0.0
+        return if (legacySfera) 0.0 else wrap180(initialViewHeadingDeg - pose)
+    }
+
+    /** Úvodná výška pohľadu (stupne): horizont, ak ho výrez obsahuje, inak stred výrezu. */
+    fun initialViewPitchDeg(): Double {
+        if (fullPanoHeight <= 0) return 0.0
+        val top = (0.5 - croppedTop.toDouble() / fullPanoHeight) * 180.0
+        val bottom = (0.5 - (croppedTop + croppedHeight).toDouble() / fullPanoHeight) * 180.0
+        return if (0.0 in bottom..top) 0.0 else (top + bottom) / 2
+    }
+
+    companion object {
+        /** Podpis Sféry v StitchingSoftware/CaptureSoftware. */
+        const val SFERA_SOFTWARE = "Galéria+ Sféra"
+
+        private fun wrap180(a: Double): Double {
+            var x = a % 360.0
+            if (x > 180) x -= 360
+            if (x < -180) x += 360
+            return x
+        }
+    }
 }
 
 /**

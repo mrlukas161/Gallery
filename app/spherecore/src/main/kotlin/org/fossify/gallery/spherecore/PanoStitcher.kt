@@ -43,7 +43,8 @@ class StitchResult(
     val rmsErrorDeg: Double,
     /** Podiel gule pokrytý aspoň jedným záberom (0..1). */
     val coverage: Double,
-    val warnings: List<String>,
+    /** Varovania ako typy (preklad pre používateľa rieši volajúci); technický detail je v stitch_log.txt. */
+    val warnings: List<StitchWarning>,
     /** Doladené rotácie záberov (R_cw, kamera → svet), v poradí použitých záberov; pre testy a ladenie. */
     val refinedRotations: List<Mat3> = emptyList(),
     /** Indexy záberov v relácii, ktoré sa použili (zhodujú sa s [refinedRotations] a [gains]). */
@@ -57,6 +58,42 @@ class StitchResult(
 )
 
 class StitchCancelledException : RuntimeException("cancelled")
+
+/** Varovanie skladača: [kind] pre používateľa (volajúci ho preloží), [detail] je technický text pre log. */
+class StitchWarning(val kind: Kind, val detail: String) {
+    enum class Kind {
+        /** Záber sa nepodarilo načítať, skladá sa bez neho. */
+        FRAME_UNREADABLE,
+
+        /** Zorné pole objektívu v relácii nesedí (vodorovné vs. zvislé), ohnisko sa berie z vodorovného. */
+        FOV_MISMATCH,
+
+        /** Záber sa po doladení príliš vzdialil od senzora, ostal podľa senzora. */
+        FRAME_REVERTED,
+
+        /** Časť záberov sa nepodarilo spojiť podľa obsahu (málo zhôd), ostali podľa senzorov. */
+        FRAMES_UNREFINED,
+
+        /** Žiadne dvojice zhôd: celá guľa je zložená len podľa senzorov. */
+        NO_MATCHES,
+
+        /** Záber nepadá do panorámy, vynechaný. */
+        FRAME_OUTSIDE,
+    }
+
+    override fun toString() = "$kind: $detail"
+}
+
+/** Skladanie sa nedá dokončiť z dôvodu, ktorý volajúci vie vysvetliť používateľovi; správa je technický detail. */
+class StitchFailedException(val reason: Reason, message: String) : RuntimeException(message) {
+    enum class Reason {
+        /** Relácia nemá žiadny použiteľný záber. */
+        NO_FRAMES,
+
+        /** Výsledný JPEG sa nepodarilo zapísať. */
+        WRITE_FAILED,
+    }
+}
 
 /** Fázy priebehu hlásené cez [StitchOptions.onProgress]. */
 object StitchStage {

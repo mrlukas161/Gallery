@@ -189,6 +189,40 @@ class XmpGPanoTest {
         assertEquals(1, countXmp(f.readBytes()))
     }
 
+    @Test fun initialViewPointsToFirstFrame() {
+        // nový zápis Sféry: InitialViewHeading = PoseHeading = kompas prvého záberu → stred obrázka
+        val f = File(tmpDir(), "iv.jpg")
+        testJpeg(f)
+        XmpGPano.write(f, info.copy(initialViewHeadingDeg = 123.5))
+        val r = XmpGPano.read(f)!!
+        assertEquals(123.5, r.initialViewHeadingDeg, 1e-9)
+        assertEquals(0.0, r.initialViewYawDeg(), 1e-9)
+        // staršia guľa zo Sféry (InitialViewHeading = 0, PoseHeading = kompas): tiež stred, nie sever
+        XmpGPano.write(f, info.copy(initialViewHeadingDeg = 0.0))
+        assertEquals(0.0, XmpGPano.read(f)!!.initialViewYawDeg(), 1e-9)
+        // bez kompasu
+        assertEquals(0.0, info.copy(poseHeadingDeg = null, initialViewHeadingDeg = 0.0).initialViewYawDeg(), 1e-9)
+        // cudzí súbor: GPano azimuty platia, ako sú
+        val foreign = info.copy(software = "Iná appka", poseHeadingDeg = 90.0, initialViewHeadingDeg = 120.0)
+        assertEquals(30.0, foreign.initialViewYawDeg(), 1e-9)
+        assertEquals(-90.0, foreign.copy(initialViewHeadingDeg = 0.0).initialViewYawDeg(), 1e-9)
+        assertEquals(-170.0, foreign.copy(poseHeadingDeg = 350.0, initialViewHeadingDeg = 180.0).initialViewYawDeg(), 1e-9)
+        assertEquals(10.0, foreign.copy(poseHeadingDeg = null, initialViewHeadingDeg = 10.0).initialViewYawDeg(), 1e-9)
+    }
+
+    @Test fun initialPitchStaysInCroppedArea() {
+        // celá guľa a pás s horizontom: horizont
+        assertEquals(0.0, info.initialViewPitchDeg(), 1e-9)
+        val ring = info.copy(croppedTop = 700, croppedHeight = 600)
+        assertEquals(0.0, ring.initialViewPitchDeg(), 1e-9)
+        // len nad horizontom (lat 81,2° .. 28,5°): stred výrezu
+        val above = info.copy(croppedTop = 100, croppedHeight = 600)
+        val top = (0.5 - 100.0 / 2048) * 180
+        val bottom = (0.5 - 700.0 / 2048) * 180
+        assertEquals((top + bottom) / 2, above.initialViewPitchDeg(), 1e-9)
+        assertTrue(above.initialViewPitchDeg() > 28.0)
+    }
+
     @Test fun rejectsNonPanoramas() {
         val f = File(tmpDir(), "h.jpg")
         testJpeg(f)

@@ -1,0 +1,48 @@
+package org.fossify.gallery.sphere
+
+import org.fossify.gallery.spherecore.StitchFailedException
+import org.fossify.gallery.spherecore.StitchWarning
+import java.io.IOException
+
+/**
+ * Čo z varovaní a chýb skladača uvidí používateľ. Surový text výnimky ani technické varovania (mená súborov,
+ * stupne) sa nezobrazujú; tie ostávajú len v stitch_log.txt v priečinku relácie.
+ */
+object SphereStitchMessages {
+    /** Varovania pre používateľa (preklad: [SphereStitchService]). */
+    enum class Notice {
+        /** Niektoré zábery sa nedali načítať alebo umiestniť a v guli chýbajú. */
+        MISSING_FRAMES,
+
+        /** Pár záberov sa nepodarilo spojiť podľa obsahu, ostali podľa senzorov. */
+        WEAK_MATCHES,
+
+        /** Nepodarilo sa spojiť nič, celá guľa je podľa senzorov. */
+        SENSORS_ONLY,
+    }
+
+    /** Chyby pre používateľa. */
+    enum class Failure { NO_FRAMES, NO_SESSION, MEMORY, STORAGE, START, TIMEOUT, GENERIC }
+
+    /** Varovania bez opakovania, v poradí výskytu. Odchýlku zorného poľa skladač opraví sám, tú nehlási. */
+    fun notices(warnings: List<StitchWarning>): List<Notice> =
+        warnings.mapNotNull { noticeOf(it.kind) }.distinct()
+
+    private fun noticeOf(kind: StitchWarning.Kind): Notice? = when (kind) {
+        StitchWarning.Kind.FRAME_UNREADABLE, StitchWarning.Kind.FRAME_OUTSIDE -> Notice.MISSING_FRAMES
+        StitchWarning.Kind.FRAME_REVERTED, StitchWarning.Kind.FRAMES_UNREFINED -> Notice.WEAK_MATCHES
+        StitchWarning.Kind.NO_MATCHES -> Notice.SENSORS_ONLY
+        StitchWarning.Kind.FOV_MISMATCH -> null
+    }
+
+    /** Typ chyby skladania (načítanie relácie a spustenie služby rozlišuje volajúci sám). */
+    fun failureOf(e: Throwable): Failure = when (e) {
+        is StitchFailedException -> when (e.reason) {
+            StitchFailedException.Reason.NO_FRAMES -> Failure.NO_FRAMES
+            StitchFailedException.Reason.WRITE_FAILED -> Failure.STORAGE
+        }
+        is OutOfMemoryError -> Failure.MEMORY
+        is IOException -> Failure.STORAGE
+        else -> Failure.GENERIC
+    }
+}
