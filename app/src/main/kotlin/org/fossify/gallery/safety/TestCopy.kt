@@ -12,4 +12,14 @@ object TestCopy {
     // upozornenie len v skúšobnej kópii a len raz; ostrá appka sa na preferencie ani nepýta
     fun shouldShowNotice(packageId: String, alreadyShown: () -> Boolean): Boolean =
         !isLive(packageId) && !alreadyShown()
+
+    // Uvítanie pri prvom spustení ponúka „Spustiť spracovanie“ celej knižnice — v skúšobnej kópii sa vynechá,
+    // aby neodporovalo jej upozorneniu. Ostrá appka ho ukazuje ako doteraz.
+    fun showsIntro(packageId: String): Boolean = isLive(packageId)
+
+    // Automatické spracovanie knižnice je v skúšobnej kópii predvolene vypnuté (prázdne DB = celá knižnica
+    // by bola „nová“). Zapíše sa len raz, keď ho používateľ ešte nenastavil — v Nastaveniach si ho môže zapnúť.
+    // Ostrá appka sa na preferencie ani nepýta.
+    fun shouldDisableAutoIndex(packageId: String, hasSetting: () -> Boolean): Boolean =
+        !isLive(packageId) && !hasSetting()
 }

@@ -55,4 +55,29 @@ class TestCopyTest {
         assertFalse(show)
         assertFalse(asked)
     }
+
+    @Test
+    fun introOnlyInLiveApp() {
+        assertTrue(TestCopy.showsIntro("sk.havrila.galeria"))
+        assertFalse(TestCopy.showsIntro("sk.havrila.galeria.debug"))
+        assertFalse(TestCopy.showsIntro(""))
+    }
+
+    @Test
+    fun autoIndexOffByDefaultOnlyInTestCopy() {
+        assertTrue(TestCopy.shouldDisableAutoIndex("sk.havrila.galeria.debug") { false })
+        // používateľ si ho už nastavil (aj zapol) — nechá sa tak
+        assertFalse(TestCopy.shouldDisableAutoIndex("sk.havrila.galeria.debug") { true })
+    }
+
+    @Test
+    fun liveAppNeverTouchesAutoIndexSetting() {
+        var asked = false
+        val disable = TestCopy.shouldDisableAutoIndex("sk.havrila.galeria") {
+            asked = true
+            false
+        }
+        assertFalse(disable)
+        assertFalse(asked)
+    }
 }
