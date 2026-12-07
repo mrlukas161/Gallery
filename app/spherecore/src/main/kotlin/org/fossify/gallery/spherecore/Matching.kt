@@ -16,8 +16,8 @@ import kotlin.math.tan
 /** Príznaky jedného záberu; súradnice sú spojité v pixeloch PLNÉHO záberu (stred pixela = +0,5). */
 internal class FrameFeat(val n: Int, val u: FloatArray, val v: FloatArray, val desc: FloatArray)
 
-/** Rozmery a ohnisko záberu v pixeloch plného záberu. */
-internal class FrameGeom(val w: Int, val h: Int, val f: Double) {
+/** Rozmery a ohnisko záberu v pixeloch plného záberu; k1 = radiálne skreslenie (pozri [Distortion]). */
+internal class FrameGeom(val w: Int, val h: Int, val f: Double, val k1: Double = 0.0) {
     val tanHalfW get() = (w / 2.0) / f
     val tanHalfH get() = (h / 2.0) / f
 }
@@ -33,27 +33,39 @@ internal object Matching {
     const val MAX_KEPT = 150
 
     fun detect(gray: Mat, wFull: Int, hFull: Int, maxFeatures: Int = 3000): FrameFeat {
+        // SIFT aj maska musia žiť až za natívnym volaním (inak ich finalizér zmaže počas behu – pád v natívnom kóde)
         val sift = SIFT.create(maxFeatures, 3, 0.04, 10.0, 1.6)
+        val mask = Mat()
         val kp = MatOfKeyPoint()
         val desc = Mat()
-        sift.detectAndCompute(gray, Mat(), kp, desc)
-        val pts = kp.toArray()
-        val n = pts.size
-        if (n == 0 || desc.empty()) return FrameFeat(0, FloatArray(0), FloatArray(0), FloatArray(0))
-        val sx = wFull.toDouble() / gray.cols()
-        val sy = hFull.toDouble() / gray.rows()
-        val u = FloatArray(n) { ((pts[it].pt.x + 0.5) * sx).toFloat() }
-        val v = FloatArray(n) { ((pts[it].pt.y + 0.5) * sy).toFloat() }
-        val d = FloatArray(n * 128)
-        desc.get(0, 0, d)
-        desc.release()
-        kp.release()
-        return FrameFeat(n, u, v, d)
+        try {
+            sift.detectAndCompute(gray, mask, kp, desc)
+            val pts = kp.toArray()
+            val n = pts.size
+            if (n == 0 || desc.empty()) return FrameFeat(0, FloatArray(0), FloatArray(0), FloatArray(0))
+            val sx = wFull.toDouble() / gray.cols()
+            val sy = hFull.toDouble() / gray.rows()
+            val u = FloatArray(n) { ((pts[it].pt.x + 0.5) * sx).toFloat() }
+            val v = FloatArray(n) { ((pts[it].pt.y + 0.5) * sy).toFloat() }
+            val d = FloatArray(n * 128)
+            desc.get(0, 0, d)
+            return FrameFeat(n, u, v, d)
+        } finally {
+            desc.release()
+            kp.release()
+            mask.release()
+            Native.keepAlive(sift)
+            Native.keepAlive(gray)
+        }
     }
 
+    /** Smer lúča v kamere pre pixel (u, v) plného záberu, vrátane skreslenia [FrameGeom.k1]. */
     fun bearing(g: FrameGeom, u: Double, v: Double): DoubleArray {
-        val x = (u - g.w / 2.0) / g.f
-        val y = (v - g.h / 2.0) / g.f
+        val xd = (u - g.w / 2.0) / g.f
+        val yd = (v - g.h / 2.0) / g.f
+        val sc = Distortion.undistortScale(g.k1, xd, yd)
+        val x = xd * sc
+        val y = yd * sc
         val n = sqrt(x * x + y * y + 1.0)
         return doubleArrayOf(x / n, y / n, 1.0 / n)
     }
@@ -70,8 +82,16 @@ internal object Matching {
         val mj = descMat(fj, sj)
         val matcher = BFMatcher.create(Core.NORM_L2, false)
         val knn = ArrayList<MatOfDMatch>()
-        matcher.knnMatch(mi, mj, knn, 2)
-        mi.release(); mj.release()
+        try {
+            matcher.knnMatch(mi, mj, knn, 2)
+        } catch (e: Throwable) {
+            for (m in knn) m.release()
+            throw e
+        } finally {
+            // matcher a deskriptory živé až za natívnym volaním
+            mi.release(); mj.release()
+            Native.keepAlive(matcher)
+        }
         val ca = ArrayList<DoubleArray>() // sveť. bearing i
         val cb = ArrayList<DoubleArray>()
         val px = ArrayList<DoubleArray>()
