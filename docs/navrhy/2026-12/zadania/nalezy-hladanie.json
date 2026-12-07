@@ -1,0 +1,17 @@
+[
+ {
+  "cislo": 7,
+  "area": "spracovanie",
+  "status": "potvrdené",
+  "votes": "potvrdené",
+  "severity": "P2",
+  "kind": "chyba",
+  "title": "Hľadanie delí dopyt aj na bodkách a pomlčkách – „alza.sk“, dátum alebo číslo faktúry vrátia hromadu cudzích fotiek s QR",
+  "file": "app/src/main/kotlin/org/fossify/gallery/helpers/SmartSearch.kt",
+  "line": 34,
+  "scenario": "Lukáš do hľadania napíše „alza.sk“ (alebo „24.12.2025“, „FA-2025-0153“, e-mail). Predtým sa to v OCR aj QR hľadalo ako celý reťazec. Teraz sa dopyt rozdelí na „alza“ + „sk“. QR sa zlučuje (union), takže výsledok obsahuje každú fotku s QR, v ktorom je „sk“ (všetky slovenské URL, PAY by square s IBAN SK…). Pri dátume to je každý QR s „12“ alebo „2025“. Keďže exact nie je prázdny, CLIP sa ani nespustí. V OCR sa namiesto presnej zhody hľadá prienik krátkych kúskov („24“, „12“, „2025“), čo zodpovedá takmer každému dokladu.",
+  "evidence": "SmartSearch.kt:34 `val words = SearchTerms.split(TextNormalizer.normalize(query, true))`, SearchTerms.SPLIT = Regex(\"[^\\\\p{L}\\\\p{N}]+\") delí aj na '.', '-', '@', '/'. Predtým sa delilo len na medzerách (`query.trim().split(Regex(\"\\\\s+\"))`). QR: `SearchTerms.forQr(norm).forEach { exact.addAll(qr.search(it)) }` je union a qr.search je LIKE '%q%'. OCR norm_text interpunkciu zachováva (OcrIndexer.save…",
+  "fix": "Pre OCR a QR hľadať aj celý token dopytu (delený na medzerách, orezaný o interpunkciu na krajoch). Na štiepenie podľa \\p{L}\\p{N} nechať len porovnanie mena osoby (nameMatches) a stop-slová. Ak token obsahuje vnútornú interpunkciu, pre QR použiť len celý token, aby sa 'sk' nehľadalo samostatne. Pre OCR stačí celý token, alebo celý token plus prienik jeho kúskov. Do SearchTermsTest pridať 'alza.sk', '24.12.2025' a e-mail.",
+  "note": "SmartSearch.kt:34 delí dopyt cez SearchTerms.split (regex [^\\p{L}\\p{N}]+), čiže aj na '.', '-', '@', '/'. TextNormalizer interpunkciu nemaže. Predtým sa delilo len na medzerách a dopyt 'alza.sk' sa hľadal celý. QR: SearchTerms.forQr necháva tokeny dlhé aspoň 2 znaky, takže 'sk' prejde. Potom `forEach { exact.addAll(qr.search(it)) }` je zjednotenie a LIKE '%sk%' sedí na každé slovenské URL aj IBAN SK…. Dátum '24.12.2025' dá tokeny '24', '12' a '2025', e-mail dá 'com', 'gmail' a podobne. Keď je `e…"
+ }
+]
