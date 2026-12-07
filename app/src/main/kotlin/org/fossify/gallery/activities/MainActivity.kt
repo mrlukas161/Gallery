@@ -873,9 +873,12 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         ensureBackgroundThread {
             // dopyty do indexov sa opakujú každé ~2 s počas behu spracovania, pád na vlákne na pozadí
             // by zhodil celú appku — pri zlyhaní (-1) sa zobrazí chyba namiesto percent
+            // „Hotovo" len keď má aj hľadanie predmetov model (bez neho sa CLIP do percenta nepočíta)
+            var summary = IndexStatus.Summary.PARTIAL
             val percent = try {
                 val total = IndexStatus.photoCount(this)
                 val items = IndexStatus.all(this, total)
+                summary = IndexStatus.summary(items)
                 IndexStatus.overallPercent(items)
             } catch (e: Throwable) {
                 -1
@@ -891,7 +894,10 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                     live.isNotEmpty() -> live
                     error != null -> getString(R.string.index_overview_error, error)
                     percent < 0 -> getString(R.string.c4_home_status_failed)
-                    percent >= 100 -> getString(R.string.index_overview_done)
+                    summary == IndexStatus.Summary.DONE_WITHOUT_CLIP_MODEL ->
+                        getString(R.string.a3_index_overview_done_no_clip)
+
+                    summary == IndexStatus.Summary.DONE -> getString(R.string.index_overview_done)
                     else -> getString(R.string.index_overview_summary, percent)
                 }
             }

@@ -1,6 +1,7 @@
 package org.fossify.gallery.clip
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,5 +49,59 @@ class DescriptionSearchTest {
     fun coverageCountsOnlyAllowedPhotos() {
         val indexed = listOf("/dcim/a.jpg", "/dcim/b.jpg", "/locked/c.jpg")
         assertEquals(2, DescriptionLogic.coverage(indexed, setOf("/dcim/a.jpg", "/dcim/b.jpg", "/dcim/new.jpg")))
+    }
+
+    @Test
+    fun similarPhotosAreSortedWithoutSelfAndAfterFilter() {
+        val query = floatArrayOf(1f, 0f) // vektor otvorenej a.jpg
+        val similar = DescriptionLogic.similarTo("a.jpg", query, vectors, { it != "d.jpg" }, 60)
+        // bez fotky samotnej, d.jpg je skrytá, zvyšok od najpodobnejšej (aj pod prahom hľadania textom)
+        assertEquals(listOf("b.jpg", "c.jpg"), similar.map { it.path })
+        assertEquals(listOf("d.jpg"), DescriptionLogic.similarTo("a.jpg", query, vectors, { true }, 1).map { it.path })
+    }
+
+    private fun status(
+        state: DescriptionStatus.State,
+        indexed: Int = 0,
+        total: Int = 0,
+        unknown: List<String> = emptyList(),
+        multilingual: Boolean = false,
+    ) = DescriptionStatus(state, indexed, total, unknown, multilingual)
+
+    @Test
+    fun noticeForMissingModel() {
+        assertEquals(
+            DescriptionNotice.ModelMissing,
+            DescriptionLogic.notice(status(DescriptionStatus.State.MODEL_MISSING), false),
+        )
+    }
+
+    @Test
+    fun noticeForUnknownWordsOffersSlovakModelOnlyWhenMissing() {
+        val st = status(DescriptionStatus.State.OK, 50, 100, listOf("mikroskop"))
+        assertEquals(DescriptionNotice.UnknownWords(listOf("mikroskop"), true), DescriptionLogic.notice(st, false))
+        assertEquals(DescriptionNotice.UnknownWords(listOf("mikroskop"), false), DescriptionLogic.notice(st, true))
+        // viacjazyčný model slovo spracoval -> o slove netreba hovoriť, ostáva neúplný index
+        assertEquals(
+            DescriptionNotice.Incomplete(50, 100),
+            DescriptionLogic.notice(st.copy(multilingual = true), true),
+        )
+    }
+
+    @Test
+    fun noticeForIncompleteIndex() {
+        assertEquals(
+            DescriptionNotice.Incomplete(0, 120),
+            DescriptionLogic.notice(status(DescriptionStatus.State.INDEX_EMPTY, total = 120), false),
+        )
+        assertNull(DescriptionLogic.notice(status(DescriptionStatus.State.OK, 120, 120), false))
+        // celok neznámy (bez povolenia) -> nič
+        assertNull(DescriptionLogic.notice(status(DescriptionStatus.State.INDEX_EMPTY), false))
+    }
+
+    @Test
+    fun noNoticeWhenNotRunOrFailed() {
+        assertNull(DescriptionLogic.notice(status(DescriptionStatus.State.NOT_RUN), false))
+        assertNull(DescriptionLogic.notice(status(DescriptionStatus.State.ERROR, unknown = listOf("x")), false))
     }
 }

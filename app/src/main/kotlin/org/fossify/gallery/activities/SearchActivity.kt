@@ -19,7 +19,6 @@ import org.fossify.gallery.asynctasks.GetMediaAsynctask
 import org.fossify.gallery.databinding.ActivitySearchBinding
 import org.fossify.gallery.extensions.*
 import org.fossify.gallery.helpers.GridSpacingItemDecoration
-import org.fossify.gallery.helpers.MediaFetcher
 import org.fossify.gallery.helpers.PATH
 import org.fossify.gallery.helpers.SHOW_ALL
 import org.fossify.gallery.helpers.VIDEO_PLAYER_APP
@@ -133,27 +132,28 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
         val generation = mSearchGeneration.incrementAndGet()
         ensureBackgroundThread {
             try {
-                // okrem názvu súboru zaraď aj zhody podľa mien osôb, OCR textu, QR a popisu (CLIP);
-                // sekcie a stav hľadania podľa popisu (result.description) dorobí obrazovka v ďalšom kroku
+                // okrem názvu súboru zaraď aj zhody podľa mien osôb, OCR textu, QR a popisu (CLIP)
                 val result = org.fossify.gallery.helpers.SmartSearch.search(applicationContext, text)
                 if (generation != mSearchGeneration.get()) {
                     return@ensureBackgroundThread
                 }
 
                 // súkromie: výsledky (aj zhody z OCR/osôb/CLIP) len z viditeľných priečinkov — poistka
-                // aj pre prípad, že by sa zamknutá/vylúčená/skrytá fotka dostala do zoznamu všetkých médií
+                // aj pre prípad, že by sa zamknutá/vylúčená/skrytá fotka dostala do zoznamu všetkých médií;
+                // presné zhody podľa dátumu, pod nimi oddiel „Podobné podľa popisu" podľa podobnosti
                 val visibility = org.fossify.gallery.helpers.Visibility(applicationContext)
-                val filtered = result.forGrid(mAllMedia, text) { item ->
-                    (item as? Medium)?.takeIf { visibility.isVisible(it.path) }?.let { it.path to it.name }
+                val grouped = SearchScreen.gridItems(applicationContext, result, mAllMedia, text, "") {
+                    visibility.isVisible(it.path)
                 }
-                val resultPaths = ArrayList(filtered.filterIsInstance<Medium>().map { it.path })
-                val grouped = MediaFetcher(applicationContext).groupMedia(filtered as ArrayList<Medium>, "")
+                val resultPaths = ArrayList(grouped.filterIsInstance<Medium>().map { it.path })
+                val notice = SearchScreen.notice(applicationContext, result)
                 runOnUiThread {
                     if (isDestroyed || generation != mSearchGeneration.get()) {
                         return@runOnUiThread
                     }
 
                     mLastResultPaths = resultPaths
+                    SearchScreen.bindNotice(this, binding.searchStatus, notice)
                     if (grouped.isEmpty()) {
                         binding.searchEmptyTextPlaceholder.text = getString(org.fossify.commons.R.string.no_items_found)
                         binding.searchEmptyTextPlaceholder.beVisible()

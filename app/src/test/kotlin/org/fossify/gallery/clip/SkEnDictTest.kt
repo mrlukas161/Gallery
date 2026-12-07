@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.text.Normalizer
 
 // Slovník SK -> EN (assets/clip/sk_en.tsv) + stemmer: skloňované tvary, frázy, predložky, nepreložené slová.
 class SkEnDictTest {
@@ -148,6 +149,15 @@ class SkEnDictTest {
             val t = tr(form)
             assertEquals(form, expected, t.text)
             assertTrue(form, t.unknown.isEmpty())
+        }
+    }
+
+    // rozhodnutie z merania (hladanie-meranie.md, bod 6): dopyt bez diakritiky sa preloží rovnako ako s ňou
+    @Test
+    fun queriesWithoutDiacriticsTranslateTheSame() {
+        (BENCHMARK + FORMS.map { it.first }).forEach { q ->
+            val plain = Normalizer.normalize(q, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+            assertEquals(q, tr(q).text, tr(plain).text)
         }
     }
 

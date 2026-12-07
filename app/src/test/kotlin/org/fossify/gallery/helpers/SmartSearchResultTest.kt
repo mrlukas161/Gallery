@@ -3,6 +3,7 @@ package org.fossify.gallery.helpers
 import org.fossify.gallery.clip.DescriptionStatus
 import org.fossify.gallery.clip.ScoredPath
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SmartSearchResultTest {
@@ -15,31 +16,70 @@ class SmartSearchResultTest {
         namedPerson = person,
     )
 
+    private fun name(path: String) = path to path.substringAfterLast('/')
+
     @Test
-    fun exactFirstThenDescribedBySimilarity() {
-        val r = result(listOf("/x/box.jpg"), listOf("/x/m2.jpg", "/x/box.jpg", "/x/m1.jpg"))
-        assertEquals(listOf("/x/box.jpg", "/x/m2.jpg", "/x/m1.jpg"), r.rankForGrid().keys.toList())
+    fun exactKeepGridOrderAndDescribedKeepSimilarityOrder() {
+        // mriežka je zoradená podľa dátumu; výsledok podľa popisu má vlastné poradie
+        val grid = listOf("/x/a.jpg", "/x/m1.jpg", "/x/box.jpg", "/x/mikroskop.jpg", "/x/m2.jpg", "/x/other.jpg")
+        val r = result(listOf("/x/box.jpg"), listOf("/x/m2.jpg", "/x/m1.jpg"))
+        val parts = r.splitForGrid(grid, "mikroskop") { name(it) }
+        // názov začínajúci dopytom navrchu, ostatné presné v poradí mriežky
+        assertEquals(listOf("/x/mikroskop.jpg", "/x/box.jpg"), parts.exact)
+        assertEquals(listOf("/x/m2.jpg", "/x/m1.jpg"), parts.described)
+    }
+
+    @Test
+    fun nothingIsShownTwice() {
+        val grid = listOf("/x/box.jpg", "/x/m1.jpg", "/x/m1.jpg")
+        val r = result(listOf("/x/box.jpg"), listOf("/x/box.jpg", "/x/m1.jpg", "/x/m1.jpg"))
+        val parts = r.splitForGrid(grid, "zzz") { name(it) }
+        assertEquals(listOf("/x/box.jpg"), parts.exact)
+        assertEquals(listOf("/x/m1.jpg"), parts.described)
+    }
+
+    @Test
+    fun onlyDescribedWhenNoExactMatch() {
+        val r = result(emptyList(), listOf("/x/m1.jpg"))
+        val parts = r.splitForGrid(listOf("/x/a.jpg", "/x/m1.jpg"), "mikroskop") { name(it) }
+        assertTrue(parts.exact.isEmpty())
+        assertEquals(listOf("header", "/x/m1.jpg"), parts.compose(emptyList(), "header") { it })
+    }
+
+    @Test
+    fun describedOutsideGridAreSkipped() {
+        // cesta mimo mriežky (iný priečinok, skrytá) sa neukáže
+        val r = result(emptyList(), listOf("/y/elsewhere.jpg", "/x/m1.jpg"))
+        val parts = r.splitForGrid(listOf("/x/m1.jpg"), "q") { name(it) }
+        assertEquals(listOf("/x/m1.jpg"), parts.described)
     }
 
     @Test
     fun personQueryDoesNotMixInSimilarPhotos() {
         val r = result(listOf("/x/peter.jpg"), listOf("/x/cat.jpg"), person = true)
-        assertEquals(listOf("/x/peter.jpg"), r.rankForGrid().keys.toList())
+        val parts = r.splitForGrid(listOf("/x/cat.jpg", "/x/peter.jpg"), "zzz") { name(it) }
+        assertEquals(listOf("/x/peter.jpg"), parts.exact)
+        assertTrue(parts.described.isEmpty())
     }
 
     @Test
-    fun gridKeepsFilenameMatchesOnTopAndSimilarityOrder() {
-        // mriežka je zoradená podľa dátumu; výsledok podľa popisu má vlastné poradie
-        val grid = listOf("/x/a.jpg", "/x/m1.jpg", "/x/mikroskop.jpg", "/x/m2.jpg", "/x/box.jpg", "/x/other.jpg")
-        val r = result(listOf("/x/box.jpg"), listOf("/x/m2.jpg", "/x/m1.jpg"))
-        val out = r.forGrid(grid, "mikroskop") { it to it.substringAfterLast('/') }
-        assertEquals(listOf("/x/mikroskop.jpg", "/x/box.jpg", "/x/m2.jpg", "/x/m1.jpg"), out)
+    fun composeAddsHeaderOnlyAboveDescribed() {
+        val withDescribed = GridParts(listOf("e"), listOf("d1", "d2"))
+        assertEquals(
+            listOf("2024", "e", "header", "d1", "d2"),
+            withDescribed.compose(listOf("2024", "e"), "header") { it },
+        )
+        // bez nadpisu (vodorovné posúvanie)
+        assertEquals(listOf("e", "d1", "d2"), withDescribed.compose(listOf("e"), null) { it })
+        // bez zhôd podľa popisu žiadny prázdny oddiel
+        assertEquals(listOf("e"), GridParts(listOf("e"), emptyList<String>()).compose(listOf("e"), "header") { it })
     }
 
     @Test
     fun nonPhotoItemsAreSkipped() {
         val r = result(emptyList(), listOf("/x/m1.jpg"))
-        val out = r.forGrid(listOf("section", "/x/m1.jpg"), "m") { if (it.startsWith("/")) it to "m1.jpg" else null }
-        assertEquals(listOf("/x/m1.jpg"), out)
+        val parts = r.splitForGrid(listOf("section", "/x/m1.jpg"), "m") { if (it.startsWith("/")) name(it) else null }
+        assertEquals(listOf("/x/m1.jpg"), parts.exact) // názov „m1.jpg" obsahuje „m"
+        assertTrue(parts.described.isEmpty())
     }
 }

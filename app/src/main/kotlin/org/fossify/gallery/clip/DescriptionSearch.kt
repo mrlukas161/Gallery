@@ -27,6 +27,18 @@ data class DescriptionStatus(
     }
 }
 
+// Čo povedať v riadku stavu nad výsledkami hľadania (DescriptionLogic.notice; null = nie je čo povedať).
+sealed class DescriptionNotice {
+    // nie je stiahnutý žiadny textový model — ťuk ho stiahne
+    object ModelMissing : DescriptionNotice()
+
+    // slová mimo slovníka, ktoré nespracoval ani viacjazyčný model; offerMultilingual = ponúknuť jeho stiahnutie
+    data class UnknownWords(val words: List<String>, val offerMultilingual: Boolean) : DescriptionNotice()
+
+    // spracovaných len indexed z total povolených fotiek
+    data class Incomplete(val indexed: Int, val total: Int) : DescriptionNotice()
+}
+
 data class DescriptionOutcome(val matches: List<ScoredPath>, val status: DescriptionStatus) {
     companion object {
         fun empty(state: DescriptionStatus.State) = DescriptionOutcome(emptyList(), DescriptionStatus(state))
@@ -61,6 +73,38 @@ object DescriptionLogic {
 
     // koľko spracovaných fotiek je v povolenom rozsahu (index môže mať riadky práve zamknutého priečinka)
     fun coverage(indexedPaths: Iterable<String>, allowed: Set<String>): Int = indexedPaths.count { it in allowed }
+
+    // „Nájsť podobné fotky": fotky najpodobnejšie vektoru otvorenej fotky, od najpodobnejšej, bez nej samotnej;
+    // prvých topN až po filtri (viditeľnosť). Bez prahu — vždy sa ukážu najbližšie fotky.
+    fun similarTo(
+        self: String,
+        query: FloatArray,
+        vectors: List<Pair<String, FloatArray>>,
+        accept: (String) -> Boolean,
+        topN: Int,
+    ): List<ScoredPath> = select(rank(vectors, query, Float.NEGATIVE_INFINITY), { it != self && accept(it) }, topN)
+
+    // Riadok stavu: najprv chýbajúci model, potom nepreložené slová (ak ich nespracoval viacjazyčný model),
+    // nakoniec neúplný index. Chyby a nespustené hľadanie sa tu nehlásia (nie je čo ponúknuť).
+    fun notice(status: DescriptionStatus, multilingualPresent: Boolean): DescriptionNotice? = when (status.state) {
+        DescriptionStatus.State.MODEL_MISSING -> DescriptionNotice.ModelMissing
+        DescriptionStatus.State.INDEX_EMPTY -> incomplete(status)
+        DescriptionStatus.State.OK ->
+            if (status.unknownWords.isNotEmpty() && !status.multilingual) {
+                DescriptionNotice.UnknownWords(status.unknownWords, !multilingualPresent)
+            } else {
+                incomplete(status)
+            }
+
+        else -> null
+    }
+
+    private fun incomplete(status: DescriptionStatus): DescriptionNotice? =
+        if (status.total > 0 && status.indexed < status.total) {
+            DescriptionNotice.Incomplete(status.indexed, status.total)
+        } else {
+            null
+        }
 
     private fun dot(a: FloatArray, b: FloatArray): Float {
         var s = 0f

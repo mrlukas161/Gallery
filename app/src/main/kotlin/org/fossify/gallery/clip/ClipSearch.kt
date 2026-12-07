@@ -1,10 +1,8 @@
 package org.fossify.gallery.clip
 
 import android.content.Context
-import android.os.SystemClock
-import android.provider.MediaStore
-import org.fossify.gallery.faces.IndexScope
 import org.fossify.gallery.helpers.IdleCloser
+import org.fossify.gallery.helpers.IndexStatus
 
 // CLIP sémantické hľadanie: text dopyt -> 512-dim vektor -> kosínus voči uloženým obrázkovým vektorom.
 // Enkodéry (text session, multilingválny model) a vektory fotiek sa držia v pamäti len počas hľadania:
@@ -31,7 +29,23 @@ object ClipSearch {
         @Synchronized
         fun mlEncoder(): ClipMlEncoder = mlEnc ?: ClipMlEncoder(app).also { mlEnc = it }
 
-        fun invalidate() {
+        // „Nájsť podobné fotky": vektor otvorenej fotky z clip.db porovnaný s ostatnými (rovnaká cache vektorov
+    // ako hľadanie, po nečinnosti sa uvoľní); prvých topN po filtri accept, od najpodobnejšej, bez fotky samotnej.
+    fun similar(context: Context, path: String, accept: (String) -> Boolean, topN: Int): List<String> = try {
+        val row = ClipDatabase.getInstance(context).ClipDao().getByPath(path)
+        if (row == null) {
+            emptyList()
+        } else {
+            val query = ClipEncoder.toFloats(row.embedding)
+            closer(context).use { s ->
+                DescriptionLogic.similarTo(path, query, vectors(context, s), accept, topN).map { it.path }
+            } ?: emptyList()
+        }
+    } catch (ignored: Exception) {
+        emptyList()
+    }
+
+    fun invalidate() {
             cache = null
             cacheSize = -1
         }
@@ -57,9 +71,6 @@ object ClipSearch {
             closer ?: IdleCloser(IDLE_MS, open = { Session(app) }, close = { it.close() }).also { closer = it }
         }
     }
-
-    fun available(context: Context): Boolean =
-        ClipModels.textualPresent(context) || ClipMlModels.present(context)
 
     // Viacjazyčný model sa použije, keď je stiahnutý a dopyt má slovo mimo slovníka — aj keď ho používateľ
     // ručne nezapol; len výslovné vypnutie v Nastaveniach (clip_ml = false) ho vynechá.
@@ -127,10 +138,11 @@ object ClipSearch {
         )
         val qVec = qv ?: return DescriptionOutcome(emptyList(), status)
         val vecs = vectors(context, s)
+        val allowed = IndexStatus.allowedPhotos(context)
         if (vecs.isEmpty()) {
-            return DescriptionOutcome(emptyList(), status.copy(state = DescriptionStatus.State.INDEX_EMPTY))
+            val empty = status.copy(state = DescriptionStatus.State.INDEX_EMPTY, total = allowed.size)
+            return DescriptionOutcome(emptyList(), empty)
         }
-        val allowed = AllowedImages.get(context)
         val indexed = DescriptionLogic.coverage(vecs.map { it.first }, allowed)
         return DescriptionOutcome(
             DescriptionLogic.rank(vecs, qVec, minCos),
@@ -144,41 +156,23 @@ object ClipSearch {
         TextModel.ENGLISH -> s.encoder().let { if (it.textualReady()) it.encodeText(english) else null }
     }
 
+    // „Nájsť podobné fotky": vektor otvorenej fotky z clip.db porovnaný s ostatnými (rovnaká cache vektorov
+    // ako hľadanie, po nečinnosti sa uvoľní); prvých topN po filtri accept, od najpodobnejšej, bez fotky samotnej.
+    fun similar(context: Context, path: String, accept: (String) -> Boolean, topN: Int): List<String> = try {
+        val row = ClipDatabase.getInstance(context).ClipDao().getByPath(path)
+        if (row == null) {
+            emptyList()
+        } else {
+            val query = ClipEncoder.toFloats(row.embedding)
+            closer(context).use { s ->
+                DescriptionLogic.similarTo(path, query, vectors(context, s), accept, topN).map { it.path }
+            } ?: emptyList()
+        }
+    } catch (ignored: Exception) {
+        emptyList()
+    }
+
     fun invalidate() {
         closer?.ifOpen { it.invalidate() }
-    }
-}
-
-// Povolené fotky (IndexScope: bez zamknutých a vylúčených priečinkov) pre „spracovaných X z N" — celok sa
-// nepočíta z celého MediaStore. MediaStore a rozsah sa prechádzajú najviac raz za minútu (hľadá sa po písmenách).
-private object AllowedImages {
-    private const val TTL_MS = 60_000L
-
-    private class Snapshot(val paths: Set<String>, val at: Long)
-
-    @Volatile
-    private var last: Snapshot? = null
-
-    fun get(context: Context): Set<String> {
-        val now = SystemClock.elapsedRealtime()
-        last?.let { if (now - it.at < TTL_MS) return it.paths }
-        val scope = IndexScope(context)
-        val paths = HashSet<String>()
-        try {
-            context.contentResolver.query(
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                arrayOf(MediaStore.Images.Media.DATA),
-                null, null, null,
-            )?.use { cursor ->
-                val col = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
-                while (cursor.moveToNext()) {
-                    cursor.getString(col)?.let { if (scope.allows(it)) paths.add(it) }
-                }
-            }
-        } catch (ignored: RuntimeException) {
-            return paths // bez povolenia/MediaStore: celok neznámy (0), nič sa neukladá
-        }
-        last = Snapshot(paths, now)
-        return paths
     }
 }

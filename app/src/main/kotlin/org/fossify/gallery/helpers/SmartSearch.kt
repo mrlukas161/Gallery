@@ -101,6 +101,21 @@ object SmartSearch {
 // druh presnej zhody
 enum class ExactKind { PERSON, TEXT, QR }
 
+// časti mriežky hľadania: presné zhody a pod nimi oddiel „Podobné podľa popisu"
+data class GridParts<T>(val exact: List<T>, val described: List<T>) {
+    // Výsledný zoznam: presné (už zoskupené obrazovkou), nadpis oddielu (null = bez nadpisu, napr. pri
+    // vodorovnom posúvaní) a zhody podľa popisu v poradí podobnosti, bez delenia podľa dátumu.
+    fun <R> compose(exactGrouped: List<R>, header: R?, map: (T) -> R): List<R> {
+        val out = ArrayList<R>(exactGrouped.size + described.size + 1)
+        out.addAll(exactGrouped)
+        if (described.isNotEmpty()) {
+            header?.let { out.add(it) }
+            described.mapTo(out, map)
+        }
+        return out
+    }
+}
+
 // Výsledok SmartSearch: presné zhody (cesta -> druhy) v poradí osoba, text, QR; zhody podľa popisu
 // od najpodobnejšej (už po filtri viditeľnosti a priečinka, najviac CLIP_TOP_N) a stav hľadania podľa popisu.
 data class SmartSearchResult(
@@ -109,29 +124,24 @@ data class SmartSearchResult(
     val description: DescriptionStatus,
     val namedPerson: Boolean,
 ) {
-    // Poradie fotiek pre jednu mriežku, kým obrazovka nemá sekcie: presné zhody, potom podľa popisu od
-    // najpodobnejšej. Keď dopyt sedí na meno osoby, „podobné" fotky sa nepridávajú (hľadá sa človek, nie scéna).
-    fun rankForGrid(): Map<String, Int> {
-        val rank = LinkedHashMap<String, Int>()
-        exact.keys.forEach { rank.putIfAbsent(it, rank.size) }
-        if (!namedPerson) described.forEach { rank.putIfAbsent(it.path, rank.size) }
-        return rank
-    }
-
-    // Položky mriežky (cesta, názov súboru; null = nie fotka) pre jednu mriežku: zhoda v názve súboru alebo
-    // vo výsledku. Navrchu názov začínajúci dopytom, potom ostatné zhody názvu, presné zhody a podľa popisu
-    // od najpodobnejšej; rovnaké poradie ostáva ako v mriežke (stabilné triedenie).
-    fun <T> forGrid(items: List<T>, text: String, info: (T) -> Pair<String, String>?): ArrayList<T> {
-        val rank = rankForGrid()
-        val hits = items.mapNotNull { item ->
-            info(item)?.let { (path, name) ->
-                if (name.contains(text, true) || rank.containsKey(path)) Triple(item, path, name) else null
-            }
+    // Rozdelenie položiek mriežky (cesta, názov súboru; null = nie fotka) na dve časti obrazovky:
+    //  - presné: zhoda v názve súboru alebo presná zhoda (osoba, text na fotke, QR) v poradí mriežky, názov
+    //    začínajúci dopytom navrchu (ako doteraz; obrazovka ich ďalej zoskupí podľa dátumu),
+    //  - podľa popisu: od najpodobnejšej, bez fotiek, ktoré už sú medzi presnými (nič sa neukáže dvakrát).
+    // Keď dopyt sedí na meno osoby, podľa popisu sa nepridáva nič (hľadá sa človek, nie scéna — „peter -> mačky").
+    fun <T> splitForGrid(items: List<T>, text: String, info: (T) -> Pair<String, String>?): GridParts<T> {
+        val byPath = LinkedHashMap<String, Pair<T, String>>()
+        items.forEach { item -> info(item)?.let { (path, name) -> byPath.putIfAbsent(path, item to name) } }
+        val exactHits = byPath.entries
+            .filter { (path, v) -> v.second.contains(text, true) || exact.containsKey(path) }
+            .sortedBy { !it.value.second.startsWith(text, true) }
+        val exactPaths = exactHits.mapTo(HashSet()) { it.key }
+        val describedItems = if (namedPerson) {
+            emptyList()
+        } else {
+            described.map { it.path }.distinct().filter { it !in exactPaths }.mapNotNull { byPath[it]?.first }
         }
-        val sorted = hits.sortedWith(
-            compareBy<Triple<T, String, String>>({ !it.third.startsWith(text, true) }, { rank[it.second] ?: -1 })
-        )
-        return sorted.mapTo(ArrayList(sorted.size)) { it.first }
+        return GridParts(exactHits.map { it.value.first }, describedItems)
     }
 
     companion object {

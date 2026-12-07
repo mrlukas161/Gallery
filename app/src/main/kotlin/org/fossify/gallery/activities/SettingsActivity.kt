@@ -1607,11 +1607,13 @@ class SettingsActivity : SimpleActivity() {
             val present = org.fossify.gallery.clip.ClipModels.bothPresent(this)
             runOnUiThread {
                 if (!isDestroyed) {
-                    binding.settingsClipSummary.text = when {
-                        org.fossify.gallery.clip.ClipIndexer.isRunning -> getString(R.string.clip_running)
-                        indexed > 0 -> getString(R.string.clip_result, indexed)
-                        present -> getString(R.string.clip_tap_index)
-                        else -> getString(R.string.clip_tap_download)
+                    // bez modelu nikdy „Spracované fotky: N" — hľadanie by nič nenašlo (IndexStatus.clipRow)
+                    val running = org.fossify.gallery.clip.ClipIndexer.isRunning
+                    binding.settingsClipSummary.text = when (IndexStatus.clipRow(running, present, indexed)) {
+                        IndexStatus.ClipRow.RUNNING -> getString(R.string.clip_running)
+                        IndexStatus.ClipRow.MODEL_MISSING -> getString(R.string.clip_tap_download)
+                        IndexStatus.ClipRow.INDEXED -> getString(R.string.clip_result, indexed)
+                        IndexStatus.ClipRow.NOT_INDEXED -> getString(R.string.clip_tap_index)
                     }
                 }
             }
@@ -1637,7 +1639,7 @@ class SettingsActivity : SimpleActivity() {
                     }
                 }
                 else -> {
-                    val now = !prefs.getBoolean("clip_ml", false)
+                    val now = !prefs.getBoolean("clip_ml", true) // predvolene zapnutý ako v ClipSearch
                     prefs.edit().putBoolean("clip_ml", now).apply()
                     if (!now) org.fossify.gallery.clip.ClipSearch.releaseMl()
                     updateClipMlSummary()
@@ -1649,7 +1651,9 @@ class SettingsActivity : SimpleActivity() {
     private fun updateClipMlSummary() {
         ensureBackgroundThread {
             val present = org.fossify.gallery.clip.ClipMlModels.present(this)
-            val on = getSharedPreferences("galeria_faces", android.content.Context.MODE_PRIVATE).getBoolean("clip_ml", false)
+            // predvolene zapnutý ako v ClipSearch (stiahnutý model sa používa, kým ho používateľ nevypne)
+            val on = getSharedPreferences("galeria_faces", android.content.Context.MODE_PRIVATE)
+                .getBoolean("clip_ml", true)
             runOnUiThread {
                 if (!isDestroyed) {
                     binding.settingsClipMlSummary.text = when {

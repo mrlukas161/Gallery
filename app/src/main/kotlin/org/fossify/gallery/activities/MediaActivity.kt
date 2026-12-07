@@ -94,7 +94,6 @@ import org.fossify.gallery.helpers.GET_VIDEO_INTENT
 import org.fossify.gallery.helpers.GridSpacingItemDecoration
 import org.fossify.gallery.helpers.IS_IN_RECYCLE_BIN
 import org.fossify.gallery.helpers.MAX_COLUMN_COUNT
-import org.fossify.gallery.helpers.MediaFetcher
 import org.fossify.gallery.helpers.PATH
 import org.fossify.gallery.helpers.PICKED_PATHS
 import org.fossify.gallery.helpers.RECYCLE_BIN
@@ -469,14 +468,15 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
                     return@ensureBackgroundThread
                 }
 
-                val filtered = result.forGrid(media, text) { item -> (item as? Medium)?.let { it.path to it.name } }
-                val grouped = MediaFetcher(applicationContext).groupMedia(
-                    media = filtered as ArrayList<Medium>, path = mPath
-                )
+                // presné zhody podľa dátumu, pod nimi oddiel „Podobné podľa popisu" podľa podobnosti
+                val grouped = SearchScreen.gridItems(applicationContext, result, media, text, mPath)
+                val notice = SearchScreen.notice(applicationContext, result)
                 runOnUiThread {
                     if (isDestroyed || generation != mSearchGeneration.get()) {
                         return@runOnUiThread
                     }
+
+                    SearchScreen.bindNotice(this, binding.mediaSearchStatus, notice)
 
                     if (grouped.isEmpty()) {
                         binding.mediaEmptyTextPlaceholder.text =
