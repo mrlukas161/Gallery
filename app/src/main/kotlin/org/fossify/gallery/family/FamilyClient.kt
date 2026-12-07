@@ -197,38 +197,51 @@ class FamilyClient(context: Context) {
 
     // Odošle čakajúce položky fronty; stav každej sa uloží hneď po odpovedi. Zlyhaná položka označí celý
     // prenos fotky ako zlyhaný (ostane vo fronte, notifikácia, „Skúsiť znova“ na obrazovke prepojenia).
-    // Keď neprejde záverečný balík fotky (prijímateľ medzičasom prišiel o rozpracovaný súbor), kúsky pôjdu znova.
+    // Keď v prechode neprešiel kúsok fotky, jej záverečný balík počká na ďalší prechod (OutboxRules.Pass); keď
+    // neprejde záverečný balík po všetkých kúskoch (prijímateľ medzičasom prišiel o rozpracovaný súbor), kúsky
+    // pôjdu znova.
     @Throws(IOException::class)
     private fun sendOutbox(peer: PeerEntity, link: Link, counters: Counters): Boolean {
-        val dao = db.outboxDao()
-        val failedNow = HashSet<String>()
-        for (item in dao.getOutbox(peer.deviceId, OutboxEntity.STATE_PENDING)) {
-            val transferId = BundleTransfer.decode(item.refKey)?.transferId
-            if (transferId != null && transferId in failedNow) continue
-            val attempts = item.attempts + 1
-            val data = FamilyHandlers.buildBundle(peer, item)
-            val meta = mapOf("kind" to item.kind, "ref" to item.refKey, "id" to item.id.toString())
-            val reply = data?.let { call(link, FamilyServer.PATH_BUNDLE, FamilyWire.packBlob(meta, it)) }
-            val ok = reply?.optBoolean("ok") == true
-            val state = when {
-                ok -> OutboxEntity.STATE_SENT
-                data == null || attempts >= MAX_ATTEMPTS -> OutboxEntity.STATE_FAILED
-                else -> OutboxEntity.STATE_PENDING
-            }
-            dao.updateOutbox(item.id, state, attempts)
-            when {
-                ok -> counters.bundles++
-                transferId == null -> Unit
-                state == OutboxEntity.STATE_FAILED -> {
-                    failedNow.add(transferId)
-                    FamilySend.failTransfer(db, peer.deviceId, transferId)
-                    counters.failedTransfers++
-                }
-
-                item.kind != BundleTransfer.KIND_CHUNK -> FamilySend.resendChunks(db, peer.deviceId, transferId)
-            }
+        val pass = OutboxRules.Pass()
+        for (item in db.outboxDao().getOutbox(peer.deviceId, OutboxEntity.STATE_PENDING)) {
+            val row = OutboxRules.row(item)
+            if (!pass.skip(row)) sendItem(peer, link, item, row, pass, counters)
         }
         return true
+    }
+
+    // jedna položka fronty: stav sa uloží hneď po odpovedi, s prenosom sa naloží podľa OutboxRules.Pass
+    @Throws(IOException::class)
+    private fun sendItem(
+        peer: PeerEntity,
+        link: Link,
+        item: OutboxEntity,
+        row: OutboxRules.Row,
+        pass: OutboxRules.Pass,
+        counters: Counters,
+    ) {
+        val attempts = item.attempts + 1
+        val data = FamilyHandlers.buildBundle(peer, item)
+        val meta = mapOf("kind" to item.kind, "ref" to item.refKey, "id" to item.id.toString())
+        val reply = data?.let { call(link, FamilyServer.PATH_BUNDLE, FamilyWire.packBlob(meta, it)) }
+        val ok = reply?.optBoolean("ok") == true
+        val state = when {
+            ok -> OutboxEntity.STATE_SENT
+            data == null || attempts >= MAX_ATTEMPTS -> OutboxEntity.STATE_FAILED
+            else -> OutboxEntity.STATE_PENDING
+        }
+        db.outboxDao().updateOutbox(item.id, state, attempts)
+        if (ok) counters.bundles++
+        val transferId = row.transferId ?: return
+        when (pass.after(row, ok, state)) {
+            OutboxRules.Pass.After.FAIL_TRANSFER -> {
+                FamilySend.failTransfer(db, peer.deviceId, transferId)
+                counters.failedTransfers++
+            }
+
+            OutboxRules.Pass.After.RESEND_CHUNKS -> FamilySend.resendChunks(db, peer.deviceId, transferId)
+            OutboxRules.Pass.After.NOTHING -> Unit
+        }
     }
 
     @Throws(IOException::class)

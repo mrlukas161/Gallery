@@ -1,6 +1,7 @@
 package org.fossify.gallery.family
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -55,5 +56,41 @@ class OutboxRulesTest {
         assertEquals(OutboxRules.Row(7, t1, true, pending), OutboxRules.row(item))
         val broken = OutboxEntity(8, "peer", BundleTransfer.KIND_PHOTO, "nonsense", 1)
         assertEquals(OutboxRules.Row(8, null, false, pending), OutboxRules.row(broken))
+    }
+
+    // Nález 22: kúsok 40 zo 75 v prechode neprešiel → záverečný balík v tom prechode nejde (bez pokusu navyše
+    // a bez opakovania všetkých kúskov), ostatné kúsky idú ďalej.
+    @Test
+    fun failedChunkHoldsBackFinalInSamePass() {
+        val pass = OutboxRules.Pass()
+        val fin = final(76, t1, pending)
+        assertEquals(OutboxRules.Pass.After.NOTHING, pass.after(chunk(39, t1, pending), ok = true, state = sent))
+        assertEquals(OutboxRules.Pass.After.NOTHING, pass.after(chunk(40, t1, pending), ok = false, state = pending))
+        assertFalse(pass.skip(chunk(41, t1, pending)))
+        assertTrue(pass.skip(fin))
+        // iný prenos to nezdrží
+        assertFalse(pass.skip(final(80, t2, pending)))
+    }
+
+    @Test
+    fun finalFailingAfterAllChunksResendsChunks() {
+        val pass = OutboxRules.Pass()
+        val fin = final(3, t1, pending)
+        pass.after(chunk(1, t1, pending), ok = true, state = sent)
+        assertFalse(pass.skip(fin))
+        assertEquals(OutboxRules.Pass.After.RESEND_CHUNKS, pass.after(fin, ok = false, state = pending))
+    }
+
+    @Test
+    fun definitivelyFailedItemStopsWholeTransferInPass() {
+        val pass = OutboxRules.Pass()
+        val after = pass.after(chunk(1, t1, pending), ok = false, state = failed)
+        assertEquals(OutboxRules.Pass.After.FAIL_TRANSFER, after)
+        assertTrue(pass.skip(chunk(2, t1, pending)))
+        assertTrue(pass.skip(final(3, t1, pending)))
+        // položka bez prenosu (iný druh) sa nezdržiava ani nerieši
+        val other = OutboxRules.Row(9, null, false, pending)
+        assertFalse(pass.skip(other))
+        assertEquals(OutboxRules.Pass.After.NOTHING, pass.after(other, ok = false, state = pending))
     }
 }
