@@ -15,6 +15,12 @@ data class Target(
     val isPole: Boolean,
 )
 
+/** Hustota bodov navádzania: „Štandard" a „Detailná" (viac radov). */
+enum class SphereDensity { STANDARD, DETAILED }
+
+/** Pevné parametre rozloženia: prekryv v rade, počet radov nad (aj pod) horizontom a výška najvyššieho radu. */
+data class LayoutParams(val overlapH: Double, val rings: Int, val topPitchDeg: Double)
+
 /**
  * Rozloženie cieľových bodov na guli pre dané zorné pole záberu na výšku.
  *
@@ -33,13 +39,61 @@ object TargetLayout {
     /** Najviac cieľov, ktoré generátor navrhne (okrem prípadu, keď inak zostanú diery). */
     const val MAX_TARGETS = 46
 
+    /** Pevné rady: najmenší podiel výšky záberu, ktorý zdieľajú susedné rady (na strednej čiare). */
+    const val MIN_RING_SHARE = 0.35
+
+    /** Pevné rady: o koľko (podiel šírky záberu) musí najvyšší rad zasahovať do záberu pólu. */
+    const val MIN_POLE_SHARE = 0.30
+
+    /** Prekryv v rade pri širokom (≥ [WIDE_FOV_DEG]) a úzkom (≤ [NARROW_FOV_DEG]) zábere; medzi nimi plynulo. */
+    const val WIDE_OVERLAP_H = 0.50
+    const val NARROW_OVERLAP_H = 0.40
+    const val WIDE_FOV_DEG = 45.0
+    const val NARROW_FOV_DEG = 35.0
+    private const val MAX_RINGS = 12
+
     private val cache = HashMap<String, List<Target>>()
+
+    /**
+     * Parametre pevného rozloženia pre hustotu. Odvodzujú sa len zo zorného poľa: rady sú rovnomerne medzi
+     * horizontom a pólom (krok 90° / (radov + 1)) a radov je najmenej toľko, aby susedné rady zdieľali aspoň
+     * [MIN_RING_SHARE] výšky a najvyšší rad zasahoval do pólu aspoň o [MIN_POLE_SHARE] šírky. „Detailná" pridá
+     * jeden rad nad aj pod horizont a vždy má prekryv v rade [WIDE_OVERLAP_H].
+     */
+    fun params(hFovDeg: Double, vFovDeg: Double, density: SphereDensity): LayoutParams {
+        var rings = 1
+        while (rings < MAX_RINGS && !ringsFit(hFovDeg, vFovDeg, rings)) rings++
+        val overlap = when (density) {
+            SphereDensity.STANDARD -> {
+                val t = ((hFovDeg - NARROW_FOV_DEG) / (WIDE_FOV_DEG - NARROW_FOV_DEG)).coerceIn(0.0, 1.0)
+                NARROW_OVERLAP_H + (WIDE_OVERLAP_H - NARROW_OVERLAP_H) * t
+            }
+
+            SphereDensity.DETAILED -> {
+                rings++
+                WIDE_OVERLAP_H
+            }
+        }
+        return LayoutParams(overlap, rings, 90.0 * rings / (rings + 1))
+    }
+
+    private fun ringsFit(h: Double, v: Double, rings: Int): Boolean {
+        val step = 90.0 / (rings + 1)
+        return step <= v * (1 - MIN_RING_SHARE) && h / 2 + v / 2 - step >= MIN_POLE_SHARE * h
+    }
+
+    /** Rozloženie s pevnými radmi pre zvolenú hustotu (bez orezu zorného poľa a bez limitu počtu). Rýchle. */
+    fun forDensity(hFovDeg: Double, vFovDeg: Double, density: SphereDensity): List<Target> {
+        val p = params(hFovDeg, vFovDeg, density)
+        return build(hFovDeg, vFovDeg, p.overlapH, p.rings, p.topPitchDeg)
+    }
 
     /**
      * Návrh cieľov: skúša sa niekoľko rozložení (prekryv v rade, počet radov, výška najvyššieho radu) a vyberie sa
      * to s najmenším počtom cieľov, ktoré bez dier pokryje guľu v strednom 92 % záberov aspoň dvojnásobne
      * na ≥ 95 % smerov (nutné pre spoľahlivé párovanie a prelínanie). Ak to do [MAX_TARGETS] nejde,
      * vyberie sa rozloženie s najväčším dvojitým pokrytím do tohto počtu.
+     * Staršie hľadanie minima; appka už používa [forDensity], toto ostáva pre spätnú kompatibilitu testov.
      */
     fun generate(hFovDeg: Double, vFovDeg: Double): List<Target> {
         val h = hFovDeg.coerceIn(30.0, 130.0)

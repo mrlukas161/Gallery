@@ -4,9 +4,16 @@
     <string name="sfera_c_menu_capture">Guľová fotka 360° (Sféra)</string>
     <string name="sfera_c_close">Zavrieť</string>
     <string name="sfera_c_counter">%1$d / %2$d</string>
-    <string name="sfera_c_lens_wide">Široký</string>
-    <string name="sfera_c_lens_main">Hlavný</string>
-    <string name="sfera_c_lock_exposure">Zamknúť expozíciu</string>
+    <string name="sfera_c_density_standard">Štandard</string>
+    <string name="sfera_c_density_detailed">Detailná</string>
+    <string name="sfera_c_plan">%1$d bodov · asi %2$d min</string>
+    <string name="sfera_c_plan_long">%1$d bodov · asi %2$d min · dlhé snímanie</string>
+    <string name="sfera_c_lens_failed">Objektív sa nepodarilo nastaviť</string>
+    <string name="sfera_c_lens_failed_retry">Objektív sa nepodarilo nastaviť. Ťukni na spúšť a skúsim to znova.</string>
+    <string name="sfera_c_lens_retry">Skúšam znova nastaviť objektív…</string>
+    <string name="sfera_c_lock_exposure">Zamknúť expozíciu a ostrenie</string>
+    <string name="sfera_c_sound_phone">Zvuk spúšte: podľa telefónu</string>
+    <string name="sfera_c_sound_off">Zvuk spúšte: vypnutý</string>
     <string name="sfera_c_undo">Späť o záber</string>
     <string name="sfera_c_done">Hotovo</string>
     <string name="sfera_c_shutter">Odfotiť</string>
@@ -15,7 +22,7 @@
     <string name="sfera_c_tip_title">Ako na to</string>
     <string name="sfera_c_tip_1">Drž mobil na výšku a otáčaj ho okolo objektívu, nie okolo seba.</string>
     <string name="sfera_c_tip_2">Mier krúžkom na bod a chvíľu drž — odfotí sám.</string>
-    <string name="sfera_c_tip_3">Blízke predmety (do 1,5 m) sa môžu na spojoch rozchádzať.</string>
+    <string name="sfera_c_tip_3">Drž mobil blízko tela nad jedným miestom a otáčaj sa okolo neho – nie mobilom okolo seba. Blízke predmety (do 1 m) sa inak nespoja presne.</string>
     <string name="sfera_c_tip_ok">Rozumiem</string>
 
     <string name="sfera_c_hint_first">Namier na horizont a stlač spúšť</string>
@@ -41,6 +48,8 @@
     <string name="sfera_c_discard_message">Nasnímané zábery (%1$d) sa zmažú.</string>
     <string name="sfera_c_discard_yes">Zahodiť</string>
     <string name="sfera_c_discard_no">Pokračovať</string>
+    <string name="sfera_c_discard_message_stitch">Nasnímané zábery (%1$d) sa zmažú. Z toho, čo máš, môžeš guľu aj zložiť.</string>
+    <string name="sfera_c_discard_stitch">Zložiť, čo mám</string>
 
     <string name="sfera_c_partial_title">Guľa nie je celá</string>
     <string name="sfera_c_partial_message">Vodorovný rad ešte nie je celý, výsledkom bude len časť panorámy. Zložiť ju aj tak?</string>
