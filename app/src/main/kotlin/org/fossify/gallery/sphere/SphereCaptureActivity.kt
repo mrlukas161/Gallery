@@ -247,9 +247,10 @@ class SphereCaptureActivity : SimpleActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_SHOW_RESULT, false) &&
-            SphereStitchService.state !is SphereStitchService.State.Idle
-        ) {
+        // rozrobené snímanie novej gule nepreruší ťuk na staré oznámenie „Skladanie zlyhalo"
+        val capturing = mode == Mode.CAPTURE && (frames.isNotEmpty() || busy)
+        val showResultExtra = intent.getBooleanExtra(EXTRA_SHOW_RESULT, false)
+        if (SphereResume.showResultOnNewIntent(SphereStitchService.state, showResultExtra, capturing)) {
             showResult()
         }
     }
