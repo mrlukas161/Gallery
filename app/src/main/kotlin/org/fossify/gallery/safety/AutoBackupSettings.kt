@@ -57,15 +57,15 @@ class AutoBackupSettings(
     // N8: automatická záloha čaká na obnovu poškodenej DB, alebo posledná nie je dobrá (poškodenie, prázdna, pokles)
     private fun healthNote(s: AutoBackup.Status): String {
         val corruptionOpen = s.lastSuspect && DbSafetyState(app).corruptions().any { it.dbName in DbFiles.BACKED_UP }
-        val note = AutoBackupHealth.note(
+        val note = AutoBackupGuard.note(
             s.enabled, s.lastAt, s.lastFailedAt, s.lastSkippedAt, s.lastSuspect, s.lastPersons, corruptionOpen,
         )
         val text = when (note) {
-            AutoBackupHealth.Note.NONE -> return ""
-            AutoBackupHealth.Note.SKIPPED -> R.string.fix068_auto_backup_skipped
-            AutoBackupHealth.Note.CORRUPTED -> R.string.fix068b_auto_backup_corrupted
-            AutoBackupHealth.Note.EMPTY -> R.string.fix068b_auto_backup_empty
-            AutoBackupHealth.Note.SUSPECT -> R.string.fix068_auto_backup_suspect
+            AutoBackupGuard.Note.NONE -> return ""
+            AutoBackupGuard.Note.SKIPPED -> R.string.fix068_auto_backup_skipped
+            AutoBackupGuard.Note.CORRUPTED -> R.string.fix068b_auto_backup_corrupted
+            AutoBackupGuard.Note.EMPTY -> R.string.fix068b_auto_backup_empty
+            AutoBackupGuard.Note.SUSPECT -> R.string.fix068_auto_backup_suspect
         }
         return " " + activity.getString(text)
     }

@@ -1,7 +1,6 @@
 package org.fossify.gallery.safety
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.os.Build
 import android.util.Log
 import androidx.room.RoomDatabase
@@ -109,7 +108,16 @@ object AutoBackup {
             val favorites = AutoBackupFavorites.paths(app)
             val p = prefs(app)
             val isCorrupted = corrupted.any { it in DbFiles.BACKED_UP }
-            val healthy = healthOf(p, existing.map { it.name }, known, summary, manual, isCorrupted)
+            // východisko = posledná zdravá záloha (preferencie aj ZIP-y); pred zavedením metadát počet osôb
+            val baseline = AutoBackupHealth.baseline(
+                known.values,
+                p.getInt(KEY_BASE_PERSONS, p.getInt(KEY_LAST_PERSONS, 0)),
+                p.getInt(KEY_BASE_ASSIGNMENTS, -1),
+            )
+            val unknownOlder = AutoBackupGuard.hasUnknown(existing.map { it.name }, known)
+            val healthy = AutoBackupGuard.isHealthyNew(
+                baseline, unknownOlder, summary.persons, summary.assignments, manual, isCorrupted,
+            )
             val meta = AutoBackupHealth.Meta(stamp, summary.persons, summary.assignments, favorites.size, healthy)
             writeDatabases(app, store, AutoBackupNames.dbName(stamp), meta, favorites)
             AutoBackupMeta.save(app, meta)
@@ -133,26 +141,6 @@ object AutoBackup {
             prefs(app).edit().putLong(KEY_LAST_FAILED_AT, now).apply()
             throw IOException(e)
         }
-    }
-
-    // východisko = posledná zdravá záloha (preferencie aj ZIP-y); pred zavedením metadát počet osôb poslednej zálohy
-    private fun healthOf(
-        p: SharedPreferences,
-        existing: List<String>,
-        known: Map<String, AutoBackupHealth.Meta>,
-        summary: PeopleBackup.Summary,
-        manual: Boolean,
-        corrupted: Boolean,
-    ): Boolean {
-        val baseline = AutoBackupHealth.baseline(
-            known.values,
-            p.getInt(KEY_BASE_PERSONS, p.getInt(KEY_LAST_PERSONS, 0)),
-            p.getInt(KEY_BASE_ASSIGNMENTS, -1),
-        )
-        val unknownOlder = AutoBackupHealth.hasUnknown(existing, known)
-        return AutoBackupHealth.isHealthyNew(
-            baseline, unknownOlder, summary.persons, summary.assignments, manual, corrupted,
-        )
     }
 
     private fun writeDatabases(

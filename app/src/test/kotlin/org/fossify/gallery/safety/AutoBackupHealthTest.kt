@@ -175,7 +175,7 @@ class AutoBackupHealthTest {
         unknownOlder: Boolean = false,
         manual: Boolean = false,
         corrupted: Boolean = false,
-    ) = AutoBackupHealth.isHealthyNew(baseline, unknownOlder, persons, assignments, manual, corrupted)
+    ) = AutoBackupGuard.isHealthyNew(baseline, unknownOlder, persons, assignments, manual, corrupted)
 
     @Test
     fun emptyDbAfterDataClearIsNotHealthy() {
@@ -244,10 +244,10 @@ class AutoBackupHealthTest {
     @Test
     fun unknownStampsAreDetected() {
         val names = listOf(f6("20261101-000000"), db("20261101-000000"), f6("20261108-000000"), "ina.zip")
-        assertTrue(AutoBackupHealth.hasUnknown(names, mapOf("20261101-000000" to meta("20261101-000000", 5))))
+        assertTrue(AutoBackupGuard.hasUnknown(names, mapOf("20261101-000000" to meta("20261101-000000", 5))))
         val all = listOf("20261101-000000", "20261108-000000").associateWith { meta(it, 5) }
-        assertFalse(AutoBackupHealth.hasUnknown(names, all))
-        assertFalse(AutoBackupHealth.hasUnknown(emptyList(), emptyMap()))
+        assertFalse(AutoBackupGuard.hasUnknown(names, all))
+        assertFalse(AutoBackupGuard.hasUnknown(emptyList(), emptyMap()))
     }
 
     @Test
@@ -261,7 +261,7 @@ class AutoBackupHealthTest {
         (1..8).forEach { week ->
             val stamp = "202611%02d-000000".format(week)
             val baseline = AutoBackupHealth.baseline(metas.values, 0, -1)
-            val healthy = healthyNew(baseline, 0, 0, unknownOlder = AutoBackupHealth.hasUnknown(names, metas))
+            val healthy = healthyNew(baseline, 0, 0, unknownOlder = AutoBackupGuard.hasUnknown(names, metas))
             assertFalse(healthy)
             metas = metas + (stamp to meta(stamp, 0, 0, healthy = healthy))
             names = names + f6(stamp) + db(stamp)
@@ -298,29 +298,29 @@ class AutoBackupHealthTest {
         lastAt: Long = 2_000L,
         lastFailedAt: Long = 0L,
         lastSkippedAt: Long = 0L,
-    ) = AutoBackupHealth.note(enabled, lastAt, lastFailedAt, lastSkippedAt, lastSuspect, lastPersons, corruptionOpen)
+    ) = AutoBackupGuard.note(enabled, lastAt, lastFailedAt, lastSkippedAt, lastSuspect, lastPersons, corruptionOpen)
 
     @Test
     fun settingsNoteDuringCorruptionAsksForRestore() {
         // ručná záloha počas poškodenia: nie „daj Zálohovať teraz“, ale najprv obnova
-        assertEquals(AutoBackupHealth.Note.CORRUPTED, note(lastSuspect = true, corruptionOpen = true))
-        assertEquals(AutoBackupHealth.Note.CORRUPTED, note(lastSuspect = true, lastPersons = 0, corruptionOpen = true))
-        assertEquals(AutoBackupHealth.Note.SUSPECT, note(lastSuspect = true))
-        assertEquals(AutoBackupHealth.Note.EMPTY, note(lastSuspect = true, lastPersons = 0))
+        assertEquals(AutoBackupGuard.Note.CORRUPTED, note(lastSuspect = true, corruptionOpen = true))
+        assertEquals(AutoBackupGuard.Note.CORRUPTED, note(lastSuspect = true, lastPersons = 0, corruptionOpen = true))
+        assertEquals(AutoBackupGuard.Note.SUSPECT, note(lastSuspect = true))
+        assertEquals(AutoBackupGuard.Note.EMPTY, note(lastSuspect = true, lastPersons = 0))
         // poškodenie bez podozrivej zálohy nič nepíše (vyriešené alebo záloha je zdravá)
-        assertEquals(AutoBackupHealth.Note.NONE, note(lastSuspect = false, corruptionOpen = true))
+        assertEquals(AutoBackupGuard.Note.NONE, note(lastSuspect = false, corruptionOpen = true))
     }
 
     @Test
     fun settingsNoteSkippedAndDisabled() {
-        assertEquals(AutoBackupHealth.Note.SKIPPED, note(lastSuspect = true, lastSkippedAt = 3_000L))
+        assertEquals(AutoBackupGuard.Note.SKIPPED, note(lastSuspect = true, lastSkippedAt = 3_000L))
         // zlyhanie po vynechaní: poznámka o vynechaní už neplatí
         assertEquals(
-            AutoBackupHealth.Note.SUSPECT,
+            AutoBackupGuard.Note.SUSPECT,
             note(lastSuspect = true, lastSkippedAt = 3_000L, lastFailedAt = 4_000L),
         )
-        assertEquals(AutoBackupHealth.Note.NONE, note(lastSuspect = true, enabled = false))
-        assertEquals(AutoBackupHealth.Note.NONE, note(lastSuspect = true, lastAt = 0L))
+        assertEquals(AutoBackupGuard.Note.NONE, note(lastSuspect = true, enabled = false))
+        assertEquals(AutoBackupGuard.Note.NONE, note(lastSuspect = true, lastAt = 0L))
     }
 
     // --- N13: obľúbené ---
