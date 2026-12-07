@@ -19,6 +19,9 @@ room = "2.8.4"
 #AndroidX test
 androidxTestRunner = "1.6.2"
 androidxTestExtJunit = "1.2.1"
+#Poistka: dymové testy obrazoviek na JVM (len testImplementation, spúšťajú sa s -Pui)
+robolectric = "4.18.1"
+androidxTestCore = "1.7.0"
 #Faces (MediaPipe face detection)
 mediapipeTasksVision = "0.10.35"
 tensorflowLite = "2.17.0"
@@ -70,6 +73,9 @@ androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "
 #AndroidX test (len migračné testy Room na emulátore)
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
 androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExtJunit" }
+#Poistka (len JVM unit testy s -Pui)
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
 #Faces
 mediapipe-tasks-vision = { module = "com.google.mediapipe:tasks-vision", version.ref = "mediapipeTasksVision" }
 tensorflow-lite = { module = "org.tensorflow:tensorflow-lite", version.ref = "tensorflowLite" }
