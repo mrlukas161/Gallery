@@ -1,0 +1,87 @@
+# Poistka proti pádom (testy na JVM bez telefónu)
+
+Cieľ: pád pri štarte appky alebo pri otvorení obrazovky má zachytiť test v kontajneri, nie Lukáš na telefóne
+(downgrade bez odinštalovania nejde a odinštalovanie zmaže nenahraditeľné dáta).
+
+Dve vrstvy:
+
+| Vrstva | Balík | Kedy beží | Čo potrebuje |
+|---|---|---|---|
+| A. Statické pravidlá | `app/src/test/kotlin/org/fossify/gallery/conventions/` | **vždy** v `:app:testFossDebugUnitTest` | len zdrojáky (čisté JVM) |
+| B. Dymové spustenie obrazoviek | `app/src/test/kotlin/org/fossify/gallery/ui/` | **len s `-Pui`** | Robolectric 4.18.1, JDK 21 |
+
+## A. Statické pravidlá (vždy zapnuté)
+
+Testy čítajú zdrojáky modulu `app/` (pracovný priečinok testov; `SourceTree` ho nájde aj z koreňa repozitára).
+Pri zlyhaní vypíšu `súbor:riadok`, čo je zle a ako to opraviť.
+
+| Test | Stráži | Prečo |
+|---|---|---|
+| `FastScrollerLayoutTest` | `RecyclerView`/`MyRecyclerView` vnútri `RecyclerViewFastScroller` v `res/layout*/*.xml` má `app:layoutManager` | železné pravidlo 5, skutočný pád z minulosti |
+| `ManifestTargetsTest` | každá aktivita/služba/receiver spúšťaná z kódu (`Intent(…, X::class.java)`, `PendingIntent`, `startService`, `ComponentName`…) je v manifeste; opačne každý komponent v manifeste (aj `activity-alias` → `targetActivity`) má existujúcu triedu správneho druhu | `ActivityNotFoundException`, nefunkčný job |
+| `ForegroundServiceTest` | služba so `startForeground` má v manifeste `foregroundServiceType`, ku každému typu `FOREGROUND_SERVICE_<TYP>` + `FOREGROUND_SERVICE`; typ v kóde (`ServiceInfo.FOREGROUND_SERVICE_TYPE_…`) je v manifeste | Android 14+ padá hneď (`MissingForegroundServiceTypeException`, `SecurityException`) |
+| `MenuHandlersTest` | každé `android:id` v `res/menu/*.xml` má v `src/main/kotlin` aspoň jedno `R.id.<id>` | položka menu bez obsluhy = nefunkčná funkcia |
+| `DialogPatternTest` | v `src/main/kotlin` nie je `AlertDialog.Builder(` ani `DatePickerDialog(` | železné pravidlo 4 (len `getAlertDialogBuilder` + `setupDialogStuff`) |
+| `LayoutBindingIdsTest` | `findViewById(R.id.x)` (R appky) mieri na id, ktoré je v niektorom `res/layout*/*.xml` | ViewBinding to stráži pri kompilácii, `findViewById` nie |
+
+**Zoznamy výnimiek (dlh):** dnešné porušenia sú v pomenovanom zozname `DEBT` priamo v teste (s komentárom
+„dlh, rieši sa v 0.69"). Test stráži, aby nepribúdali nové; keď dlh opravíš, záznam zo zoznamu vymaž.
+Pri `DialogPatternTest` je to počet výskytov v súbore – menej je v poriadku, viac nie.
+
+## B. Dymové testy obrazoviek (Robolectric, `-Pui`)
+
+```
+./gradlew :app:testFossDebugUnitTest -Pui --tests 'org.fossify.gallery.ui.*'
+```
+
+Bez `-Pui` sa balík `org.fossify.gallery.ui` vylúči a `isIncludeAndroidResources` je vypnuté, takže bežné unit
+testy sa nespomalia zlučovaním zdrojov. S `-Pui` má testovací JVM najviac 3 GB.
+Pri prvom behu si Robolectric stiahne `android-all-instrumented` pre SDK 36 (~150 MB, do `~/.m2/repository`).
+
+| Test | Čo robí |
+|---|---|
+| `AppStartSmokeTest` | skutočná `App` z manifestu prejde `attachBaseContext` + `onCreate` (najdôležitejší test) |
+| `ActivityLaunchSmokeTest` | parametrizovaný cez **všetky** aktivity zo zlúčeného manifestu (appka + commons): spustiť → RESUMED → vyprázdniť hlavný looper → `recreate()` (otočenie) → zavrieť. Druhý test overí, že zoznam sedí s `PackageManager.getPackageInfo(…, GET_ACTIVITIES)` |
+| `MainScreenSmokeTest` | ťuk na každú položku spodnej lišty prepne stránku; režim výberu pre inú appku (`ACTION_PICK image/*`, `GET_CONTENT`) skryje lištu a nechá Priečinky |
+| `MainMenuSmokeTest` | parametrizovaný cez položky `res/menu/menu_main.xml`: každá v čerstvých dátach cez `performIdentifierAction` – musí mať obsluhu a nič nezhodiť; zaznamená, čo spustila (aktivita/dialóg) |
+| `SettingsSmokeTest` | Nastavenia sa otvoria a `performClick` na každý **viditeľný** riadok `…_holder` s obsluhou nehodí výnimku (skryté sa len vypíšu – napr. „Použiť angličtinu" je od Androidu 13 skrytá a ukončí proces); dialógy sa zavrú bez potvrdenia, iné obrazovky a systémový výber súboru sa len zaznamenajú |
+
+Prostredie (`SmokeEnv`): udelené oprávnenia (`READ_MEDIA_*`, `POST_NOTIFICATIONS`, „Prístup ku všetkým súborom"
+cez AppOps), vypnuté automatické spracovanie (`auto_index=false`), uvítanie videné, bez kontroly aktualizácií
+a bez dialógu „Čo je nové", **bez siete** (všetko okrem localhostu ide na mŕtvy proxy). Výnimka na vlákne
+na pozadí (napr. `ensureBackgroundThread`) test zhodí, lebo na telefóne by zhodila appku.
+Artefakty Robolectricu sú ošetrené v teste, nie v appke: natívne knižnice dekodérov (Glide WebP,
+android-gif-drawable) majú shadow statického inicializátora (`NativeLibraryShadows`, zapnuté v
+`src/test/resources/org/fossify/gallery/ui/robolectric.properties`), veľkosť tapety dopĺňa `WallpaperSizeShadow`,
+chýbajúce EGL (OpenGL) na vlákne na pozadí sa ignoruje s výpisom (`SmokeEnv.robolectricArtifact`).
+Vo výstupe testu (`build/test-results/…xml`, riadky `DYM …`) je vidieť, čo ktorá aktivita / položka menu /
+riadok Nastavení spustili.
+
+### Ako pridať aktivitu do `LaunchTable`
+
+Nová aktivita v manifeste sa otestuje sama s prázdnym intentom. Ak potrebuje vstup (cestu k fotke, id osoby…),
+doplň do `LaunchTable.entries` riadok s rovnakými extras, aké jej posiela appka:
+
+```kotlin
+"$APP.activities.NovaActivity" to Entry { i, f -> i.putExtra(PATH, f.photo.absolutePath) },
+```
+
+`SmokeFixtures` ponúka priečinok `dir` s tromi JPEG fotkami (`photos`, `photo`) a guľovú fotku `sphere` (2 : 1).
+Preskočiť smieš len so zdôvodnením: `Entry(skip = "vyžaduje skutočnú kameru")`. Že sa aktivita bez vstupu hneď
+sama zavrie, je v poriadku (vo výstupe `SAMA SA ZAVRELA`).
+
+### Čo znamená zlyhanie
+
+- **výnimka v produkčnom kóde** (stack ukazuje na `org.fossify.gallery…`): skoro isto by padla aj na telefóne.
+  Test neoslabuj ani nepreskakuj – oprav kód. Ak opravu robí iná línia, označ test `@Ignore("PÁD: …")`
+  s presným popisom a nález nahlás vedúcemu.
+- **artefakt Robolectricu** (chýba natívna knižnica, kamera, MediaStore, OpenGL…): ošetri v teste (shadow,
+  príprava dát) alebo záznamom v `LaunchTable` so `skip` a dôvodom.
+- **`zoznamSediSPackageManagerom`**: zlúčený manifest a systém vidia iné aktivity – zlá konfigurácia testov.
+
+## Prečo to zatiaľ nebeží v CI
+
+CI (`.github/workflows`) beží na **JDK 17**, Robolectric pre SDK 35/36 potrebuje **JDK 21**, a GitHub Actions
+sú pre repozitár momentálne vypnuté. Statické testy (A) bežia všade, kde beží `testFossDebugUnitTest`.
+Dymové testy (B) treba spúšťať ručne s `-Pui` (v kontajneri cez `gw.sh … -Pui`), kým CI neprejde na JDK 21
+(a `android-all-instrumented` sa neuloží do cache).

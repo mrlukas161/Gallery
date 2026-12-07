@@ -120,6 +120,23 @@ android {
         includeInApk = false
     }
 
+    // Poistka: dymové testy obrazoviek (Robolectric, balík org.fossify.gallery.ui) bežia LEN s -Pui.
+    // Bez -Pui sa vylúčia a zlúčené zdroje sa pre unit testy nepripravujú – bežné testy ostávajú rýchle.
+    // Robolectric pre SDK 36 potrebuje JDK 21 (CI má zatiaľ 17, preto -Pui v CI nebeží).
+    testOptions {
+        unitTests {
+            val ui = providers.gradleProperty("ui").isPresent
+            isIncludeAndroidResources = ui
+            all {
+                if (ui) {
+                    it.maxHeapSize = "3g"
+                } else {
+                    it.exclude("org/fossify/gallery/ui/**")
+                }
+            }
+        }
+    }
+
     androidResources {
         @Suppress("UnstableApiUsage")
         generateLocaleConfig = true
@@ -223,6 +240,9 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // skutočné org.json pre JVM unit testy (v android.jar sú len prázdne náhrady)
     testImplementation("org.json:json:20240303")
+    // poistka: Robolectric + ActivityScenario pre dymové testy obrazoviek (-Pui), do APK sa nedostanú
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
     // E: migračné testy Room (MigrationTestHelper) na emulátore
     androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(libs.androidx.test.runner)

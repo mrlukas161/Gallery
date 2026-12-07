@@ -11,9 +11,10 @@ class MenuHandlersTest {
         val code = SourceTree.kotlinFiles.joinToString("\n") { it.readText() }
         val violations = mutableListOf<String>()
         for (file in SourceTree.resFiles("menu")) {
-            for (el in XmlScan.elements(file)) {
-                val id = el.attrs["android:id"]?.substringAfter("/") ?: continue
-                if (id in DEBT) continue
+            val items = XmlScan.elements(file)
+                .mapNotNull { el -> el.attrs["android:id"]?.substringAfter("/")?.let { el to it } }
+                .filter { (_, id) -> id !in DEBT }
+            for ((el, id) in items) {
                 if (!Regex("""\bR\.id\.$id\b""").containsMatchIn(code)) {
                     violations += "${SourceTree.where(file, el.line)}: položka @id/$id nemá v kóde žiadne R.id.$id → " +
                         "doplň obsluhu (when vetvu v menu handleri) alebo položku z menu odstráň"

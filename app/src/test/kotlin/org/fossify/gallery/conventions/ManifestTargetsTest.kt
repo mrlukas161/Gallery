@@ -16,15 +16,12 @@ class ManifestTargetsTest {
         for (file in SourceTree.kotlinFiles) {
             val text = file.readText()
             val lines = text.lines()
-            for (match in CLASS_REF.findAll(text)) {
-                val line = SourceTree.lineOf(text, match.range.first)
-                if (!isLaunchContext(lines, line, match.range.first - lineStart(text, match.range.first))) continue
-                val fqn = KotlinIndex.resolve(match.groupValues[1], text) ?: continue
-                val kind = KotlinIndex.loadClass(fqn)?.let { KotlinIndex.kindOf(it) } ?: continue
+            for (target in CLASS_REF.findAll(text).mapNotNull { launchTarget(text, lines, it) }) {
                 checked++
-                if (fqn !in manifest.classNames(kind.tag) && fqn !in DEBT) {
-                    violations += "${SourceTree.where(file, line)}: ${match.value} sa spúšťa, ale v manifeste nie je " +
-                        "<${kind.tag} android:name=\"${short(fqn)}\"> → doplň ho do app/src/main/AndroidManifest.xml"
+                if (target.fqn !in manifest.classNames(target.kind.tag) && target.fqn !in DEBT) {
+                    violations += "${SourceTree.where(file, target.line)}: ${target.ref} sa spúšťa, ale v manifeste " +
+                        "nie je <${target.kind.tag} android:name=\"${short(target.fqn)}\"> → doplň ho do " +
+                        "app/src/main/AndroidManifest.xml"
                 }
             }
         }
@@ -50,6 +47,17 @@ class ManifestTargetsTest {
                 "$at: <${c.tag}> $target nie je ${expected.base.simpleName} → zlý tag alebo zlá trieda"
             else -> null
         }
+    }
+
+    private class LaunchTarget(val ref: String, val fqn: String, val kind: ComponentKind, val line: Int)
+
+    /** X::class.java, ktoré sa spúšťa a je to komponent Androidu z našich zdrojákov; inak null. */
+    private fun launchTarget(text: String, lines: List<String>, match: MatchResult): LaunchTarget? {
+        val line = SourceTree.lineOf(text, match.range.first)
+        val column = match.range.first - lineStart(text, match.range.first)
+        val fqn = if (isLaunchContext(lines, line, column)) KotlinIndex.resolve(match.groupValues[1], text) else null
+        val kind = fqn?.let { KotlinIndex.loadClass(it) }?.let { KotlinIndex.kindOf(it) }
+        return if (fqn != null && kind != null) LaunchTarget(match.value, fqn, kind, line) else null
     }
 
     private fun short(fqn: String) =
