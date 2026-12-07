@@ -36,7 +36,6 @@ import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.min
 import kotlin.math.sin
 
 // Prezeranie jednej guľovej panorámy: ťahanie, štipnutie, gyroskop, ťuk = skryť/zobraziť lištu.
@@ -56,9 +55,10 @@ class SphereViewerActivity : SimpleActivity(), SphereRenderer.Listener, SensorEv
     // stav pohľadu (stupne); yaw 0 = stred obrázka
     private var yaw = 0.0
     private var pitch = 0.0
-    private var fov = DEFAULT_FOV
+    private var fov = SphereViewMath.DEFAULT_FOV_LONG // pozdĺž dlhšej strany obrazovky
     private var defaultYaw = 0.0
-    private var defaultFov = DEFAULT_FOV
+    private var defaultPitch = 0.0
+    private var defaultFov = SphereViewMath.DEFAULT_FOV_LONG
 
     // gyroskop
     private var sensorManager: SensorManager? = null
@@ -110,7 +110,7 @@ class SphereViewerActivity : SimpleActivity(), SphereRenderer.Listener, SensorEv
             if (intent.getStringExtra("gyro") == "false") gyroOn = false
             if (intent.hasExtra("yaw")) yaw = intent.getFloatExtra("yaw", 0f).toDouble()
             if (intent.hasExtra("pitch")) pitch = intent.getFloatExtra("pitch", 0f).toDouble()
-            if (intent.hasExtra("fov")) fov = intent.getFloatExtra("fov", DEFAULT_FOV.toFloat()).toDouble()
+            if (intent.hasExtra("fov")) fov = intent.getFloatExtra("fov", fov.toFloat()).toDouble()
         }
         updateGyroIcon()
 
@@ -166,8 +166,10 @@ class SphereViewerActivity : SimpleActivity(), SphereRenderer.Listener, SensorEv
         meta = m
         renderer.setRegion(m.region)
         defaultYaw = m.initialYaw
+        defaultPitch = m.initialPitch
         defaultFov = m.initialFov
         if (!(BuildConfig.DEBUG && intent.hasExtra("yaw"))) yaw = defaultYaw
+        if (!(BuildConfig.DEBUG && intent.hasExtra("pitch"))) pitch = defaultPitch
         if (!(BuildConfig.DEBUG && intent.hasExtra("fov"))) fov = defaultFov
         if (gyroOn) alignTarget = yaw
         pushView()
@@ -289,13 +291,11 @@ class SphereViewerActivity : SimpleActivity(), SphereRenderer.Listener, SensorEv
         if (abs(fy) < 0.98) yaw = Math.toDegrees(atan2(fx, fz))
     }
 
-    private fun shortSidePx() = min(binding.sphereGl.width, binding.sphereGl.height).coerceAtLeast(1)
-
-    private fun degPerPx() = fov / shortSidePx()
+    private fun degPerPx() = SphereViewMath.degPerPx(binding.sphereGl.width, binding.sphereGl.height, fov)
 
     private fun clampView() {
         pitch = pitch.coerceIn(-90.0, 90.0)
-        fov = fov.coerceIn(MIN_FOV, MAX_FOV)
+        fov = SphereViewMath.clampFov(fov)
     }
 
     private fun resetView() {
@@ -305,7 +305,7 @@ class SphereViewerActivity : SimpleActivity(), SphereRenderer.Listener, SensorEv
             alignTarget = defaultYaw
         } else {
             yaw = defaultYaw
-            pitch = 0.0
+            pitch = defaultPitch
         }
         pushView()
     }
@@ -351,7 +351,7 @@ class SphereViewerActivity : SimpleActivity(), SphereRenderer.Listener, SensorEv
             }
 
             override fun onScale(d: ScaleGestureDetector): Boolean {
-                fov = (fov / d.scaleFactor).coerceIn(MIN_FOV, MAX_FOV)
+                fov = SphereViewMath.clampFov(fov / d.scaleFactor)
                 pushView()
                 return true
             }
@@ -544,9 +544,6 @@ class SphereViewerActivity : SimpleActivity(), SphereRenderer.Listener, SensorEv
     companion object {
         const val EXTRA_PATH = "path"
         const val EXTRA_TITLE = "title"
-        private const val MIN_FOV = 30.0
-        private const val MAX_FOV = 110.0
-        private const val DEFAULT_FOV = 75.0
         private const val MIN_INERTIA = 2.0
     }
 }
