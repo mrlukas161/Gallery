@@ -274,8 +274,9 @@ class IndexingService : Service() {
         }
         val run = ArrayList<String>()
         for (task in tasks) {
-            // už bežiacu úlohu preskočí launch(); nesledovať ju (mohla ju spustiť ručne iná cesta)
-            if (isTaskRunning(task)) continue
+            // už bežiacu alebo ešte dobiehajúcu úlohu preskočí launch(); nesledovať ju (mohla ju spustiť
+            // ručne iná cesta)
+            if (!canStart(task)) continue
             val batch = pending[task] ?: ProcessingPolicy.UNKNOWN
             val decision = ProcessingPolicy.decide(
                 profile, newFirst, battery.charging, battery.percent, batch, kindOf(task), trigger,
@@ -398,7 +399,7 @@ class IndexingService : Service() {
     private fun isStopped(run: Launch): Boolean = halted || run.gen != stopGen.get()
 
     private fun launch(tasks: List<String>, sequential: Boolean, run: Launch) {
-        val toRun = if (isStopped(run)) emptyList() else tasks.filter { !isTaskRunning(it) }
+        val toRun = if (isStopped(run)) emptyList() else tasks.filter { canStart(it) }
         if (toRun.isEmpty()) {
             maybeFinish()
             return
@@ -432,7 +433,16 @@ class IndexingService : Service() {
         if (active.get() <= 0) finish()
     }
 
+    // bežiaca úloha alebo úloha, ktorej predošlý beh ešte dobieha zastavenie (je v launched), sa nespustí znova
+    private fun canStart(task: String): Boolean =
+        ProcessingPolicy.Interruption.canStart(isTaskRunning(task), task in launched)
+
     private fun runOne(task: String, run: Launch, finished: () -> Unit) {
+        // ťažká úloha reťaze sa spúšťa až po predošlej — medzitým ju mohlo spustiť iné spustenie služby
+        if (!canStart(task)) {
+            finished()
+            return
+        }
         val auto = run.auto
         // najprv zapísať, potom skontrolovať príznak: onMemoryCritical príznak (onAutoDisabled predvoľbu
         // auto_index) nastaví pred prechodom autoRunning, takže úlohu buď zastaví, alebo ju táto kontrola
@@ -852,14 +862,17 @@ class IndexingService : Service() {
     // (pri ďalšom otvorení appky — to limit vynuluje — sa pokračuje hneď, indexery sú resumovateľné)
     // a ukáže sa bežné oznámenie, ktoré ťuknutím otvorí appku.
     // Oznámenie sľúbi pokračovanie po ťuknutí, len keď ho automatický beh naozaj spraví
-    // (ProcessingPolicy.Interruption.limitNoticeResumes); autoTasks() sa tu nevolá — číta Room a onTimeout
-    // beží na hlavnom vlákne.
+    // (ProcessingPolicy.Interruption.limitNoticeResumes; v Ľahkom profile automatický beh OCR, QR, duplikáty
+    // ani CLIP nespustí — autoCovers); autoTasks() sa tu nevolá — číta Room a onTimeout beží na hlavnom vlákne.
+    // Profil sa číta z predvolieb (bez Room).
     override fun onTimeout(startId: Int, fgsType: Int) {
         halted = true
         stopGen.incrementAndGet()
         wake.release()
         val interrupted = launched.toList()
-        val resumes = ProcessingPolicy.Interruption.limitNoticeResumes(autoIndexOn(), interrupted, AUTO_COVERED)
+        val profile = currentProfile()
+        val covered = AUTO_COVERED.filter { ProcessingPolicy.Interruption.autoCovers(profile, kindOf(it)) }
+        val resumes = ProcessingPolicy.Interruption.limitNoticeResumes(autoIndexOn(), interrupted, covered)
         IndexLimitNotice.mark(this)
         IndexLimitNotice.show(this, CHANNEL_ID, openAppIntent(), resumes)
         interrupted.forEach { stopTask(it) }
@@ -1025,9 +1038,10 @@ class IndexingService : Service() {
         // ťažké úlohy (veľké modely) — idú za sebou cez HeavyGate; pri nedostatku pamäte sa odložia
         private val HEAVY_TASKS = IndexOrder.HEAVY.toSet()
 
-        // úlohy, ktoré vie dobehnúť automatický beh (TASK_AUTO, autoTasks): tváre, poloha a QR vždy, prepočty
-        // tvárí, kým sú nedokončené, a OCR, duplikáty a CLIP, keď sa používajú (prerušené teda áno);
-        // „Prepracovať tváre" (TASK_REEMBED) nie
+        // úlohy, ktoré vie dobehnúť automatický beh (TASK_AUTO, autoTasks) v Plnom profile: tváre, poloha a QR
+        // vždy, prepočty tvárí, kým sú nedokončené, a OCR, duplikáty a CLIP, keď sa používajú (prerušené teda
+        // áno); „Prepracovať tváre" (TASK_REEMBED) nie. Ľahký profil z nich dobehne len tie, ktoré pravidlá
+        // spracovania nepreskočia (ProcessingPolicy.Interruption.autoCovers — onTimeout)
         private val AUTO_COVERED = setOf(
             TASK_FACES, TASK_GEO, TASK_QR, TASK_OCR, TASK_PHASH, TASK_CLIP, TASK_CLIP_ML, TASK_FACE_V2,
             TASK_FACE_META,
@@ -1073,7 +1087,8 @@ class IndexingService : Service() {
 
         // zapnutie „Automatického spracovania" v Nastaveniach: automatický beh hneď, aj keď už v tomto procese
         // raz bežal (po vypnutí sa zastavil a inak by stál až do ďalšieho auto-skenu); úlohy, ktoré ešte
-        // dobiehajú zastavenie, služba preskočí — dobehnú pri ďalšom automatickom spustení
+        // dobiehajú zastavenie (sú v launched, hoci stop() indexera už vynuloval isRunning), služba preskočí
+        // (canStart) — dobehnú pri ďalšom automatickom spustení
         fun startAutoNow(context: Context) {
             autoStarted = true
             start(context, TASK_AUTO)

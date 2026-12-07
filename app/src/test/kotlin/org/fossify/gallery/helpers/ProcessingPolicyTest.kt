@@ -217,4 +217,35 @@ class ProcessingPolicyTest {
         assertTrue(policy.autoTaskAllowed(auto = true, autoIndex = true, memoryLow = true, heavy = false))
         assertFalse(policy.autoTaskAllowed(auto = true, autoIndex = true, memoryLow = true, heavy = true))
     }
+
+    // brana2: v Ľahkom profile automatický beh OCR, QR, duplikáty ani CLIP nespustí (SKIP_PROFILE) — oznámenie
+    // o limite pri ručne spustenom OCR nesmie sľúbiť pokračovanie, pri tvárach áno
+    @Test
+    fun limitNoticeRespectsLightProfile() {
+        val policy = ProcessingPolicy.Interruption
+        val kinds = mapOf(
+            "faces" to Indexer.FACES, "geo" to Indexer.GEO, "qr" to Indexer.QR, "ocr" to Indexer.OCR,
+            "phash" to Indexer.PHASH, "clip" to Indexer.CLIP, "clipml" to Indexer.OTHER,
+            "facev2" to Indexer.FACE_V2, "facemeta" to Indexer.FACE_META,
+        )
+        fun covered(profile: Profile) = kinds.filter { policy.autoCovers(profile, it.value) }.keys
+        assertFalse(policy.limitNoticeResumes(true, listOf("ocr"), covered(Profile.LIGHT)))
+        assertFalse(policy.limitNoticeResumes(true, listOf("clipml"), covered(Profile.LIGHT)))
+        assertTrue(policy.limitNoticeResumes(true, listOf("faces"), covered(Profile.LIGHT)))
+        assertTrue(policy.limitNoticeResumes(true, listOf("facev2", "geo"), covered(Profile.LIGHT)))
+        assertTrue(policy.limitNoticeResumes(true, listOf("ocr", "clipml"), covered(Profile.FULL)))
+        assertEquals(kinds.keys, covered(Profile.FULL))
+        assertEquals(setOf("faces", "geo", "facev2", "facemeta"), covered(Profile.LIGHT))
+    }
+
+    // brana2: rýchle „vypnúť → zapnúť" — úloha, ktorej predošlý beh ešte dobieha zastavenie (indexer už hlási,
+    // že nebeží), sa znova nespustí
+    @Test
+    fun taskStillFinishingIsNotStartedAgain() {
+        val policy = ProcessingPolicy.Interruption
+        assertTrue(policy.canStart(running = false, stillFinishing = false))
+        assertFalse(policy.canStart(running = false, stillFinishing = true))
+        assertFalse(policy.canStart(running = true, stillFinishing = false))
+        assertFalse(policy.canStart(running = true, stillFinishing = true))
+    }
 }

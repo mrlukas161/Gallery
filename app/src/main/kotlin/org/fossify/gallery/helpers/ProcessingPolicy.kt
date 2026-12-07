@@ -118,5 +118,17 @@ object ProcessingPolicy {
         // „Automatickom spracovaní" a pri nedostatku pamäte nie ťažká.
         fun autoTaskAllowed(auto: Boolean, autoIndex: Boolean, memoryLow: Boolean, heavy: Boolean): Boolean =
             !auto || (autoIndex && !(memoryLow && heavy))
+
+        // Smie sa úloha spustiť teraz? Nie, keď jej indexer beží (running), ani keď jej predošlý beh v službe
+        // ešte dobieha zastavenie (stillFinishing: stop() indexera vynuluje isRunning hneď, ale done príde až
+        // po dokončení fotky). Nový beh by inak bežal popri starom a starý done by ho vyradil zo sledovania
+        // (Zastaviť ani vypnutie „Automatického spracovania" by ho potom nezastavili). Preskočená úloha
+        // dobehne pri ďalšom spustení.
+        fun canStart(running: Boolean, stillFinishing: Boolean): Boolean = !running && !stillFinishing
+
+        // Dobehne automatický beh úlohu tohto druhu v danom profile? Ľahký profil automaticky spúšťa len tváre
+        // a polohu (a prepočty tvárí); OCR, QR, duplikáty a CLIP preskočí, aj keď ich používateľ spustil ručne.
+        fun autoCovers(profile: Profile, kind: Indexer): Boolean =
+            decide(profile, false, charging = true, UNKNOWN, UNKNOWN, kind, Trigger.AUTO) != Decision.SKIP_PROFILE
     }
 }
