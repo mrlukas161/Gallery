@@ -13,6 +13,7 @@ import org.fossify.gallery.adapters.PhotoPathsAdapter
 import org.fossify.gallery.databinding.ActivityPhotoGridBinding
 import org.fossify.gallery.helpers.GridZoom
 import org.fossify.gallery.helpers.PATH
+import org.fossify.gallery.helpers.PhotoGridState
 import org.fossify.gallery.helpers.SHOW_ALL
 import org.fossify.gallery.helpers.SKIP_AUTHENTICATION
 import org.fossify.gallery.helpers.Visibility
@@ -21,6 +22,10 @@ import org.fossify.gallery.helpers.Visibility
 class PhotoGridActivity : SimpleActivity() {
     private val binding by viewBinding(ActivityPhotoGridBinding::inflate)
     private var paths = ArrayList<String>()
+
+    // zoznam pred filtrom viditeľnosti a či filter dobehol (dovtedy sa pri otočení ukladá on, nie prázdne `paths`)
+    private var incoming: List<String> = emptyList()
+    private var filtered = false
 
     // dočasný súbor so zoznamom pre obnovu (onSaveInstanceState)
     private var stateName = "photo_grid_${System.nanoTime()}.txt"
@@ -35,7 +40,7 @@ class PhotoGridActivity : SimpleActivity() {
         )
         setupMaterialScrollListener(binding.photoGrid, binding.photoGridAppbar)
         // súkromie: mriežka sa naplní až po spoločnom filtri viditeľnosti (zamknuté/vylúčené/skryté sa neukážu)
-        val incoming = restorePaths(savedInstanceState)
+        incoming = restorePaths(savedInstanceState)
         // pinch-zoom mení počet stĺpcov a pamätá si ho — rovnaké ovládanie ako v ostatných mriežkach
         val lm = GridLayoutManager(this, prefs.getInt("grid_columns", 3))
         binding.photoGrid.layoutManager = lm
@@ -52,6 +57,7 @@ class PhotoGridActivity : SimpleActivity() {
             val visible = Visibility(this).filterPaths(incoming)
             runOnUiThread {
                 if (isDestroyed || isFinishing) return@runOnUiThread
+                filtered = true
                 (binding.photoGrid.adapter as? PhotoPathsAdapter)?.updateItems(visible)
                 updateTitleAndEmptyState()
             }
@@ -74,7 +80,7 @@ class PhotoGridActivity : SimpleActivity() {
         super.onSaveInstanceState(outState)
         val file = stateFile()
         try {
-            file.writeText(paths.joinToString("\n"))
+            file.writeText(PhotoGridState.toSave(paths, incoming, filtered).joinToString("\n"))
             outState.putString(STATE_FILE, file.name)
         } catch (ignored: java.io.IOException) {
         }
@@ -95,7 +101,7 @@ class PhotoGridActivity : SimpleActivity() {
         } catch (ignored: java.io.IOException) {
             null
         }
-        return ArrayList(saved?.split('\n')?.filter { it.isNotEmpty() } ?: fromTransfer ?: emptyList())
+        return ArrayList(PhotoGridState.restore(saved, fromTransfer))
     }
 
     private fun stateFile() = java.io.File(cacheDir, stateName)

@@ -36,6 +36,43 @@ object OutboxRules {
     fun chunksToResend(rows: List<Row>, transferId: String): List<Long> =
         rows.filter { it.transferId == transferId && it.isChunk && it.state == OutboxEntity.STATE_SENT }.map { it.id }
 
+    // Jeden prechod frontou (FamilyClient.sendOutbox). Prenos so zlyhanou položkou sa v prechode ďalej neposiela.
+    // Kúsok, ktorý v prechode neprešiel (ostal čakať), zadrží záverečnú položku svojho prenosu: prijímateľ ešte
+    // nemá celý súbor, takže by ju odmietol, stratil by sa jej pokus a všetky kúsky by išli znova. Ostatné kúsky
+    // idú ďalej, chýbajúci sa skúsi nabudúce. Kúsky sa posielajú znova, len keď prešli všetky a záverečná
+    // položka aj tak neprešla (prijímateľ prišiel o rozpracovaný súbor).
+    class Pass {
+        enum class After { NOTHING, FAIL_TRANSFER, RESEND_CHUNKS }
+
+        private val failed = HashSet<String>()
+        private val incomplete = HashSet<String>()
+
+        // položku v tomto prechode neposielať
+        fun skip(row: Row): Boolean {
+            val transferId = row.transferId ?: return false
+            return transferId in failed || (!row.isChunk && transferId in incomplete)
+        }
+
+        // čo urobiť s prenosom po odpovedi na položku (state = nový stav položky)
+        fun after(row: Row, ok: Boolean, state: String): After {
+            val transferId = row.transferId
+            return when {
+                ok || transferId == null -> After.NOTHING
+                state == OutboxEntity.STATE_FAILED -> {
+                    failed.add(transferId)
+                    After.FAIL_TRANSFER
+                }
+
+                row.isChunk -> {
+                    incomplete.add(transferId)
+                    After.NOTHING
+                }
+
+                else -> After.RESEND_CHUNKS
+            }
+        }
+    }
+
     // čo vidí používateľ: počet fotiek vo fronte a zlyhaných fotiek (prenosov, nie kúskov)
     fun summary(rows: List<Row>): Summary {
         val failed = failedTransfers(rows)

@@ -7,8 +7,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Matrix
+import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -19,18 +24,24 @@ import android.view.Surface
 import android.view.View
 import android.view.WindowManager
 import android.widget.PopupMenu
+import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.camera.camera2.interop.Camera2CameraControl
 import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.ZoomState
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
@@ -41,6 +52,9 @@ import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.Observer
 import org.fossify.commons.extensions.formatSize
+import org.fossify.commons.extensions.getAlertDialogBuilder
+import org.fossify.commons.extensions.getProperTextColor
+import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.extensions.viewBinding
 import org.fossify.gallery.helpers.ShutterSound
 import org.fossify.gallery.BuildConfig
@@ -49,11 +63,13 @@ import org.fossify.gallery.activities.SimpleActivity
 import org.fossify.gallery.databinding.ActivitySphereCaptureBinding
 import org.fossify.gallery.spherecore.Mat3
 import org.fossify.gallery.spherecore.PanoFrame
+import org.fossify.gallery.spherecore.SphereDensity
 import org.fossify.gallery.spherecore.SphereFrame
 import org.fossify.gallery.spherecore.SphereLens
 import org.fossify.gallery.spherecore.SphereSession
 import java.io.File
 import java.util.concurrent.Executors
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -67,9 +83,6 @@ class SphereCaptureActivity : SimpleActivity() {
     private val binding by viewBinding(ActivitySphereCaptureBinding::inflate)
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
-
-    // hľadanie rozloženia cieľov môže trvať minúty na pomalom zariadení — vlastné vlákno, aby nezdržalo ostatné úlohy
-    private val targetWorker = Executors.newSingleThreadExecutor()
     private var mode = Mode.CAPTURE
 
     // ladiaci ukážkový režim (len DEBUG): am start … --ez demo_sweep true [--ei demo_max N]
@@ -83,11 +96,64 @@ class SphereCaptureActivity : SimpleActivity() {
     private var preview: Preview? = null
     private var imageCapture: ImageCapture? = null
     private var baseFov = LensFov.ASSUMED
-    private var baseSource = "assumed"
+    private var baseSource = SphereLenses.SOURCE_ASSUMED
     private var minZoom = 1f
+    private var maxZoom = 1f
     private var zoomInit = false
-    private var wideChosen = true
-    private val zoomObserver = Observer<ZoomState> { zs -> if (!zoomInit) onZoomReady(zs) }
+    private var chips: List<LensChip> = emptyList()
+    private var lensKey = SphereLenses.KEY_MAIN
+    private var density = SphereDensity.STANDARD
+    private var backCams: List<CamSpec> = emptyList()
+    private var logicalCam: CamSpec? = null
+
+    // zvolené priblíženie a zámky musia platiť aj po návrate z pozadia; kým nie sú potvrdené, nefotí sa
+    private val gate = CameraGate()
+    private var cameraOpen = false
+
+    // z výsledkov snímania (vlákno kamery)
+    @Volatile
+    private var exposureNs = 0L
+
+    @Volatile
+    private var at1xPhysicalId: String? = null
+
+    @Volatile
+    private var at1xFocalMm: Double? = null
+
+    // diagnostika do relácie: posledný výsledok náhľadu a výsledok samotného záberu
+    @Volatile
+    private var lastPreviewResult: CaptureResult? = null
+
+    @Volatile
+    private var lastStillResult: CaptureResult? = null
+    private var previewAtShutter: CaptureResult? = null
+    private var cameraId: String? = null
+
+    private val zoomObserver = Observer<ZoomState> { zs ->
+        if (!zoomInit) onZoomReady(zs) else gate.zoomObserved(zs.zoomRatio.toDouble())?.let { applyZoom(it) }
+    }
+    private val cameraStateObserver = Observer<CameraState> { onCameraState(it) }
+    private val relockRunnable = Runnable { relockExposure() }
+    private val resultCallback = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(
+            session: CameraCaptureSession,
+            request: CaptureRequest,
+            result: TotalCaptureResult,
+        ) {
+            if (SphereShotReader.isStill(request)) lastStillResult = result else onCaptureResult(result)
+        }
+    }
+
+    // výsledky samotných záberov (session callback na ImageCapture); náhľad spracúva resultCallback
+    private val stillCallback = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(
+            session: CameraCaptureSession,
+            request: CaptureRequest,
+            result: TotalCaptureResult,
+        ) {
+            if (SphereShotReader.isStill(request)) lastStillResult = result
+        }
+    }
     private val streamObserver = Observer<PreviewView.StreamState> { s ->
         if (s == PreviewView.StreamState.STREAMING) onStreaming()
     }
@@ -101,6 +167,9 @@ class SphereCaptureActivity : SimpleActivity() {
     private var lens = SphereLens(1.0, LensFov.ASSUMED.hDeg, LensFov.ASSUMED.vDeg, 0, 0, "assumed")
     private var headingDeg: Double? = null
     private var exposureLocked = false
+
+    // ostrenie zamknuté spolu s expozíciou (aj po návrate z pozadia sa obnoví)
+    private var focusLocked = false
     private var startedMs = 0L
 
     @Volatile
@@ -113,6 +182,7 @@ class SphereCaptureActivity : SimpleActivity() {
     private var bindAttempts = 0
 
     private var sound: ShutterSound? = null
+    private var soundOn = true // „podľa telefónu"; false = vypnutý (prefs galeria_sfera)
 
     // výsledok
     private var resultDir: File? = null
@@ -153,6 +223,11 @@ class SphereCaptureActivity : SimpleActivity() {
         demoMax = if (demo) intent.getIntExtra("demo_max", 0) else 0
         demoHold = if (demo) intent.getIntExtra("demo_hold", 0) else 0
         binding.sphereGuide.setGuide(guide)
+        lensKey = prefs().getString(PREF_LENS, null) ?: SphereLenses.KEY_MAIN
+        density = SphereDensity.values().firstOrNull { it.name == prefs().getString(PREF_DENSITY, null) }
+            ?: SphereDensity.STANDARD
+        soundOn = !prefs().getBoolean(PREF_SOUND_OFF, false)
+        updateSoundButton()
         setupClicks()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = onClosePressed()
@@ -186,6 +261,10 @@ class SphereCaptureActivity : SimpleActivity() {
 
     override fun onStop() {
         orientation?.stop()
+        // CameraX pri zastavení odpojí kameru a vynuluje priblíženie; po návrate sa nastaví znova (onCameraState)
+        cameraOpen = false
+        gate.cameraClosed()
+        handler.removeCallbacks(relockRunnable)
         handler.removeCallbacks(pollRunnable)
         super.onStop()
     }
@@ -195,7 +274,6 @@ class SphereCaptureActivity : SimpleActivity() {
         orientation?.stop()
         sound?.release()
         worker.shutdown()
-        targetWorker.shutdown()
         super.onDestroy()
     }
 
@@ -203,6 +281,7 @@ class SphereCaptureActivity : SimpleActivity() {
 
     private fun setupClicks() {
         binding.sphereClose.setOnClickListener { onClosePressed() }
+        binding.sphereSound.setOnClickListener { toggleSound() }
         binding.sphereShutter.setOnClickListener { onShutter() }
         binding.sphereUndo.setOnClickListener { onUndo() }
         binding.sphereDone.setOnClickListener { onDonePressed() }
@@ -212,8 +291,9 @@ class SphereCaptureActivity : SimpleActivity() {
                 setOnMenuItemClickListener { showSourcesDialog(); true }
             }.show()
         }
-        binding.sphereLensWide.setOnClickListener { if (frames.isEmpty()) applyLens(true) }
-        binding.sphereLensMain.setOnClickListener { if (frames.isEmpty()) applyLens(false) }
+        for ((v, key) in lensViews()) v.setOnClickListener { if (frames.isEmpty()) selectLens(key, remember = true) }
+        binding.sphereDensityStandard.setOnClickListener { selectDensity(SphereDensity.STANDARD) }
+        binding.sphereDensityDetailed.setOnClickListener { selectDensity(SphereDensity.DETAILED) }
         binding.sphereLockExposure.setOnCheckedChangeListener { _, _ -> /* platí od prvého záberu */ }
         binding.sphereTipsOk.setOnClickListener {
             binding.sphereTips.visibility = View.GONE
@@ -229,6 +309,51 @@ class SphereCaptureActivity : SimpleActivity() {
     }
 
     private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
+
+    /** Zvuk spúšte: „podľa telefónu" (tichý a vibračný režim = bez zvuku) alebo vypnutý. */
+    private fun toggleSound() {
+        soundOn = !soundOn
+        prefs().edit().putBoolean(PREF_SOUND_OFF, !soundOn).apply()
+        updateSoundButton()
+        val msg = if (soundOn) R.string.sfera_c_sound_phone else R.string.sfera_c_sound_off
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun updateSoundButton() {
+        val b = binding.sphereSound
+        b.setImageResource(if (soundOn) R.drawable.ic_vector_speaker_on else R.drawable.ic_vector_speaker_off)
+        b.contentDescription = getString(if (soundOn) R.string.sfera_c_sound_phone else R.string.sfera_c_sound_off)
+    }
+
+    /**
+     * Dialóg podľa pravidiel projektu (getAlertDialogBuilder + setupDialogStuff): pozadie, text aj tlačidlá
+     * majú farby témy appky, takže je čitateľný aj nad zámerne čiernou obrazovkou snímania.
+     */
+    private fun showSferaDialog(
+        titleId: Int,
+        message: String,
+        cancelable: Boolean = true,
+        configure: AlertDialog.Builder.() -> Unit,
+    ) {
+        if (isDestroyed || isFinishing) return
+        val pad = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.activity_margin)
+        val text = TextView(this).apply {
+            this.text = message
+            setTextColor(getProperTextColor())
+            setPadding(pad, pad, pad, 0)
+        }
+        val scroll = ScrollView(this).apply { addView(text) }
+        val builder = getAlertDialogBuilder().setCancelable(cancelable)
+        builder.configure()
+        setupDialogStuff(scroll, builder, titleId, cancelOnTouchOutside = cancelable)
+    }
+
+    private fun lensViews() = listOf(
+        binding.sphereLensUw to SphereLenses.KEY_UW,
+        binding.sphereLensMain to SphereLenses.KEY_MAIN,
+        binding.sphereLens2x to SphereLenses.KEY_2X,
+        binding.sphereLensTele to SphereLenses.KEY_TELE,
+    )
 
     private fun showCaptureViews() {
         mode = Mode.CAPTURE
@@ -246,15 +371,17 @@ class SphereCaptureActivity : SimpleActivity() {
             return
         }
         if (frames.isNotEmpty()) {
-            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(R.string.sfera_c_discard_title)
-                .setMessage(getString(R.string.sfera_c_discard_message, frames.size))
-                .setPositiveButton(R.string.sfera_c_discard_yes) { _, _ ->
+            // od 2 záberov sa dá zložiť aj neúplná guľa
+            val canStitch = frames.size >= 2
+            val msg = if (canStitch) R.string.sfera_c_discard_message_stitch else R.string.sfera_c_discard_message
+            showSferaDialog(R.string.sfera_c_discard_title, getString(msg, frames.size)) {
+                setPositiveButton(R.string.sfera_c_discard_yes) { _, _ ->
                     sessionDir?.let { d -> worker.execute { SphereStore.delete(d) } }
                     finish()
                 }
-                .setNegativeButton(R.string.sfera_c_discard_no, null)
-                .show()
+                setNegativeButton(R.string.sfera_c_discard_no, null)
+                if (canStitch) setNeutralButton(R.string.sfera_c_discard_stitch) { _, _ -> stitchWhenIdle() }
+            }
         } else {
             sessionDir?.let { SphereStore.delete(it) }
             finish()
@@ -263,6 +390,10 @@ class SphereCaptureActivity : SimpleActivity() {
 
     private fun onShutter() {
         if (busy || mode != Mode.CAPTURE || imageCapture == null || !targetsReady) return
+        if (!gate.ready) { // priblíženie ešte nie je potvrdené
+            retryStalledZoom()
+            return
+        }
         binding.sphereTips.visibility = View.GONE
         if (!guide.hasFirstFrame) {
             if (lastState?.firstFrameReady != true) {
@@ -296,15 +427,19 @@ class SphereCaptureActivity : SimpleActivity() {
     private fun onDonePressed() {
         if (busy || frames.size < 2) return
         if (!guide.horizonComplete && !guide.isComplete) {
-            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(R.string.sfera_c_partial_title)
-                .setMessage(R.string.sfera_c_partial_message)
-                .setPositiveButton(R.string.sfera_c_partial_yes) { _, _ -> finishSession() }
-                .setNegativeButton(R.string.sfera_c_partial_no, null)
-                .show()
+            showSferaDialog(R.string.sfera_c_partial_title, getString(R.string.sfera_c_partial_message)) {
+                setPositiveButton(R.string.sfera_c_partial_yes) { _, _ -> stitchWhenIdle() }
+                setNegativeButton(R.string.sfera_c_partial_no, null)
+            }
         } else {
             finishSession()
         }
+    }
+
+    /** Zložiť, čo je nasnímané; ak sa práve ukladá záber (aj automatický počas dialógu), počká sa naň. */
+    private fun stitchWhenIdle() {
+        if (isDestroyed || mode != Mode.CAPTURE) return
+        if (busy) handler.postDelayed({ stitchWhenIdle() }, STITCH_WAIT_MS) else finishSession()
     }
 
     // ---------------------------------------------------------------- povolenia a štart kamery
@@ -318,13 +453,10 @@ class SphereCaptureActivity : SimpleActivity() {
             cameraPermission.launch(Manifest.permission.CAMERA)
             return
         }
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(R.string.sfera_c_perm_title)
-            .setMessage(R.string.sfera_c_perm_message)
-            .setCancelable(false)
-            .setPositiveButton(R.string.sfera_c_perm_ok) { _, _ -> cameraPermission.launch(Manifest.permission.CAMERA) }
-            .setNegativeButton(R.string.sfera_c_perm_cancel) { _, _ -> finish() }
-            .show()
+        showSferaDialog(R.string.sfera_c_perm_title, getString(R.string.sfera_c_perm_message), cancelable = false) {
+            setPositiveButton(R.string.sfera_c_perm_ok) { _, _ -> cameraPermission.launch(Manifest.permission.CAMERA) }
+            setNegativeButton(R.string.sfera_c_perm_cancel) { _, _ -> finish() }
+        }
     }
 
     private fun onCameraPermitted() {
@@ -354,11 +486,9 @@ class SphereCaptureActivity : SimpleActivity() {
             if (found != null) runOnUiThread {
                 if (isFinishing || isDestroyed || frames.isNotEmpty()) return@runOnUiThread
                 val (dir, session) = found
-                AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                    .setTitle(R.string.sfera_c_resume_title)
-                    .setMessage(R.string.sfera_c_resume_message)
-                    .setCancelable(false)
-                    .setPositiveButton(getString(R.string.sfera_c_resume_stitch, session.frames.size)) { _, _ ->
+                val msg = getString(R.string.sfera_c_resume_message)
+                showSferaDialog(R.string.sfera_c_resume_title, msg, cancelable = false) {
+                    setPositiveButton(getString(R.string.sfera_c_resume_stitch, session.frames.size)) { _, _ ->
                         worker.execute {
                             try {
                                 session.copy(finished = true).save(dir)
@@ -367,16 +497,18 @@ class SphereCaptureActivity : SimpleActivity() {
                             runOnUiThread { startStitching(dir) }
                         }
                     }
-                    .setNegativeButton(R.string.sfera_c_resume_discard) { _, _ ->
+                    setNegativeButton(R.string.sfera_c_resume_discard) { _, _ ->
                         worker.execute { SphereStore.delete(dir) }
                     }
-                    .setNeutralButton(R.string.sfera_c_resume_new, null)
-                    .show()
+                    setNeutralButton(R.string.sfera_c_resume_new, null)
+                }
             }
         }
     }
 
     private fun startCamera() {
+        // zvuk načítať vopred, inak sa prvý zvuk spúšte môže stratiť alebo oneskoriť
+        if (sound == null) sound = ShutterSound(this).also { it.load() }
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
             try {
@@ -388,21 +520,34 @@ class SphereCaptureActivity : SimpleActivity() {
         }, ContextCompat.getMainExecutor(this))
     }
 
+    /** Viazanie kamery; zlyhanie (aj pri opakovaní alebo „Nová guľa") nesmie zhodiť appku. */
     private fun bindCamera() {
+        try {
+            bindCameraUseCases()
+        } catch (_: Exception) {
+            Toast.makeText(this, R.string.sfera_c_camera_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @androidx.annotation.OptIn(markerClass = [androidx.camera.camera2.interop.ExperimentalCamera2Interop::class])
+    private fun bindCameraUseCases() {
         val p = provider ?: return
         if (isDestroyed) return
+        camera?.cameraInfo?.cameraState?.removeObserver(cameraStateObserver)
         p.unbindAll()
         binding.spherePreview.scaleType = PreviewView.ScaleType.FIT_CENTER
         binding.spherePreview.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-        val pv = Preview.Builder()
+        val pvb = Preview.Builder()
             .setResolutionSelector(
                 ResolutionSelector.Builder()
                     .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
                     .build()
             )
-            .build()
+        // výsledky snímania: expozičný čas a objektív aktívny pri priblížení 1,0
+        Camera2Interop.Extender(pvb).setSessionCaptureCallback(resultCallback)
+        val pv = pvb.build()
         pv.surfaceProvider = binding.spherePreview.surfaceProvider
-        val ic = ImageCapture.Builder()
+        val icb = ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
             .setJpegQuality(95)
             .setTargetRotation(Surface.ROTATION_0)
@@ -416,13 +561,18 @@ class SphereCaptureActivity : SimpleActivity() {
                     )
                     .build()
             )
-            .build()
+        // diagnostika: výsledok samotného záberu (ohnisko, výrez, expozícia, ostrenie)
+        Camera2Interop.Extender(icb).setSessionCaptureCallback(stillCallback)
+        val ic = icb.build()
         preview = pv
         imageCapture = ic
         val cam = p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, pv, ic)
         camera = cam
+        // voľby Camera2 (zámok AE/AWB) prežijú odpojenie: nová guľa nesmie zdediť expozíciu predchádzajúcej
+        if (!exposureLocked) clearRequestOptions(cam)
         zoomInit = false
         streaming = false
+        cameraOpen = false
         // pri pomalom zariadení sa relácia kamery môže pokaziť (náhľad nedostal plochu včas) — znova viazať
         handler.postDelayed({
             if (!streaming && mode == Mode.CAPTURE && !isDestroyed && bindAttempts < 3 && frames.isEmpty()) {
@@ -432,12 +582,15 @@ class SphereCaptureActivity : SimpleActivity() {
         }, 9000)
         cam.cameraInfo.zoomState.removeObserver(zoomObserver)
         cam.cameraInfo.zoomState.observe(this, zoomObserver)
+        cam.cameraInfo.cameraState.removeObserver(cameraStateObserver)
+        cam.cameraInfo.cameraState.observe(this, cameraStateObserver)
         binding.spherePreview.previewStreamState.removeObserver(streamObserver)
         binding.spherePreview.previewStreamState.observe(this, streamObserver)
     }
 
     private fun unbindCamera() {
         camera?.cameraInfo?.zoomState?.removeObserver(zoomObserver)
+        camera?.cameraInfo?.cameraState?.removeObserver(cameraStateObserver)
         binding.spherePreview.previewStreamState.removeObserver(streamObserver)
         provider?.unbindAll()
         camera = null
@@ -456,76 +609,182 @@ class SphereCaptureActivity : SimpleActivity() {
     private fun onZoomReady(zs: ZoomState) {
         zoomInit = true
         minZoom = zs.minZoomRatio
-        readBaseFov()
-        val hasWide = minZoom < 0.95f
-        binding.sphereLensWide.visibility = if (hasWide) View.VISIBLE else View.GONE
-        binding.sphereLensMain.visibility = if (hasWide) View.VISIBLE else View.GONE
-        if (frames.isEmpty()) {
-            wideChosen = hasWide
-            applyLens(hasWide)
-        } else {
-            // po návrate do popredia: objektív ostáva, zoom sa len obnoví
-            camera?.cameraControl?.setZoomRatio(lens.zoomRatio.toFloat())
-            if (exposureLocked) setAeAwbLock(true)
-        }
+        maxZoom = zs.maxZoomRatio
+        readCameras()
+        refreshLenses()
+        if (frames.isEmpty()) selectLens(lensKey, remember = false)
         if (demo) handler.postDelayed({ demoFirstShot() }, 1500)
     }
 
-    /** Zorné pole hlavného objektívu z charakteristík kamery; záloha = odhad 24 mm ekvivalentu. */
-    @androidx.annotation.OptIn(markerClass = [androidx.camera.camera2.interop.ExperimentalCamera2Interop::class])
-    private fun readBaseFov() {
-        var fov = LensFov.ASSUMED
-        var src = "assumed"
-        try {
-            val info = Camera2CameraInfo.from(camera!!.cameraInfo)
-            val focal = info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)
-                ?.firstOrNull()
-            val size = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)
-            val pix = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)
-            val act = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
-            if (focal != null && size != null) {
-                var w = size.width.toDouble()
-                var h = size.height.toDouble()
-                if (pix != null && act != null && pix.width > 0 && pix.height > 0) {
-                    w *= act.width().toDouble() / pix.width
-                    h *= act.height().toDouble() / pix.height
-                }
-                LensFov.fromSensor(focal.toDouble(), w, h)?.let {
-                    fov = it
-                    src = "characteristics"
-                }
-            }
-        } catch (_: Throwable) {
+    // ---------------------------------------------------------------- objektívy a priblíženie
+
+    /** Kamera sa (znova) otvorila, napr. po návrate z pozadia: znova nastaviť priblíženie a zámky. */
+    private fun onCameraState(s: CameraState) {
+        val open = s.type == CameraState.Type.OPEN
+        if (open && !cameraOpen) {
+            handler.removeCallbacks(relockRunnable)
+            if (exposureLocked) setAeAwbLock(false) // zamkne sa znova, až sa expozícia ustáli
+            // CameraX pri odpojení zruší aj zámok ostrenia: obnoví sa spolu s expozíciou
+            applyZoom(gate.cameraOpened(exposureLocked || focusLocked))
+        } else if (!open) {
+            // zatvorená (alebo ešte neotvorená) kamera: nefotí sa, kým sa neotvorí a nepotvrdí priblíženie a zámky
+            handler.removeCallbacks(relockRunnable)
+            gate.cameraClosed()
         }
-        baseFov = fov
-        baseSource = src
+        cameraOpen = open
     }
 
-    private fun applyLens(wide: Boolean) {
-        wideChosen = wide
-        val zoom = if (wide && minZoom < 0.95f) minZoom else 1f
-        camera?.cameraControl?.setZoomRatio(zoom)
-        val fov = LensFov.withZoom(baseFov, zoom.toDouble())
-        binding.sphereGuide.setFov(fov.hDeg, fov.vDeg)
-        lens = SphereLens(zoom.toDouble(), fov.hDeg, fov.vDeg, 0, 0, baseSource)
-        // hľadanie rozloženia cieľov je pomalé: mimo hlavného vlákna
-        targetsReady = false
-        val cached = TargetCache.cached(fov.hDeg, fov.vDeg)
-        if (cached != null) {
-            guide.setFov(fov.hDeg, fov.vDeg, cached)
-            targetsReady = true
+    /** Ručná spúšť, keď sa priblíženie nepodarilo nastaviť: skúsi sa znova (inak by snímanie stálo). */
+    private fun retryStalledZoom() {
+        if (!cameraOpen || !gate.stalled) return
+        Toast.makeText(this, R.string.sfera_c_lens_retry, Toast.LENGTH_SHORT).show()
+        applyZoom(gate.retry())
+    }
+
+    private fun applyZoom(token: Int) {
+        val c = camera ?: return
+        val f = c.cameraControl.setZoomRatio(gate.zoom.toFloat())
+        f.addListener({
+            val ok = try {
+                f.get()
+                true
+            } catch (_: Exception) {
+                false
+            }
+            onZoomApplied(token, ok)
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun onZoomApplied(token: Int, ok: Boolean) {
+        if (isDestroyed || !gate.isCurrent(token)) return
+        gate.zoomResult(token, ok)
+        if (ok) {
+            if (gate.relockPending) handler.postDelayed(relockRunnable, RELOCK_SETTLE_MS)
+            return
+        }
+        if (!cameraOpen) return // kamera je zatvorená: priblíženie sa nastaví znova, keď sa otvorí
+        if (gate.zoomFailed()) {
+            handler.postDelayed({ if (gate.isCurrent(token)) applyZoom(gate.requestZoom(gate.zoom)) }, ZOOM_RETRY_MS)
+        } else if (frames.isEmpty() && lensKey != SphereLenses.KEY_MAIN) {
+            // záloha: hlavný objektív (selectLens začne s čerstvými pokusmi)
+            Toast.makeText(this, R.string.sfera_c_lens_failed, Toast.LENGTH_SHORT).show()
+            selectLens(SphereLenses.KEY_MAIN, remember = false)
         } else {
-            targetWorker.execute {
-                val t = TargetCache.get(fov.hDeg, fov.vDeg)
-                runOnUiThread {
-                    if (!isDestroyed && frames.isEmpty() && lens.hFovDeg == fov.hDeg && lens.vFovDeg == fov.vDeg) {
-                        guide.setFov(fov.hDeg, fov.vDeg, t)
-                        targetsReady = true
-                        updateUi()
-                    }
-                }
+            Toast.makeText(this, R.string.sfera_c_lens_failed_retry, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun relockExposure() {
+        if (isDestroyed || !gate.relockPending || !gate.zoomConfirmed) return
+        if (exposureLocked) exposureLocked = setAeAwbLock(true)
+        if (focusLocked) lockFocus()
+        gate.relocked()
+    }
+
+    /** Vlákno kamery: expozičný čas a (raz) objektív aktívny pri priblížení 1,0. */
+    private fun onCaptureResult(r: CaptureResult) {
+        lastPreviewResult = r
+        r.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.let { exposureNs = it }
+        if (at1xFocalMm != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val zoom = r.get(CaptureResult.CONTROL_ZOOM_RATIO) ?: return
+        if (abs(zoom - 1f) > CameraGate.ZOOM_TOLERANCE) return
+        val focal = r.get(CaptureResult.LENS_FOCAL_LENGTH) ?: return
+        at1xPhysicalId = r.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID)
+        at1xFocalMm = focal.toDouble()
+        runOnUiThread { onBaseFromResult() }
+    }
+
+    private fun onBaseFromResult() {
+        if (isDestroyed || !zoomInit || frames.isNotEmpty()) return
+        val before = baseFov
+        refreshLenses()
+        if (before != baseFov) selectLens(lensKey, remember = false) else updateUi()
+    }
+
+    /** Zorné pole pri 1,0 (aktívny objektív → ohnisko z výsledku → charakteristiky → odhad) a čipy objektívov. */
+    private fun refreshLenses() {
+        val b = SphereLenses.resolveBase(at1xPhysicalId, at1xFocalMm, logicalCam, backCams)
+        baseFov = b.fov
+        baseSource = b.source
+        chips = SphereLenses.chips(minZoom.toDouble(), maxZoom.toDouble(), baseFov, backCams)
+    }
+
+    /** Zadné kamery (logická, jej fyzické objektívy a samostatné) s ohniskom a rozmerom snímača. */
+    @androidx.annotation.OptIn(markerClass = [androidx.camera.camera2.interop.ExperimentalCamera2Interop::class])
+    private fun readCameras() {
+        val cm = getSystemService(CameraManager::class.java) ?: return
+        val cam = camera ?: return
+        val logicalId = try {
+            Camera2CameraInfo.from(cam.cameraInfo).cameraId
+        } catch (_: Exception) {
+            null
+        }
+        val physical = HashSet<String>()
+        if (logicalId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                physical.addAll(cm.getCameraCharacteristics(logicalId).physicalCameraIds)
+            } catch (ignored: Exception) {
             }
         }
+        val ids = LinkedHashSet<String>()
+        try {
+            ids.addAll(cm.cameraIdList)
+        } catch (ignored: Exception) {
+        }
+        ids.addAll(physical)
+        backCams = ids.mapNotNull { camSpec(cm, it, it in physical) }
+        logicalCam = backCams.firstOrNull { it.id == logicalId }
+        cameraId = logicalId
+    }
+
+    private fun camSpec(cm: CameraManager, id: String, physicalOfBack: Boolean): CamSpec? = try {
+        val ch = cm.getCameraCharacteristics(id)
+        val facing = ch.get(CameraCharacteristics.LENS_FACING)
+        val back = facing == CameraMetadata.LENS_FACING_BACK || (facing == null && physicalOfBack)
+        val focal = ch.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
+        val size = ch.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)
+        if (!back || focal == null || size == null) null else {
+            val pix = ch.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)
+            val act = ch.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
+            var w = size.width.toDouble()
+            var h = size.height.toDouble()
+            if (pix != null && act != null && pix.width > 0 && pix.height > 0) {
+                w *= act.width().toDouble() / pix.width
+                h *= act.height().toDouble() / pix.height
+            }
+            val caps = ch.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+            val logical = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                caps?.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA) == true
+            CamSpec(id, focal.toDouble(), w, h, logical)
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Výber objektívu (pred prvým záberom); `remember` = voľba používateľa sa uloží. */
+    private fun selectLens(key: String, remember: Boolean) {
+        if (chips.isEmpty()) return
+        val chip = SphereLenses.pick(chips, key)
+        lensKey = chip.key
+        if (remember) prefs().edit().putString(PREF_LENS, chip.key).apply()
+        applyZoom(gate.selectZoom(chip.zoom))
+        applyPlan(chip)
+    }
+
+    private fun selectDensity(d: SphereDensity) {
+        if (frames.isNotEmpty()) return
+        density = d
+        prefs().edit().putString(PREF_DENSITY, d.name).apply()
+        chips.firstOrNull { it.key == lensKey }?.let { applyPlan(it) }
+    }
+
+    /** Zorné pole a body navádzania pre zvolený objektív a hustotu (pevné rady, výpočet je okamžitý). */
+    private fun applyPlan(chip: LensChip) {
+        val fov = chip.fov
+        binding.sphereGuide.setFov(fov.hDeg, fov.vDeg)
+        lens = SphereLens(chip.zoom, fov.hDeg, fov.vDeg, 0, 0, baseSource)
+        guide.setFov(fov.hDeg, fov.vDeg, TargetCache.get(fov.hDeg, fov.vDeg, density))
+        targetsReady = true
         updateUi()
     }
 
@@ -533,11 +792,15 @@ class SphereCaptureActivity : SimpleActivity() {
 
     private fun onOrientation(r: Mat3, speed: Double) {
         curR = r
+        guide.exposureS = exposureNs.takeIf { it > 0 }?.let { it / NS_PER_S }
         val st = guide.update(r, speed, SystemClock.elapsedRealtime())
         lastState = st
         binding.sphereGuide.update(r, st)
         updateHint(st)
-        if (st.shouldCapture && !busy && mode == Mode.CAPTURE) capture(st.nearest)
+        if (st.shouldCapture && !busy && mode == Mode.CAPTURE) {
+            // kým kamera nepotvrdí zvolené priblíženie (napr. po návrate z pozadia), nefotí sa
+            if (gate.ready) capture(st.nearest) else guide.abortCapture()
+        }
     }
 
     private fun capture(target: Int) {
@@ -547,13 +810,16 @@ class SphereCaptureActivity : SimpleActivity() {
         val dir = ensureSessionDir()
         val file = File(dir, "f_%03d.jpg".format(frames.size))
         var shutterR = curR
-        guide.onCaptureStarted(shutterR)
+        lastStillResult = null
+        previewAtShutter = lastPreviewResult
+        guide.onCaptureStarted(shutterR, SystemClock.elapsedRealtime())
         val options = ImageCapture.OutputFileOptions.Builder(file).build()
         ic.takePicture(options, ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
             override fun onCaptureStarted() {
                 // okamih spúšte: natočenie sa uloží k záberu
                 shutterR = curR
-                guide.onCaptureStarted(shutterR)
+                previewAtShutter = lastPreviewResult
+                guide.onCaptureStarted(shutterR, SystemClock.elapsedRealtime())
                 feedback()
             }
 
@@ -571,17 +837,29 @@ class SphereCaptureActivity : SimpleActivity() {
         })
     }
 
+    /** Potvrdenie záberu: zvuk podľa telefónu a voľby; bez zvuku hmatovo (CONFIRM) a bliknutím krúžku. */
     private fun feedback() {
         try {
-            binding.sphereGuide.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             if (sound == null) sound = ShutterSound(this)
-            sound?.play()
+            val v = binding.sphereGuide
+            if (sound?.play(soundOn) == true) {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            } else {
+                val haptic = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    HapticFeedbackConstants.CONFIRM
+                } else {
+                    HapticFeedbackConstants.VIRTUAL_KEY
+                }
+                v.performHapticFeedback(haptic)
+                v.flash()
+            }
         } catch (_: Throwable) {
         }
     }
 
     private fun onFrameSaved(file: File, target: Int, shutterR: Mat3) {
-        val moved = guide.onCaptureFinished(curR)
+        // pohyb len počas expozície (od spustenia), nie počas kódovania a zápisu JPEG
+        val moved = guide.onCaptureFinished(curR, SystemClock.elapsedRealtime())
         if (moved > CaptureGuide.MAX_MOVE_DEG) {
             file.delete()
             busy = false
@@ -594,6 +872,7 @@ class SphereCaptureActivity : SimpleActivity() {
         if (first) {
             val (w, h) = readImageSize(file)
             lens = lens.copy(imageWidth = w, imageHeight = h)
+            if (w > 0) guide.imageWidthPx = w
             headingDeg = orientation?.compassHeadingDeg()
             startedMs = System.currentTimeMillis()
             guide.setFirstFrame(shutterR)
@@ -602,7 +881,9 @@ class SphereCaptureActivity : SimpleActivity() {
         } else {
             guide.markCaptured(target)
         }
-        frames.add(SphereFrame(file.name, frameTarget, System.currentTimeMillis(), shutterR, moved))
+        val shot = SphereShotReader.read(lastStillResult, SphereShotReader.SOURCE_STILL)
+            ?: SphereShotReader.read(previewAtShutter, SphereShotReader.SOURCE_PREVIEW)
+        frames.add(SphereFrame(file.name, frameTarget, System.currentTimeMillis(), shutterR, moved, shot))
         saveSession(false)
         addThumb(file, shutterR)
         busy = false
@@ -645,25 +926,64 @@ class SphereCaptureActivity : SimpleActivity() {
                 frames = frames.toList(),
                 startedMs = startedMs,
                 finished = finished,
+                camera = cameraDiag(),
             ).save(d)
         } catch (e: Throwable) {
             Toast.makeText(this, R.string.sfera_c_save_failed, Toast.LENGTH_SHORT).show()
         }
     }
 
+    /** Diagnostika fotoaparátu do relácie; zlyhanie nesmie ovplyvniť snímanie. */
+    private fun cameraDiag() = try {
+        SphereLenses.cameraDiag(cameraId, backCams, lensKey, lens.zoomRatio, density.name, guide.total)
+    } catch (_: Exception) {
+        null
+    }
+
     private fun lockExposure() {
         if (!binding.sphereLockExposure.isChecked) return
         exposureLocked = setAeAwbLock(true)
+        lockFocus()
+    }
+
+    /**
+     * Zámok ostrenia v strede záberu (len AF, bez automatického zrušenia), aby sa ostrosť a ohnisko medzi
+     * zábermi nemenili. Ak to kamera nevie alebo zlyhá, sníma sa ďalej bez neho.
+     */
+    private fun lockFocus() {
+        val c = camera ?: return
+        try {
+            val point = SurfaceOrientedMeteringPointFactory(1f, 1f).createPoint(CENTER, CENTER)
+            val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF).disableAutoCancel().build()
+            if (!c.cameraInfo.isFocusMeteringSupported(action)) return
+            c.cameraControl.startFocusAndMetering(action)
+            focusLocked = true
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun unlockFocus() {
+        if (!focusLocked) return
+        focusLocked = false
+        try {
+            camera?.cameraControl?.cancelFocusAndMetering()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun unlockExposure() {
+        unlockFocus()
+        if (!exposureLocked) return
+        camera?.let { clearRequestOptions(it) }
+        exposureLocked = false
     }
 
     @androidx.annotation.OptIn(markerClass = [androidx.camera.camera2.interop.ExperimentalCamera2Interop::class])
-    private fun unlockExposure() {
-        if (!exposureLocked) return
+    private fun clearRequestOptions(c: Camera) {
         try {
-            camera?.let { Camera2CameraControl.from(it.cameraControl).clearCaptureRequestOptions() }
+            Camera2CameraControl.from(c.cameraControl).clearCaptureRequestOptions()
         } catch (_: Throwable) {
         }
-        exposureLocked = false
     }
 
     @androidx.annotation.OptIn(markerClass = [androidx.camera.camera2.interop.ExperimentalCamera2Interop::class])
@@ -730,9 +1050,32 @@ class SphereCaptureActivity : SimpleActivity() {
         binding.sphereDone.alpha = if (frames.size >= 2) 1f else 0.35f
         binding.sphereMore.visibility = if (started) View.GONE else View.VISIBLE
         binding.sphereLockExposure.isEnabled = !started
-        val wideSelected = wideChosen && minZoom < 0.95f
-        styleChip(binding.sphereLensWide, wideSelected, !started)
-        styleChip(binding.sphereLensMain, !wideSelected, !started)
+        for ((v, key) in lensViews()) {
+            val chip = chips.firstOrNull { it.key == key }
+            v.visibility = if (chip == null) View.GONE else View.VISIBLE
+            if (chip != null) {
+                v.text = chip.label
+                styleChip(v, key == lensKey, !started)
+            }
+        }
+        styleChip(binding.sphereDensityStandard, density == SphereDensity.STANDARD, !started)
+        styleChip(binding.sphereDensityDetailed, density == SphereDensity.DETAILED, !started)
+        updatePlanInfo()
+    }
+
+    /** „35 bodov · asi 2 min"; pri priblížení 2× a viac zvýraznené, lebo bodov je vyše sto. */
+    private fun updatePlanInfo() {
+        val tv = binding.spherePlanInfo
+        val n = guide.total
+        if (!targetsReady || n == 0) {
+            tv.visibility = View.INVISIBLE
+            return
+        }
+        val long = lens.zoomRatio >= LONG_ZOOM
+        val res = if (long) R.string.sfera_c_plan_long else R.string.sfera_c_plan
+        tv.text = getString(res, n, SphereLenses.estimateMinutes(n))
+        tv.setTextColor(if (long) Color.parseColor(LONG_COLOR) else Color.WHITE)
+        tv.visibility = View.VISIBLE
     }
 
     private fun styleChip(v: android.widget.TextView, selected: Boolean, enabled: Boolean) {
@@ -965,7 +1308,9 @@ class SphereCaptureActivity : SimpleActivity() {
         sessionDir = null
         resultDir = null
         headingDeg = null
+        unlockExposure() // zruší aj zámok ostrenia; voľby kamery sa vyčistia aj pri bindCamera
         exposureLocked = false
+        focusLocked = false
         busy = false
         lastState = null
         thumbShownFor = null
@@ -987,39 +1332,52 @@ class SphereCaptureActivity : SimpleActivity() {
             val size = dirs.sumOf { SphereStore.sizeOf(it) }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                val b = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(R.string.sfera_c_sources_title)
-                if (dirs.isEmpty()) {
-                    b.setMessage(R.string.sfera_c_sources_empty)
+                val msg = if (dirs.isEmpty()) {
+                    getString(R.string.sfera_c_sources_empty)
                 } else {
-                    b.setMessage(getString(R.string.sfera_c_sources_message, dirs.size, size.formatSize()))
-                    b.setPositiveButton(R.string.sfera_c_sources_delete_all) { _, _ -> confirmDeleteSources(size) }
+                    getString(R.string.sfera_c_sources_message, dirs.size, size.formatSize())
                 }
-                b.setNegativeButton(R.string.sfera_c_sources_close, null).show()
+                showSferaDialog(R.string.sfera_c_sources_title, msg) {
+                    if (dirs.isNotEmpty()) {
+                        setPositiveButton(R.string.sfera_c_sources_delete_all) { _, _ -> confirmDeleteSources(size) }
+                    }
+                    setNegativeButton(R.string.sfera_c_sources_close, null)
+                }
             }
         }
     }
 
     private fun confirmDeleteSources(size: Long) {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setMessage(getString(R.string.sfera_c_sources_confirm, size.formatSize()))
-            .setPositiveButton(R.string.sfera_c_yes) { _, _ ->
+        showSferaDialog(0, getString(R.string.sfera_c_sources_confirm, size.formatSize())) {
+            setPositiveButton(R.string.sfera_c_yes) { _, _ ->
                 val keep = HashSet<String>()
                 sessionDir?.let { keep.add(it.absolutePath) }
                 (SphereStitchService.state as? SphereStitchService.State.Running)
                     ?.let { keep.add(File(it.dir).absolutePath) }
+                val ctx = this@SphereCaptureActivity
                 worker.execute {
-                    SphereStore.deleteAll(this, keep)
-                    runOnUiThread { Toast.makeText(this, R.string.sfera_c_sources_deleted, Toast.LENGTH_SHORT).show() }
+                    SphereStore.deleteAll(ctx, keep)
+                    runOnUiThread { Toast.makeText(ctx, R.string.sfera_c_sources_deleted, Toast.LENGTH_SHORT).show() }
                 }
             }
-            .setNegativeButton(R.string.sfera_c_no, null)
-            .show()
+            setNegativeButton(R.string.sfera_c_no, null)
+        }
     }
 
     companion object {
         const val EXTRA_SHOW_RESULT = "show_result"
         private const val PREFS = "galeria_sfera"
-        private const val PREF_TIPS = "tips_shown"
+        private const val PREF_TIPS = "tips_shown_2" // nová rada o otáčaní okolo jedného miesta
+        private const val PREF_SOUND_OFF = "sound_off"
         private const val PREF_NOTIF_ASKED = "notif_asked"
+        private const val PREF_LENS = "lens"
+        private const val PREF_DENSITY = "density"
+        private const val RELOCK_SETTLE_MS = 1000L
+        private const val ZOOM_RETRY_MS = 300L
+        private const val NS_PER_S = 1e9
+        private const val LONG_ZOOM = 1.95
+        private const val LONG_COLOR = "#FFFFC107"
+        private const val STITCH_WAIT_MS = 200L
+        private const val CENTER = 0.5f
     }
 }

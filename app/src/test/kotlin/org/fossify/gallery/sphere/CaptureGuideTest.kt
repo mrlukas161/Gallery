@@ -139,9 +139,9 @@ class CaptureGuideTest {
         val i = g.remaining.first()
         val r = poseOf(g, i)
         assertEquals(1, hold(g, r, 0.0, 600))
-        g.onCaptureStarted(r)
+        g.onCaptureStarted(r, 700L)
         assertEquals(0, hold(g, r, 0.0, 2000, from = 1000L))
-        val moved = g.onCaptureFinished(r)
+        val moved = g.onCaptureFinished(r, 3100L)
         assertEquals(0.0, moved, 1e-6)
         g.abortCapture()
         assertEquals(1, hold(g, r, 0.0, 600, from = 5000L)) // po ukončení znova (cieľ nebol označený)
@@ -151,11 +151,79 @@ class CaptureGuideTest {
     fun movedDuringCaptureIsReported() {
         val g = guideWithFirst()
         val r = poseOf(g, g.remaining.first())
-        g.onCaptureStarted(r)
+        g.onCaptureStarted(r, 0L)
         val r2 = r * Mat3.axisAngleDeg(doubleArrayOf(0.0, 1.0, 0.0), 3.0)
-        val moved = g.onCaptureFinished(r2)
+        val moved = g.onCaptureFinished(r2, 50L)
         assertEquals(3.0, moved, 0.01)
         assertTrue(moved > CaptureGuide.MAX_MOVE_DEG)
+    }
+
+    @Test
+    fun movementDuringExposureCountsEvenIfSavedLater() {
+        val g = guideWithFirst()
+        val r = poseOf(g, g.remaining.first())
+        g.exposureS = 1.0 / 30
+        g.onCaptureStarted(r, 1000L)
+        val r2 = r * Mat3.axisAngleDeg(doubleArrayOf(0.0, 1.0, 0.0), 3.0)
+        g.update(r2, 0.0, 1040L) // ešte počas expozície (33 ms + rezerva)
+        assertEquals(3.0, g.onCaptureFinished(r, 1800L), 0.01)
+    }
+
+    @Test
+    fun movementAfterExposureIsIgnored() {
+        // B3: pohyb počas kódovania a zápisu JPEG (po expozícii) nesmie zahodiť záber
+        val g = guideWithFirst()
+        val r = poseOf(g, g.remaining.first())
+        g.exposureS = 1.0 / 30
+        g.onCaptureStarted(r, 1000L)
+        g.update(r, 0.0, 1020L)
+        val r2 = r * Mat3.axisAngleDeg(doubleArrayOf(0.0, 1.0, 0.0), 5.0)
+        g.update(r2, 0.5, 1300L)
+        assertEquals(0.0, g.onCaptureFinished(r2, 1600L), 1e-6)
+        // neznámy expozičný čas: meria sa predvolené okno
+        g.exposureS = null
+        g.onCaptureStarted(r, 5000L)
+        g.update(r2, 0.0, 5000L + CaptureGuide.DEFAULT_EXPOSURE_MS.toLong())
+        assertEquals(5.0, g.onCaptureFinished(r2, 6000L), 0.01)
+    }
+
+    // ---- prah pokoja (B7) ----
+
+    @Test
+    fun stillThresholdFollowsExposure() {
+        val g = guideWithFirst()
+        assertEquals(CaptureGuide.DEFAULT_STILL_RAD_S, g.steadiness.threshold(0L), 1e-9)
+        // 1/30 s pri 1×: 2 px rozmazania pri 3000 px na 58,9° ≈ 0,021 rad/s (dnes 0,15 ≈ 15 px)
+        g.exposureS = 1.0 / 30
+        val t = g.steadiness.threshold(0L)
+        val blurPx = t * (1.0 / 30) * 3000 / Math.toRadians(fovH)
+        assertEquals(CaptureGuide.MAX_BLUR_PX, blurPx, 0.01)
+        // veľmi krátka expozícia: nie voľnejšie než pôvodný prah
+        g.exposureS = 1.0 / 2000
+        assertEquals(CaptureGuide.STILL_RAD_S, g.steadiness.threshold(0L), 1e-9)
+        // veľmi dlhá: nie prísnejšie, než sa dá v ruke udržať
+        g.exposureS = 0.5
+        assertEquals(CaptureGuide.MIN_STILL_RAD_S, g.steadiness.threshold(0L), 1e-9)
+    }
+
+    @Test
+    fun stillThresholdRelaxesAfterLongWait() {
+        val g = guideWithFirst()
+        val base = g.steadiness.threshold(0L)
+        assertEquals(base, g.steadiness.threshold(CaptureGuide.RELAX_AFTER_MS), 1e-9)
+        val mid = g.steadiness.threshold(CaptureGuide.RELAX_AFTER_MS + 1500L)
+        assertEquals((base + CaptureGuide.STILL_RAD_S) / 2, mid, 1e-9)
+        assertEquals(CaptureGuide.STILL_RAD_S, g.steadiness.threshold(60_000L), 1e-9)
+    }
+
+    @Test
+    fun slightShakeWaitsThenStillCaptures() {
+        // 0,1 rad/s: dnes by stačilo (prah 0,15), teraz treba stáť pokojnejšie — po 3 s čakania sa prah uvoľní
+        val g = guideWithFirst()
+        val r = poseOf(g, g.remaining.first())
+        assertEquals(0, hold(g, r, 0.1, 2900))
+        assertEquals(GuideHint.SLOWER, g.update(r, 0.1, 2950).hint)
+        assertEquals(1, hold(g, r, 0.1, 4000, from = 3000L))
     }
 
     @Test
@@ -211,7 +279,7 @@ class CaptureGuideTest {
         while (!g.isComplete && now < 900_000L) {
             val busy = now < busyUntil
             if (!busy && pendingTarget >= 0) {
-                val moved = g.onCaptureFinished(slewer.r)
+                val moved = g.onCaptureFinished(slewer.r, now)
                 assertTrue(moved <= CaptureGuide.MAX_MOVE_DEG)
                 g.markCaptured(pendingTarget)
                 captures++
@@ -222,7 +290,7 @@ class CaptureGuideTest {
             val speed = slewer.step(target, dt / 1000.0)
             val s = g.update(slewer.r, speed, now)
             if (s.shouldCapture && !busy) {
-                g.onCaptureStarted(slewer.r)
+                g.onCaptureStarted(slewer.r, now)
                 busyUntil = now + 300
                 pendingTarget = s.nearest
             }

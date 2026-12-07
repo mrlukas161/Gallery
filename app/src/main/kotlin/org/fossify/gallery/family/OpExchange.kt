@@ -18,9 +18,13 @@ internal class OpExchange(private val db: FamilyDatabase) {
 
     // vlastné opy s lamport > since, najviac `limit` (opy s rovnakým lamport sa nedelia)
     fun ownOpsSince(selfId: String, since: Long, limit: Int): Batch {
-        // F3 tu doplní snapshot Ľudí po spárovaní a čerstvé odtlačky osôb
+        // F3 tu doplní snapshot Ľudí po spárovaní a čerstvé odtlačky osôb (aj migráciu osôb spred 0.68)
         FamilyHandlers.beforeOwnOps()
-        val (ops, more) = LamportClock.page(db.opDao().getOpsSince(selfId, since), since, limit)
+        // osoby spred 0.68 bez tváre z povoleného priečinka: ich staré operácie neodídu (ani pri novom spárovaní);
+        // kým migrácia nedobehla, neodíde nič
+        val legacy = LegacyPublish.load(db.metaDao()) ?: return Batch(emptyList(), false)
+        val own = db.opDao().getOpsSince(selfId, since).mapNotNull { legacy.outgoing(it) }
+        val (ops, more) = LamportClock.page(own, since, limit)
         return Batch(ops, more)
     }
 

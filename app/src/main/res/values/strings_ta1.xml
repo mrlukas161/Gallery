@@ -18,10 +18,10 @@
     <!-- %1$s = názvy obnovených databáz -->
     <string name="ta1_restored_notice">Databáza bola obnovená zo zálohy (%1$s). Pôvodný súbor ostal uložený.</string>
 
-    <!-- A3: Nastavenia → automatická záloha; %1$s = dátum a čas -->
+    <!-- A3: Nastavenia → automatická záloha; %1$s = dátum a čas (pri „on_never“ a „done“ cesta k priečinku záloh) -->
     <string name="ta1_auto_backup_title">Automatická záloha osôb</string>
     <string name="ta1_auto_backup_on_last">Zapnutá, posledná záloha %1$s</string>
-    <string name="ta1_auto_backup_on_never">Zapnutá, raz týždenne pri nabíjaní do Documents/Galeria+/zalohy. Zatiaľ žiadna záloha.</string>
+    <string name="ta1_auto_backup_on_never">Zapnutá, raz týždenne pri nabíjaní do %1$s. Zatiaľ žiadna záloha.</string>
     <string name="ta1_auto_backup_off">Vypnutá</string>
     <!-- %1$d = počet tvárí, ktoré sa nedostali do zálohy -->
     <string name="ta1_auto_backup_omitted">· vynechané tváre: %1$d</string>
@@ -29,7 +29,7 @@
     <string name="ta1_auto_backup_enable">Zapnúť</string>
     <string name="ta1_auto_backup_disable">Vypnúť</string>
     <string name="ta1_auto_backup_now">Zálohovať teraz</string>
-    <string name="ta1_auto_backup_done">Záloha je v priečinku Documents/Galeria+/zalohy. Ponechávajú sa 4 posledné.</string>
+    <string name="ta1_auto_backup_done">Záloha je v priečinku %1$s. Ponechávajú sa 4 posledné.</string>
     <string name="ta1_restore_auto_title">Obnoviť zo zálohy</string>
     <string name="ta1_restore_auto_summary">Vyber automatickú zálohu. Chýbajúce osoby, mená a priradenia sa doplnia, nič sa neprepíše ani neodstráni.</string>
     <string name="ta1_restore_auto_none">Automatická záloha sa nenašla. Vyber súbor zálohy ručne.</string>

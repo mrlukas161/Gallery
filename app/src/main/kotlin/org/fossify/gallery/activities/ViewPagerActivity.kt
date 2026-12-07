@@ -209,6 +209,9 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private var mPos = -1
     private var mShowAll = false
     private var mRestricted = false
+
+    // uzavretý zoznam fotiek prevzatý z PathTransfer.forViewer pri vytvorení (initContinue ho použije)
+    private var mViewerPaths: List<String>? = null
     private var mIsSlideshowActive = false
     private var mPrevHashcode = 0
 
@@ -246,6 +249,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
 
         window.decorView.setBackgroundColor(getProperBackgroundColor())
         (MediaActivity.mMedia.clone() as ArrayList<ThumbnailItem>).filterIsInstanceTo(mMediaFiles, Medium::class.java)
+        mViewerPaths = org.fossify.gallery.helpers.PathTransfer.takeForViewer()
 
         requestMediaPermissions {
             initViewPager(
@@ -518,6 +522,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             newIntent.putExtra(PORTRAIT_PATH, mPath)
             newIntent.putExtra(PATH, "${mPath.getParentPath().getParentPath()}/${mPath.getFilenameFromPath()}")
 
+            org.fossify.gallery.helpers.PathTransfer.forViewer = mViewerPaths
             startActivity(newIntent)
             finish()
             return
@@ -548,7 +553,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     // alebo skrytého priečinka: takú zo zoznamu vyradí; ak je to práve otváraná fotka zo zamknutého
     // priečinka, vyžiada PIN (po odomknutí sa ukáže len ona), inak prehliadač zavrie.
     private fun continueWithoutAuthentication() {
-        val restricted = org.fossify.gallery.helpers.PathTransfer.forViewer
+        val restricted = mViewerPaths
         if (restricted.isNullOrEmpty()) {
             initContinue()
             return
@@ -564,13 +569,13 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 if (isDestroyed || isFinishing) return@runOnUiThread
                 when {
                     pathVisible -> {
-                        org.fossify.gallery.helpers.PathTransfer.forViewer = kept
+                        mViewerPaths = kept
                         initContinue()
                     }
 
                     lockedFolder != null -> handleLockedFolderOpening(lockedFolder) { success ->
                         if (success) {
-                            org.fossify.gallery.helpers.PathTransfer.forViewer = listOf(path)
+                            mViewerPaths = listOf(path)
                             initContinue()
                         } else {
                             finish()
@@ -605,8 +610,8 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
 
         // Galéria+: uzavretý set fotiek (Ľudia/hľadanie/mapový cluster) — swipe ostane len v ňom,
         // nepreberá celý priečinok. Štandardné akcie (vlastnosti/zdieľať/mapa…) ostávajú.
-        val restrictPaths = org.fossify.gallery.helpers.PathTransfer.forViewer
-        org.fossify.gallery.helpers.PathTransfer.forViewer = null
+        val restrictPaths = mViewerPaths
+        mViewerPaths = null
         if (!restrictPaths.isNullOrEmpty()) {
             mRestricted = true
             mShowAll = false

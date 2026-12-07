@@ -82,12 +82,13 @@ object AutoBackupHealth {
     }
 
     // Rotácia: ako AutoBackupNames.toRotate (KEEP najnovších z každého druhu), ale súbory najnovšej
-    // zálohy, ktorá nie je podozrivá (zdravá alebo bez metadát), sa nezmažú nikdy.
+    // zdravej zálohy sa nezmažú nikdy; a ak je novšia záloha bez metadát (nečitateľná), ani tá.
     fun toRotate(names: Collection<String>, metas: Map<String, Meta>, keep: Int = AutoBackupNames.KEEP): List<String> {
-        val protectedStamp = names.mapNotNull { AutoBackupNames.stampOf(it) }.distinct()
-            .filter { metas[it]?.healthy != false }
-            .maxOrNull()
-        return AutoBackupNames.toRotate(names, keep).filter { AutoBackupNames.stampOf(it) != protectedStamp }
+        val stamps = names.mapNotNull { AutoBackupNames.stampOf(it) }.distinct()
+        val healthy = stamps.filter { metas[it]?.healthy == true }.maxOrNull()
+        val unknown = stamps.filter { it !in metas }.maxOrNull()?.takeIf { healthy == null || it > healthy }
+        val protectedStamps = setOfNotNull(healthy, unknown)
+        return AutoBackupNames.toRotate(names, keep).filter { AutoBackupNames.stampOf(it) !in protectedStamps }
     }
 
     // ponuka pri obnove po poškodení

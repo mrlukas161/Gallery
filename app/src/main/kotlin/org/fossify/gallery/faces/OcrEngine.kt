@@ -7,7 +7,11 @@ import java.io.File
 
 // Tesseract OCR (slovenčina – pokrýva aj anglické znaky/čísla). FOSS, offline.
 class OcrEngine(context: Context) {
-    private val tess = TessBaseAPI()
+    private val tess = run {
+        // OpenMP na 1 vlákno ešte pred prvým načítaním natívnej knižnice Tesseractu
+        OcrThreads.limit()
+        TessBaseAPI()
+    }
     private var ready = false
 
     init {

@@ -21,6 +21,15 @@ object PublishRules {
     fun removedMembers(known: Set<String>, current: Set<String>, removedBefore: Set<String>): Set<String> =
         (removedBefore + (known - current)) - current
 
+    // Kto v skupine bol: členovia z vlastných GroupSet a z APLIKOVANÝCH GroupSet druhého telefónu. Odložený GroupSet
+    // (napr. člen čaká na návrh rovnakého mena) sa nepočíta — jeho členovia tu v skupine ešte neboli, takže ich
+    // nikto neodobral; inak by ich pri aplikovaní potichu vynechal (GroupRules.set).
+    fun knownMembers(groupSets: List<OpEntity>, groupName: String, ownDeviceId: String): Set<String> =
+        groupSets.filter { it.deviceId == ownDeviceId || it.appliedAt != null }
+            .mapNotNull { OpCodec.decode(it.type, it.payloadJson) as? GroupSet }
+            .filter { it.name == groupName }
+            .flatMapTo(HashSet()) { it.memberUuids }
+
     // zoznam UUID v tabuľke meta (oddelené čiarkou; UUID čiarku neobsahuje)
     fun encodeSet(values: Set<String>): String = values.sorted().joinToString(",")
 

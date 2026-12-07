@@ -12,6 +12,7 @@ import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.R
 import org.fossify.gallery.family.FamilyInbox
 import org.fossify.gallery.helpers.BackgroundPriority
+import org.fossify.gallery.helpers.IndexOrder
 import org.fossify.gallery.helpers.HeavyGate
 import org.fossify.gallery.helpers.HeavySlot
 import org.fossify.gallery.helpers.IdleCloser
@@ -63,8 +64,9 @@ object OcrIndexer {
 
                     // vylúčené a zamknuté priečinky sa nespracúvajú; ich staré riadky sa z indexu zmažú
                     val scope = IndexScope(appCtx)
-                    redoRotatedEmptyOnce(appCtx, dao)
-                    val processed = scope.keepAllowed(dao.getIndexedPaths()) { dao.deletePaths(it) }
+                    val allowed = scope.keepAllowed(dao.getIndexedPaths()) { dao.deletePaths(it) }
+                    // prepočet otočených prázdnych záznamov až po filtri povolených priečinkov
+                    val processed = OcrUprightRedo.processed(allowed, redoRotatedEmptyOnce(appCtx, dao, allowed))
                     val candidates = queryImages(appCtx).filter { it !in processed && scope.allows(it) }
                     // výsledky z prepojeného telefónu (F4) sa zapíšu hneď, fotka sa druhýkrát nespracúva
                     val todo = FamilyInbox.withoutSupplied(appCtx, candidates, FamilyInbox.OCR)
@@ -306,7 +308,7 @@ object OcrIndexer {
             context.contentResolver.query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 arrayOf(MediaStore.Images.Media.DATA),
-                null, null, null,
+                null, null, IndexOrder.NEWEST_FIRST,
             )?.use { cursor ->
                 val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
                 while (cursor.moveToNext()) {
@@ -328,17 +330,15 @@ object OcrIndexer {
     // Prázdne záznamy fotiek s EXIF otočením/zrkadlením sa zmažú → tento aj ďalšie behy ich spracujú znova.
     // Fotky bez otočenia by dali rovnaký výsledok, tie sa nechávajú. Verzia sa zapíše až po dokončení
     // (zastavenie uprostred → pokračuje sa pri ďalšom behu).
-    private fun redoRotatedEmptyOnce(context: Context, dao: OcrDao) {
+    private fun redoRotatedEmptyOnce(context: Context, dao: OcrDao, allowed: Set<String>): Set<String> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.getInt(KEY_UPRIGHT, 0) >= UPRIGHT_VERSION) return
-        val withText = dao.getAllForDocs().mapTo(HashSet()) { it.path }
-        val empty = dao.getIndexedPaths().filter { it !in withText }
-        val redo = ArrayList<String>()
-        for (path in empty) {
-            if (!isRunning) return
-            if (UprightDecoder.isTransformed(path)) redo.add(path)
-        }
-        redo.chunked(DELETE_CHUNK).forEach { dao.deletePaths(it) }
-        prefs.edit().putInt(KEY_UPRIGHT, UPRIGHT_VERSION).apply()
+        if (prefs.getInt(KEY_UPRIGHT, 0) >= UPRIGHT_VERSION) return emptySet()
+        // len cesty (nie texty) a len z povolených priečinkov; hlavičky sa čítajú po dávkach a hneď sa zmažú,
+        // takže zastavenie uprostred nič nestratí a pamäť nerastie s počtom dokladov
+        val result = OcrUprightRedo.run(
+            dao.getEmptyPaths(), allowed, DELETE_CHUNK, { isRunning }, UprightDecoder::isTransformed, dao::deletePaths,
+        )
+        if (result.complete) prefs.edit().putInt(KEY_UPRIGHT, UPRIGHT_VERSION).apply()
+        return result.removed
     }
 }

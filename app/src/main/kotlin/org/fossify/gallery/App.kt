@@ -49,6 +49,8 @@ class App : FossifyApp() {
         super.onCreate()
         // A3: núdzová obnova DB potvrdená pred reštartom sa nasadí skôr, než sa ktorákoľvek DB otvorí
         org.fossify.gallery.safety.DbRestore.applyPending(this)
+        // skúšobná kópia (iné ID balíka): automatické spracovanie knižnice predvolene vypnuté
+        org.fossify.gallery.safety.TestCopyNotice.applyDefaults(this)
         Reprint.initialize(this)
         // verzia uložených odtlačkov tvárí (FaceEmbedder.MODEL_ID) — skôr než ju prečíta rodinné prepojenie
         org.fossify.gallery.faces.FaceEmbedVersion.init(this)

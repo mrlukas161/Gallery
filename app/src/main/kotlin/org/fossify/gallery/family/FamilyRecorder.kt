@@ -86,6 +86,7 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
     private val prefs = FamilyPrefs(app)
     private val scope by lazy { IndexScope(app) }
     private var verifier: FaceSpaceVerifier? = null
+    private var legacy: LegacyWithheld? = null
     private val faces by lazy {
         val v = FaceSpaceVerifier(app).also { verifier = it }
         FamilyFaces(app, faceDao, ContentKeyStore(family.contentKeyDao()), family.faceSpaceDao(), verifier = v)
@@ -145,12 +146,45 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
         return uuid
     }
 
-    // Pozná osobu druhý telefón? (vlastný alebo jeho PersonCreate v op-logu; zo zálohy osôb nie)
-    fun isPublished(uuid: String): Boolean {
-        if (meta.get(publishedKey(uuid)) != null) return true
-        val known = family.opDao().countPersonCreates("%$uuid%", PeopleBackupFormat.DEVICE_PREFIX + "%") > 0
-        if (known) meta.put(MetaEntity(publishedKey(uuid), "1"))
-        return known
+    // Snapshot po novom spárovaní: zverejnená osoba bez vlastného PersonCreate (ohlásil ju iný telefón, napr.
+    // predošlý telefón manželky) sa ohlási vlastným PersonCreate s aktuálnym menom. Prenos posiela len vlastné
+    // operácie, nový telefón by ju inak nepoznal; kto ju pozná, PersonCreate preskočí (PersonRules.create).
+    // Len osoba s tvárou z povoleného priečinka (spec 2.5), inak by ju dostal aj ďalší nový telefón.
+    fun announce(localId: Long, ownCreates: Set<String>) {
+        val uuid = SnapshotRules.announced(publishedExisting(localId), ownCreates) { hasAllowedFace(localId) } ?: return
+        append(PersonCreate(uuid, people.getPerson(localId)?.name))
+    }
+
+    // Pozná osobu druhý telefón? (vlastný alebo jeho PersonCreate v op-logu; zo zálohy osôb nie; zadržané osoby
+    // spred 0.68 nie, LegacyPublish)
+    fun isPublished(uuid: String): Boolean = LegacyPublish.isPublished(meta, uuid, legacyWithheld()) {
+        family.opDao().countPersonCreates("%$uuid%", PeopleBackupFormat.DEVICE_PREFIX + "%") > 0
+    }
+
+    // Zadržané osoby spred 0.68. Migrácia beží raz (pod FamilyLock) skôr, než sa prvýkrát vyhodnotí zverejnenie
+    // (isPublished) alebo odíde operácia (FamilySync.prepareOwnOps, OpExchange.ownOpsSince).
+    fun legacyWithheld(): LegacyWithheld = legacy ?: familyExclusive {
+        LegacyPublish.load(meta) ?: migrateLegacy()
+    }.also { legacy = it }
+
+    // Hranica = aktuálne lamport hodiny: všetky doterajšie vlastné operácie sú ≤, každá nová (append) je vyššia.
+    private fun migrateLegacy(): LegacyWithheld {
+        val cutoff = meta.get(MetaEntity.KEY_LAMPORT)?.toLongOrNull() ?: 0
+        val self = meta.deviceId()
+        val creates = family.opDao().getOpsOfType(self, OpType.PERSON_CREATE)
+            .mapNotNull { (OpCodec.decode(it.type, it.payloadJson) as? PersonCreate)?.uuid }
+            .distinct()
+        // osoba aj cez vlastné zlúčenie (UUID zlúčenej osoby patrí cieľu); zaniknutá osoba sa nezverejní
+        val state = LocalFamilyState(app)
+        val withheld = LegacyPublish.withheld(creates, { meta.get(publishedKey(it)) }) { uuid ->
+            state.localPersonId(uuid)?.let { hasAllowedFace(it) } == true
+        }
+        // staré premenovania skupín, ktorých všetci členovia sú zadržaní
+        val groupOps = family.opDao().getOpsOfType(self, OpType.GROUP_SET) +
+            family.opDao().getOpsOfType(self, OpType.GROUP_RENAME)
+        val result = LegacyWithheld(withheld, cutoff, LegacyPublish.silentRenames(groupOps, withheld))
+        family.runInTransaction(Runnable { LegacyPublish.save(meta, result) })
+        return result
     }
 
     // zverejnené UUID osoby, ktorá ho už má (bez zakladania)
@@ -190,7 +224,8 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
         publishedExisting(localId)?.let { append(PersonDelete(it, name)) }
     }
 
-    fun facesAssigned(faceIds: List<Long>, localId: Long) {
+    // inLog = tváre, ktorých priradenie tej istej osobe už nesie vlastný op-log (snapshot, SnapshotRules.assignedInLog)
+    fun facesAssigned(faceIds: List<Long>, localId: Long, inLog: Map<FaceRef, String> = emptyMap()) {
         if (faceIds.isEmpty()) return
         // tváre zo zamknutých/vylúčených priečinkov (a nejasné) nemajú FaceRef → bez nich sa nič neposiela
         val refs = faceIds.chunked(MergeUndo.ID_CHUNK).flatMap { faceDao.getFacesByIds(it) }
@@ -200,7 +235,8 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
         // E2: pôvod priradenia sa pošle ako informácia (AssignFace.source)
         val sources = faceIds.chunked(MergeUndo.ID_CHUNK).flatMap { people.getAssignmentsForFaces(it) }
             .associate { it.faceId to it.source }
-        refs.forEach { (f, ref) -> append(AssignFace(ref, uuid, true, f.id?.let { id -> sources[id] })) }
+        refs.filter { (_, ref) -> inLog[ref] != uuid }
+            .forEach { (f, ref) -> append(AssignFace(ref, uuid, true, f.id?.let { id -> sources[id] })) }
         anchors.markDirty(listOf(localId))
     }
 
@@ -222,22 +258,17 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
     // premenovanie skupiny odíde len vtedy, keď ju druhý telefón môže poznať (má zverejneného člena)
     fun groupRenamed(oldName: String, newName: String) {
         if (oldName == newName) return
-        meta.get(removedKey(oldName))?.let {
-            meta.put(MetaEntity(removedKey(newName), it))
-            meta.delete(removedKey(oldName))
-        }
+        moveRemovedMembers(meta, oldName, newName)
         val group = extras.getGroups().firstOrNull { it.name == newName } ?: return
         if (extras.getMembers(group.id).none { publishedExisting(it) != null }) return
         append(GroupRename(oldName, newName))
     }
 
-    // Kto v skupine bol (podľa GroupSet tu aj z druhého telefónu) a teraz nie je: prijatý GroupSet ho späť
-    // nepridá (LocalFamilyState.removedFromGroup). Opätovne pridaný člen zo zoznamu vypadne.
+    // Kto v skupine bol (podľa vlastných GroupSet a aplikovaných z druhého telefónu) a teraz nie je: prijatý
+    // GroupSet ho späť nepridá (LocalFamilyState.removedFromGroup). Opätovne pridaný člen zo zoznamu vypadne.
     private fun trackRemovedMembers(groupName: String, members: List<Long>) {
-        val known = family.opDao().getAllOpsOfType(OpType.GROUP_SET)
-            .mapNotNull { OpCodec.decode(it.type, it.payloadJson) as? GroupSet }
-            .filter { it.name == groupName }
-            .flatMapTo(HashSet()) { it.memberUuids }
+        val ops = family.opDao().getAllOpsOfType(OpType.GROUP_SET)
+        val known = PublishRules.knownMembers(ops, groupName, meta.deviceId())
         val current = members.mapNotNullTo(HashSet()) { existingUuid(it) }
         val before = PublishRules.decodeSet(meta.get(removedKey(groupName)))
         val removed = PublishRules.removedMembers(known, current, before)
@@ -256,6 +287,15 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
 
         // kľúč v tabuľke meta: rodinné UUID lokálne odobratých členov skupiny
         fun removedKey(groupName: String) = "$GROUP_REMOVED_PREFIX$groupName"
+
+        // premenovaná skupina (tu aj z druhého telefónu) si zoznam odobratých členov nesie pod novým názvom
+        fun moveRemovedMembers(meta: MetaDao, oldName: String, newName: String) {
+            if (oldName == newName) return
+            meta.get(removedKey(oldName))?.let {
+                meta.put(MetaEntity(removedKey(newName), it))
+                meta.delete(removedKey(oldName))
+            }
+        }
     }
 }
 

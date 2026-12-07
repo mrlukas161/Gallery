@@ -125,6 +125,8 @@ class MapActivity : SimpleActivity() {
         binding.mapView.onPause()
     }
 
+    private val missingCheck = org.fossify.gallery.helpers.OnceGate()
+
     private fun load() {
         ensureBackgroundThread {
             // načítanie bodov nesmie zhodiť appku — pri chybe ostane prázdna mapa s hlásením
@@ -208,6 +210,8 @@ class MapActivity : SimpleActivity() {
     private fun visibleOnly(geos: List<GeoEntity>): List<GeoEntity> {
         val scope = org.fossify.gallery.faces.IndexScope(this)
         val allowed = geos.filter { scope.allows(it.path) }
+        // úplný prechod MediaStore len pri prvom načítaní; zmena filtra a dobehnuté indexovanie ho nezopakujú
+        if (!missingCheck.first()) return allowed
         val paths = allowed.mapTo(HashSet()) { it.path }
         try {
             GeoIndexer.purgeMissing(this, paths) { GeoDatabase.getInstance(this).GeoDao().deletePaths(it) }

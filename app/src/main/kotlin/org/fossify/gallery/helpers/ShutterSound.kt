@@ -17,12 +17,18 @@ class ShutterSound(context: Context) {
         if (sound == null) sound = MediaActionSound().also { it.load(MediaActionSound.SHUTTER_CLICK) }
     }
 
-    fun play() {
+    /**
+     * Zahrá zvuk spúšte, ak ho používateľ nevypol ([userOn]) a telefón nie je v tichom ani vibračnom režime
+     * (alebo je zvuk povinný). Vráti, či zvuk zaznel – inak treba záber potvrdiť inak (hmatovo, viditeľne).
+     */
+    fun play(userOn: Boolean = true): Boolean {
         val audio = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         val ringer = audio?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
-        if (!shouldPlay(ringer, mustPlay())) return
+        if (!shouldPlay(ringer, mustPlay(), userOn)) return false
         load()
-        sound?.play(MediaActionSound.SHUTTER_CLICK)
+        val s = sound ?: return false
+        s.play(MediaActionSound.SHUTTER_CLICK)
+        return true
     }
 
     fun release() {
@@ -34,8 +40,11 @@ class ShutterSound(context: Context) {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && MediaActionSound.mustPlayShutterSound()
 
     companion object {
-        /** Čistá rozhodovacia logika: hrať len pri normálnom režime alebo keď je zvuk povinný. */
-        fun shouldPlay(ringerMode: Int, mustPlay: Boolean): Boolean =
-            ringerMode == AudioManager.RINGER_MODE_NORMAL || mustPlay
+        /**
+         * Čistá rozhodovacia logika: povinný zvuk (napr. Japonsko, Kórea) hrá vždy, inak len keď ho používateľ
+         * nevypol a telefón je v normálnom režime zvonenia.
+         */
+        fun shouldPlay(ringerMode: Int, mustPlay: Boolean, userOn: Boolean = true): Boolean =
+            mustPlay || (userOn && ringerMode == AudioManager.RINGER_MODE_NORMAL)
     }
 }

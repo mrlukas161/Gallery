@@ -832,6 +832,14 @@ var GCore = (function () {
   // výpadok spojenia: po LOST_AFTER neúspešných pingoch za sebou (sieť / timeout, nie 403)
   var LOST_AFTER = 2;
   function connLost(fails) { return fails >= LOST_AFTER; }
+  // Po chybe pingu: odpoveď servera s HTTP stavom (403 po novom spustení, 429, 5xx) znamená, že mobil odpovedá –
+  // pruh „Mobil neodpovedá“ zhasne a počítadlo sa nuluje. Len výpadok siete ho zapína (po LOST_AFTER za sebou).
+  // lost: true = ukázať pruh, false = skryť, null = bez zmeny (iná chyba v kóde stránky).
+  function pingFailed(err, fails) {
+    if (err && err.status > 0) return { fails: 0, lost: false };
+    if (err && err.status === 0 && err.code === "network") return { fails: fails + 1, lost: connLost(fails + 1) };
+    return { fails: fails, lost: null };
+  }
   // mazanie: server berie najviac 1000 id naraz (aj dryRun) -> dávky po DEL_BATCH; súčet odpovedí
   var DEL_BATCH = 500;
   function delMerge(out, r) {
@@ -842,6 +850,8 @@ var GCore = (function () {
     if (r.batchId) out.batchIds.push(r.batchId);
     return out;
   }
+  // chyba bez odpovede servera (výpadok siete, fetch bez stavu): dávka mohla prebehnúť, nevedno – v Koši ju treba overiť
+  function delUnsure(e) { return !(e && e.status > 0); }
   function dryMerge(out, r) {
     out.count += r.count || 0;
     out.freedBytes += r.freedBytes || 0;
@@ -853,7 +863,12 @@ var GCore = (function () {
     var failed = Object.keys(r.failed || {}).length;
     var msg = (r.recycleBin ? "Presunuté do Koša: " : "Zmazané: ") + files(r.deleted.length) + " · " + fmtBytes(r.freedBytes) +
       (failed ? " · nepodarilo sa: " + failed : "");
-    if (r.error) msg += " · zvyšných " + files(r.left) + " sa nezmazalo (" + r.error + ") – skús znova";
+    if (r.error && r.unsure) {
+      msg += r.recycleBin
+        ? " · spojenie vypadlo – zvyšných " + files(r.left) + " možno ešte nie je zmazaných, pozri Kôš"
+        : " · spojenie vypadlo – časť zo zvyšných " + files(r.left) + " sa možno natrvalo zmazala, obnov zoznam a skontroluj";
+    }
+    else if (r.error) msg += " · zvyšných " + files(r.left) + " sa nezmazalo (" + r.error + ") – skús znova";
     return msg;
   }
   // prehliadač v PC vie JPEG/PNG/GIF/WebP/AVIF/BMP; HEIC, DNG a iné len cez náhľad zo servera
@@ -1403,14 +1418,22 @@ var GCore = (function () {
     return out;
   }
   // Server pripravuje naraz najviac 2 ZIP-y (ďalší chvíľu počká, potom 503 busy). Formulár ide do skrytého rámca,
-  // takže chyba stránku nenahradí. Koľko ZIP-ov poslať teraz: server hlási voľné miesta v /api/ping (zipFree) –
-  // od nich sa odrátajú ZIP-y odoslané pred menej ako ZIP_PENDING_MS (server ich ešte nemusel začať). Starší
-  // server bez zipFree: ZIP odoslaný pred menej ako ZIP_BUSY_MS sa ráta ako rozpracovaný (sent = časy odoslania).
-  var ZIP_PARALLEL = 2, ZIP_BUSY_MS = 20000, ZIP_PENDING_MS = 3000;
+  // takže chyba stránku nenahradí. Koľko ZIP-ov poslať teraz: server hlási voľné miesta v /api/ping (zipFree) a to
+  // číslo platí tak, ako je (ZIP, ktorý svoje miesto už získal, v ňom je zarátaný; ďalší ZIP počká na miesto až 20 s
+  // a prípadné 503 skončí v rámci s hlásením). Starší server bez zipFree: ZIP odoslaný pred menej ako ZIP_BUSY_MS
+  // sa ráta ako rozpracovaný (sent = časy odoslania).
+  var ZIP_PARALLEL = 2, ZIP_BUSY_MS = 20000;
   function zipFree(sent, now, serverFree) {
     var within = function (ms) { return (sent || []).filter(function (t) { return now - t < ms; }).length; };
-    if (typeof serverFree === "number") return Math.max(0, Math.min(ZIP_PARALLEL, serverFree) - within(ZIP_PENDING_MS));
+    if (typeof serverFree === "number") return Math.max(0, Math.min(ZIP_PARALLEL, serverFree));
     return Math.max(0, ZIP_PARALLEL - within(ZIP_BUSY_MS));
+  }
+  // ZIP-y čakajúce na stiahnutie: zlyhaný ZIP (failed) a zvyšok výberu (rest) sa pri „Skúsiť znova“ posielajú spolu
+  // (bez duplicít podľa id), takže hlásenie o zlyhaní zvyšok výberu nestratí.
+  function zipPending(failed, rest) {
+    var seen = new Set(), out = [];
+    (failed || []).concat(rest || []).forEach(function (it) { if (!seen.has(it.id)) { seen.add(it.id); out.push(it); } });
+    return out;
   }
   function dlViaFetch(size) { return !(size > DL_FETCH_MAX); }
   function dlHoldMs(size) { return clamp(Math.round(600 + (size || 0) / DL_RATE * 1000), 600, 180000); }
@@ -1670,9 +1693,9 @@ var GCore = (function () {
     FAV_MAX: FAV_MAX, favChunks: favChunks, favPlan: favPlan, favChanged: favChanged, favPrev: favPrev, absorbFav: absorbFav,
     favNeedsFetch: favNeedsFetch, liveState: liveState, fileParams: fileParams, query: query, selLabel: selLabel, markBtnText: markBtnText,
     DRAG_MULTI_TXT: DRAG_MULTI_TXT, clipSrc: clipSrc, flagsTip: flagsTip, CLIP_INSECURE_TXT: CLIP_INSECURE_TXT,
-    ZIP_PARALLEL: ZIP_PARALLEL, zipFree: zipFree, CLIP_MAX: CLIP_MAX, noRepeat: noRepeat,
-    pingEvery: pingEvery, pingActive: pingActive, connLost: connLost,
-    DEL_BATCH: DEL_BATCH, delMerge: delMerge, dryMerge: dryMerge, delSummary: delSummary,
+    ZIP_PARALLEL: ZIP_PARALLEL, zipFree: zipFree, zipPending: zipPending, CLIP_MAX: CLIP_MAX, noRepeat: noRepeat,
+    pingEvery: pingEvery, pingActive: pingActive, connLost: connLost, pingFailed: pingFailed,
+    DEL_BATCH: DEL_BATCH, delMerge: delMerge, dryMerge: dryMerge, delSummary: delSummary, delUnsure: delUnsure,
     stateOf: stateOf, markedCount: markedCount, sortGroups: sortGroups, filterGroups: filterGroups,
     nextOpen: nextOpen, progress: progress, keepPlan: keepPlan, exactSame: exactSame,
     Undo: Undo, revertMarks: revertMarks, metaRows: metaRows, metaDiff: metaDiff,
@@ -1975,7 +1998,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     var b = $("#connLost");
     if (!on) { b.hidden = true; return; }
     $("#connLostT").textContent = "Mobil neodpovedá – server pre PC je vypnutý (po 30 min nečinnosti sa vypne sám) alebo telefón nie je " +
-      "na tej istej sieti / kábli. Spusti server v mobile znova; stránka sa pripojí sama.";
+      "na tej istej sieti / kábli. Spusti server v mobile znova a zadaj nový PIN z notifikácie; stránka sa potom pripojí sama.";
     b.hidden = false;
   }
   $("#connRetry").addEventListener("click", function () { LIVE.input = Date.now(); tick(); });
@@ -2006,7 +2029,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       if (favFetch) jobs.push(refreshFavs());
       return Promise.all(jobs);
     }).catch(function (e) {
-      if (e && e.status === 0 && e.code === "network" && C.connLost(++LIVE.fails)) setLost(true);
+      var f = C.pingFailed(e, LIVE.fails);
+      LIVE.fails = f.fails;
+      if (f.lost !== null) setLost(f.lost);
     }).then(function () { ticking = false; });
   }
   var soonT = 0;
@@ -2163,7 +2188,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   // Formulár ide do SKRYTÉHO RÁMCA (iframe): ZIP sa stiahne ako vždy, ale chybová odpoveď (503 busy, 403) skončí
   // v rámci, nie namiesto stránky (výber, Ctrl+Z, otvorený porovnávač ostanú). Prihlásenie a voľné miesta sa
   // overia vopred cez /api/ping (zipFree); zvyšok ponúkne tlačidlo v hlásení.
-  var ZIPS = { sent: [], seq: 0 };
+  var ZIPS = { sent: [], seq: 0, rest: [] };
   function zipDownload(list) {
     var chunks = C.zipChunks(list);
     fetch("/api/ping", { credentials: "same-origin", headers: headers(false) }).then(function (r) {
@@ -2178,6 +2203,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       var free = C.zipFree(ZIPS.sent, Date.now(), p.zipFree);
       if (!free) { toast("Server práve pripravuje 2 ZIP-y – ďalší pôjde, keď sa niektorý z nich stiahne (Ctrl+J).", { ms: 9000, action: "Skúsiť znova", onAction: function () { zipDownload(list); } }); return; }
       var now = chunks.slice(0, free), rest = [].concat.apply([], chunks.slice(free));
+      ZIPS.rest = rest; // zvyšok výberu si pamätáme aj pre hlásenie o zlyhaní (submitZip)
       var ids = [].concat.apply([], now).map(function (it) { return it.id; });
       var bytes = [].concat.apply([], now).reduce(function (s, it) { return s + (it.size || 0); }, 0);
       now.forEach(function (ch, k) {
@@ -2210,8 +2236,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     fr.addEventListener("load", function () {
       clearTimeout(gone);
       setTimeout(function () { fr.remove(); }, 1000);
-      toast("ZIP sa nespustil (server je zaneprázdnený, prihlásenie vypršalo alebo vypadlo spojenie) – " + C.photos(items.length) + ".",
-        { ms: 20000, action: "Skúsiť znova", onAction: function () { zipDownload(items); } });
+      ZIPS.rest = C.zipPending(items, ZIPS.rest);
+      var more = ZIPS.rest.length - items.length;
+      toast("ZIP sa nespustil (server je zaneprázdnený, prihlásenie vypršalo alebo vypadlo spojenie) – " + C.photos(items.length) + "." +
+        (more > 0 ? " Zvyšných " + C.photos(more) + " z výberu sa stiahne spolu s ním." : ""),
+        { ms: 20000, action: "Skúsiť znova", onAction: function () { var all = ZIPS.rest; ZIPS.rest = []; zipDownload(all); } });
       tickSoon(500);
     });
     f.submit();
@@ -4815,6 +4844,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
         if (!k) throw e;
         out.error = e.message;
         out.left = ids.length - done;
+        out.unsure = C.delUnsure(e);
         return out;
       });
     };

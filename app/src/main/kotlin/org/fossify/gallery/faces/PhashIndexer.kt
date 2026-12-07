@@ -13,6 +13,7 @@ import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.R
 import org.fossify.gallery.family.FamilyInbox
 import org.fossify.gallery.helpers.BackgroundPriority
+import org.fossify.gallery.helpers.IndexOrder
 import java.io.File
 import org.fossify.gallery.helpers.ServerYield
 import org.fossify.gallery.services.IndexingService
@@ -172,7 +173,7 @@ object PhashIndexer {
             context.contentResolver.query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 arrayOf(MediaStore.Images.Media.DATA),
-                null, null, null,
+                null, null, IndexOrder.NEWEST_FIRST,
             )?.use { cursor ->
                 val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
                 while (cursor.moveToNext()) {

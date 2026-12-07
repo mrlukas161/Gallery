@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Línia „spracovanie" (0.68): denný limit Androidu a spracovanie na nabíjačke (IndexingService) -->
+    <string name="spr_limit_notif_title">Spracovanie knižnice je pozastavené</string>
+    <string name="spr_limit_notif_text">Android dnes ukončil prácu na pozadí (limit 6 hodín za deň). Nič sa nestratilo – ťukni a pokračuje sa.</string>
+    <string name="spr_notif_screen_off">Nabíja sa – spracúva sa aj so zhasnutou obrazovkou</string>
+</resources>

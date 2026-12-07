@@ -26,6 +26,9 @@ class AutoBackupSettings(
     private val app = activity.applicationContext
     private var summaryView: TextView? = null
 
+    // skutočný priečinok záloh tejto zostavy (skúšobná kópia má vlastný, AutoBackupNames.shownDir)
+    private val backupDir = AutoBackupNames.shownDir(app.packageName)
+
     fun setup(backupHolder: View, summary: TextView, restoreHolder: View) {
         summaryView = summary
         refreshSummary()
@@ -38,7 +41,7 @@ class AutoBackupSettings(
         val s = AutoBackup.status(app)
         val text = when {
             !s.enabled -> activity.getString(R.string.ta1_auto_backup_off)
-            s.lastAt <= 0L -> activity.getString(R.string.ta1_auto_backup_on_never)
+            s.lastAt <= 0L -> activity.getString(R.string.ta1_auto_backup_on_never, backupDir)
             else -> activity.getString(R.string.ta1_auto_backup_on_last, DataSafetyUi.formatDate(s.lastAt))
         }
         val omitted = if (s.enabled && s.lastAt > 0L && s.lastOmitted > 0) {
@@ -54,14 +57,23 @@ class AutoBackupSettings(
         view.text = text + omitted + failed + healthNote(s)
     }
 
-    // N8: automatická záloha čaká na obnovu poškodenej DB, alebo posledná má výrazne menej osôb
-    private fun healthNote(s: AutoBackup.Status): String = when {
-        !s.enabled -> ""
-        s.lastSkippedAt > s.lastAt && s.lastSkippedAt >= s.lastFailedAt ->
-            " " + activity.getString(R.string.fix068_auto_backup_skipped)
-
-        s.lastAt > 0L && s.lastSuspect -> " " + activity.getString(R.string.fix068_auto_backup_suspect)
-        else -> ""
+    // N8: automatická záloha čaká na obnovu poškodenej DB, alebo posledná nie je dobrá (poškodenie, prázdna, pokles)
+    private fun healthNote(s: AutoBackup.Status): String {
+        val corruptionOpen = s.lastSuspect && DbSafetyState(app).corruptions().any { it.dbName in DbFiles.BACKED_UP }
+        val note = AutoBackupGuard.note(
+            s.enabled, s.lastAt, s.lastFailedAt, s.lastSkippedAt, s.lastSuspect, s.lastPersons, corruptionOpen,
+            s.lastUnverified,
+        )
+        val text = when (note) {
+            AutoBackupGuard.Note.NONE -> return ""
+            AutoBackupGuard.Note.SKIPPED -> R.string.fix068_auto_backup_skipped
+            AutoBackupGuard.Note.CORRUPTED -> R.string.fix068b_auto_backup_corrupted
+            AutoBackupGuard.Note.EMPTY -> R.string.fix068b_auto_backup_empty
+            AutoBackupGuard.Note.UNVERIFIED_EMPTY -> R.string.fix068b_auto_backup_unverified_empty
+            AutoBackupGuard.Note.UNVERIFIED -> R.string.fix068b_auto_backup_unverified
+            AutoBackupGuard.Note.SUSPECT -> R.string.fix068_auto_backup_suspect
+        }
+        return " " + activity.getString(text)
     }
 
     private fun showOptions() {
@@ -104,7 +116,7 @@ class AutoBackupSettings(
                     val text = activity.getString(
                         R.string.fb_backup_done, summary.persons, summary.assignments, summary.groups, summary.anchors,
                     )
-                    val where = activity.getString(R.string.ta1_auto_backup_done)
+                    val where = activity.getString(R.string.ta1_auto_backup_done, backupDir)
                     DataSafetyUi.messageDialog(activity, "$text\n\n${backupUi.extrasSummary(summary)}\n\n$where") {
                         setPositiveButton(org.fossify.commons.R.string.ok, null)
                     }
