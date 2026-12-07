@@ -33,11 +33,14 @@ servera (Nastavenia, tlačidlo v notifikácii) alebo po zamknutí pre hádanie P
   (169.254/16, fe80::/10) a IPv6 ULA (fc00::/7). Ostatným (mobilné dáta, VPN s verejnou adresou)
   `403 {"error":"not_local"}` a spojenie sa zavrie.
 - **Automatické vypnutie (od 0.68):** po **30 min bez práce** sa server sám zastaví (oznámenie v mobile; nový štart =
-  nový PIN). Práca = každá požiadavka okrem `ping`/`stats`, plus `GET /api/ping?active=1` (web ho posiela, kým sa
-  používateľ v karte hýbe). Bežiaca požiadavka (dlhý ZIP) sa ráta ako práca. PC program, ktorý chce server udržať,
+  nový PIN). Práca = každá **prihlásená** požiadavka okrem `ping`/`stats`, plus prihlásený `GET /api/ping?active=1`
+  (web ho posiela, kým sa používateľ v karte hýbe). Neprihlásená požiadavka (403, `GET /`, zlý PIN) nečinnosť
+  nenuluje. Bežiaca požiadavka (dlhý ZIP) sa ráta ako práca a kým tečú bajty tela, posúva čas (raz za minútu);
+  požiadavka bez toku bajtov dlhšie ako 3 h sa považuje za zaseknutú. PC program, ktorý chce server udržať,
   posiela `?active=1` len keď používateľ naozaj pracuje.
-- **Notifikácia:** na zamknutej obrazovke sa ukáže verejná verzia bez PIN-u a adresy (`VISIBILITY_PRIVATE`; pri
-  nastavení „zobraziť všetok obsah“ rozhoduje systém).
+- **Notifikácia:** na zamknutej obrazovke sa nezobrazí nič (`VISIBILITY_SECRET` na oznámení aj na kanáli) – PIN ani
+  odkaz s tokenom tam nie sú; plný text s PIN-om je vidno až po odomknutí. Text oznámenia hovorí, že server sa vypne,
+  keď ho zastavíš alebo keď 30 min nič nerobí.
 - Bez prihlásenia: `403 {"error":"forbidden"}`. Bez prihlásenia ide len `GET /` (stránka bez dát),
   `POST /api/login` a `/favicon.ico`.
 - Session žije len v pamäti servera (12 h nečinnosti, najviac 64 naraz). `POST /api/logout` ju zruší.
@@ -432,7 +435,9 @@ Neposielaj `Expect: 100-continue` (server ho nepozná a klient by zbytočne čak
 
 Živý obraz z fotoaparátu mobilu a fotenie z PC. Fotoaparát beží **len kým je v mobile otvorená obrazovka
 „Fotoaparát pre PC“** (Nastavenia → pod Serverom pre PC, alebo tlačidlo „Fotoaparát“ v notifikácii servera) a je
-v popredí; obrazovka nezhasne. Keď z nej používateľ odíde alebo zhasne displej, kamera sa hneď uvoľní a API vráti
+v popredí; obrazovka nezhasne. Po **10 min** bez záberu, bez požiadavky z PC na živý obraz a bez ťuknutia sa obrazovka
+šetrne ukončí (kamera sa uvoľní, displej smie zhasnúť, appka vysvetlí a ponúkne „Pokračovať“); API vtedy vracia
+`409 camera_closed`. Keď z nej používateľ odíde alebo zhasne displej, kamera sa hneď uvoľní a API vráti
 `409 {"error":"camera_closed"}`. Nič nebeží na pozadí (preto netreba službu s typom `camera` z Androidu 14+).
 Prístup ako všade (lokálna sieť, PIN / cookie); `POST /api/camera/shot` je zmena → POST a kontrola `Origin`.
 
@@ -697,8 +702,8 @@ postupne do Stiahnutých.
 **ZIP (od 0.68):** formulár `POST /api/zip` ide do **skrytého rámca** (`<iframe>`, CSP `frame-src 'self'`): ZIP sa
 stiahne normálne (Chrome stiahnutie v rámci s `X-Frame-Options: DENY` dovolí), chybová odpoveď (503, 403) skončí
 v rámci a nenahradí stránku. Rámec sa pri stiahnutí nenačíta; udalosť `load` = chyba → hlásenie „ZIP sa nespustil“
-s „Skúsiť znova“. Počet ZIP-ov naraz podľa `zipFree` z `/api/ping` (mínus ZIP-y odoslané pred < 3 s; starší
-server bez `zipFree`: ZIP spred < 20 s sa ráta ako rozpracovaný). Nad 2 × 500 fotiek ponúkne ďalší ZIP tlačidlom.
+s „Skúsiť znova“. Počet ZIP-ov naraz podľa `zipFree` z `/api/ping` (číslo sa neupravuje; starší
+server bez `zipFree`: ZIP spred < 20 s sa ráta ako rozpracovaný). Nad 2 × 500 fotiek ponúkne ďalší ZIP tlačidlom; ak ZIP zlyhá, „Skúsiť znova“ pošle zlyhaný ZIP spolu so zvyškom výberu.
 
 **Klávesy (od 0.68):** podržaný X / Delete / D sa neopakuje (auto-repeat by označil rad fotiek, ktoré ani nevidno,
 alebo poslal ďalšie ZIP-y). Pri jednej značke so skrývaním označených krátke hlásenie „🗑 meno · Ctrl+Z vráti“.

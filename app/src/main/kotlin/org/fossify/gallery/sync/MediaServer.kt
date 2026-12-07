@@ -316,23 +316,20 @@ class MediaServer(
         val uri = session.uri ?: "/"
         val work = ServerActivity.countsAsWork(uri)
         val via = ClientKind.of(session.headers["remote-addr"])
+        // nečinnosť sa nuluje až po overení (IdleRequest.authorized z route/handleZip), nie hneď po príchode
+        val idleReq = IdleRequest(idle, work)
         // ping z otvorenej karty v PC (každé 4–60 s) zámky nedrží — inak by telefón nezaspal nikdy
         if (work) {
             ServerActivity.SHARED.begin()
             locks.onRequest()
-            idle.begin()
-        } else if (uri == "/api/ping" && Http.param(session, "active") == "1") {
-            idle.touch()
         }
         stats.begin(via)
         val timing = RequestTiming.begin(startNs)
         val resp = try {
-            Http.secure(route(session, uri))
+            Http.secure(route(session, uri, idleReq))
         } catch (e: Throwable) {
-            if (work) {
-                ServerActivity.SHARED.end()
-                idle.end()
-            }
+            if (work) ServerActivity.SHARED.end()
+            idleReq.finish()
             stats.abort()
             throw e
         } finally {
@@ -344,34 +341,39 @@ class MediaServer(
         val status = resp.status?.requestStatus ?: 0
         val path = describe(session, uri)
         val finish: (Long) -> Unit = { bytes ->
-            if (work) {
-                ServerActivity.SHARED.end()
-                idle.end()
-            }
+            if (work) ServerActivity.SHARED.end()
+            idleReq.finish()
             val totalMs = (System.nanoTime() - startNs) / NS_PER_MS
             val entry = SlowLog.Entry(System.currentTimeMillis(), path, status, handlerMs, totalMs, bytes, via)
             stats.end(if (uri in routes || uri == "/") uri else LatencyStats.OTHER, entry)
         }
         val data = resp.data
-        if (data == null) finish(0L) else resp.data = FinishStream(data, finish)
+        if (data == null) finish(0L) else resp.data = FinishStream(data, finish, idleReq::progress)
         return resp
     }
 
     // cesty, ktoré sa overujú samy (stránka bez dát, prihlásenie, ZIP s PIN-om vo formulári)
-    private val openRoutes: Map<String, (IHTTPSession) -> Response> = mapOf(
-        "/" to { _ -> handleRoot() },
-        "/index.html" to { _ -> handleRoot() },
-        "/favicon.ico" to { _ -> NanoHTTPD.newFixedLengthResponse(Status.NO_CONTENT, "text/plain", "") },
-        "/api/login" to { s -> handleLogin(s) },
-        "/api/zip" to { s -> handleZip(s) },
+    private val openRoutes: Map<String, (IHTTPSession, IdleRequest) -> Response> = mapOf(
+        "/" to { _, _ -> handleRoot() },
+        "/index.html" to { _, _ -> handleRoot() },
+        "/favicon.ico" to { _, _ -> NanoHTTPD.newFixedLengthResponse(Status.NO_CONTENT, "text/plain", "") },
+        "/api/login" to { s, _ -> handleLogin(s) },
+        "/api/zip" to { s, idleReq -> handleZip(s, idleReq) },
     )
 
-    private fun route(session: IHTTPSession, uri: String): Response = try {
+    // overená požiadavka = práca (nečinnosť servera); ping sa ráta len s ?active=1
+    private fun countIdle(session: IHTTPSession, uri: String, idleReq: IdleRequest) {
+        idleReq.authorized()
+        if (uri == "/api/ping" && Http.param(session, "active") == "1") idleReq.activePing()
+    }
+
+    private fun route(session: IHTTPSession, uri: String, idleReq: IdleRequest): Response = try {
         val open = openRoutes[uri]
         when {
-            open != null -> open(session)
+            open != null -> open(session, idleReq)
             !authorized(session) -> Http.error(Status.FORBIDDEN, if (locked) "locked" else "forbidden")
             else -> {
+                countIdle(session, uri, idleReq)
                 checkMutation(session)
                 routes[uri]?.invoke(session) ?: Http.error(Status.NOT_FOUND, "not_found")
             }
@@ -480,13 +482,14 @@ class MediaServer(
     // Telo treba prečítať pred overením — klient bez cookie posiela PIN v ňom. PIN z tela ide cez checkPin
     // ako každý iný (zlý sa zaráta do ochrany pred hádaním; stará karta s tým istým PIN-om nič nezamkne,
     // rátajú sa len rôzne zlé). Zmena stavu („✓ v PC“) -> POST a rovnaký pôvod.
-    private fun handleZip(session: IHTTPSession): Response {
+    private fun handleZip(session: IHTTPSession, idleReq: IdleRequest): Response {
         if (session.method != Method.POST) throw HttpError(Status.METHOD_NOT_ALLOWED, "use POST")
         val preAuth = authorized(session)
         val form = Http.readForm(session, MAX_FORM_BYTES)
         val bodyTok = form["token"]?.firstOrNull()
         val ok = !locked && (preAuth || (bodyTok != null && checkPin(session, bodyTok)))
         if (!ok) return Http.error(Status.FORBIDDEN, if (locked) "locked" else "forbidden")
+        idleReq.authorized()
         checkMutation(session)
         return when (val ids = ZipRequest.parseIds(form["ids"])) {
             is ZipRequest.Ids.Ok -> zip.handle(ids.ids, java.time.LocalDateTime.now())

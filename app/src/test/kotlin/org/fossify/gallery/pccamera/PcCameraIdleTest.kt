@@ -1,0 +1,56 @@
+package org.fossify.gallery.pccamera
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PcCameraIdleTest {
+    private var now = 5_000_000L
+    private fun idle() = PcCameraIdle { now }
+
+    @Test
+    fun poDesiatichMinutachBezAktivityVyprsi() {
+        val t = idle()
+        now += PcCameraIdle.IDLE_MS - 1
+        assertFalse(t.expired(viewerWatching = false, shots = 0))
+        now += 1
+        assertTrue(t.expired(viewerWatching = false, shots = 0))
+    }
+
+    @Test
+    fun pohladZPcOdpocetNuluje() {
+        val t = idle()
+        now += PcCameraIdle.IDLE_MS - 1000
+        assertFalse(t.expired(viewerWatching = true, shots = 0))
+        now += PcCameraIdle.IDLE_MS - 1
+        assertFalse(t.expired(viewerWatching = false, shots = 0))
+        now += 1
+        assertTrue(t.expired(viewerWatching = false, shots = 0))
+    }
+
+    @Test
+    fun odfotenyZaberOdpocetNuluje() {
+        val t = idle()
+        now += PcCameraIdle.IDLE_MS - 1000
+        assertFalse(t.expired(viewerWatching = false, shots = 1))
+        now += PcCameraIdle.IDLE_MS - 1
+        assertFalse(t.expired(viewerWatching = false, shots = 1))
+        now += 1
+        assertTrue(t.expired(viewerWatching = false, shots = 1))
+    }
+
+    @Test
+    fun tuknutieANovyZaciatokOdpocetNulujuOdznova() {
+        val t = idle()
+        now += PcCameraIdle.IDLE_MS
+        assertTrue(t.expired(false, 0))
+        t.restart(shots = 3) // „Pokračovať“ / návrat do obrazovky; počítadlo záberov už nie je 0
+        assertFalse(t.expired(false, 3))
+        now += PcCameraIdle.IDLE_MS - 1
+        t.touch()
+        now += PcCameraIdle.IDLE_MS - 1
+        assertFalse(t.expired(false, 3))
+        now += 1
+        assertTrue(t.expired(false, 3))
+    }
+}

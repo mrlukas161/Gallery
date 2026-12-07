@@ -844,6 +844,19 @@ test("ping podľa aktivity a výpadok spojenia", () => {
   assert.equal(C.connLost(2), true);
 });
 
+test("pruh „Mobil neodpovedá“: zhasne, keď server odpovie aj chybou (403 po novom spustení)", () => {
+  const net = { status: 0, code: "network" };
+  assert.deepEqual(plain(C.pingFailed(net, 0)), { fails: 1, lost: false });
+  assert.deepEqual(plain(C.pingFailed(net, 1)), { fails: 2, lost: true });
+  assert.deepEqual(plain(C.pingFailed(net, 5)), { fails: 6, lost: true });
+  // server odpovedal (403 forbidden, 429, 503): mobil odpovedá -> pruh preč, počítadlo od nuly
+  assert.deepEqual(plain(C.pingFailed({ status: 403, code: "forbidden" }, 7)), { fails: 0, lost: false });
+  assert.deepEqual(plain(C.pingFailed({ status: 503, code: "busy" }, 2)), { fails: 0, lost: false });
+  // chyba v kóde stránky (nie sieť, nie odpoveď): nič sa nemení
+  assert.deepEqual(plain(C.pingFailed(new Error("x"), 3)), { fails: 3, lost: null });
+  assert.deepEqual(plain(C.pingFailed(null, 3)), { fails: 3, lost: null });
+});
+
 test("mazanie po dávkach: súčet, čiastočný výsledok", () => {
   const out = { deleted: [], failed: {}, freedBytes: 0, recycleBin: true, batchIds: [] };
   C.delMerge(out, { deleted: [1, 2], failed: { 3: "x" }, freedBytes: 10, recycleBin: true, batchId: "b1" });
@@ -854,6 +867,13 @@ test("mazanie po dávkach: súčet, čiastočný výsledok", () => {
   assert.match(C.delSummary(out), /Presunuté do Koša: 3 súbory.*nepodarilo sa: 1/);
   out.error = "HTTP 500"; out.left = 500;
   assert.match(C.delSummary(out), /zvyšných 500 súborov sa nezmazalo \(HTTP 500\)/);
+  // výpadok siete uprostred dávky: dávka mohla prebehnúť -> hlásenie netvrdí „nezmazalo sa“
+  out.error = "Failed to fetch"; out.unsure = true;
+  assert.doesNotMatch(C.delSummary(out), /nezmazalo/);
+  assert.match(C.delSummary(out), /spojenie vypadlo – zvyšných 500 súborov možno ešte nie je zmazaných, pozri Kôš/);
+  assert.equal(C.delUnsure(new TypeError("Failed to fetch")), true);
+  assert.equal(C.delUnsure({ status: 0, code: "network" }), true);
+  assert.equal(C.delUnsure({ status: 500, message: "HTTP 500" }), false, "server odpovedal chybou – dávka sa nevykonala");
   const d = { count: 0, freedBytes: 0, recycleBin: true };
   C.dryMerge(d, { count: 500, freedBytes: 100, recycleBin: false });
   C.dryMerge(d, { count: 700, freedBytes: 50, recycleBin: false });
@@ -880,11 +900,26 @@ test("ZIP: najviac 2 naraz (server inak odpovie 503 busy)", () => {
   assert.equal(C.zipFree([1000], 2000), 1);
   assert.equal(C.zipFree([1000, 1500], 2000), 0);
   assert.equal(C.zipFree([1000, 1500], 1000 + 60000), 2, "staré ZIP-y sa už nerátajú");
-  // server hlási voľné miesta (zipFree v /api/ping): ZIP-y spred chvíle sa ešte odrátajú
+  // server hlási voľné miesta (zipFree v /api/ping): platí tak, ako je – čerstvo odoslaný ZIP v ňom je už zarátaný
   assert.equal(C.zipFree([], 1000, 2), 2);
   assert.equal(C.zipFree([1000, 1500], 30000, 2), 2, "server hovorí, že sú voľné – hodiny nerozhodujú");
-  assert.equal(C.zipFree([29000], 30000, 2), 1, "práve odoslaný ZIP server ešte nemusel začať");
+  assert.equal(C.zipFree([29000], 30000, 1), 1, "ZIP odoslaný pred chvíľou sa neodrátava druhýkrát");
+  assert.equal(C.zipFree([29900], 30000, 2), 2);
   assert.equal(C.zipFree([], 1000, 0), 0);
+  assert.equal(C.zipFree([], 1000, 5), 2, "viac ako ZIP_PARALLEL sa neposiela");
+});
+
+test("ZIP: zlyhaný ZIP sa opakuje spolu so zvyškom výberu, bez duplicít", () => {
+  const it = (id) => ({ id });
+  const failed = [it(3), it(4)];
+  const rest = [it(5), it(6), it(3)];
+  assert.deepEqual(plain(C.zipPending(failed, rest).map((x) => x.id)), [3, 4, 5, 6]);
+  assert.deepEqual(plain(C.zipPending(failed, []).map((x) => x.id)), [3, 4]);
+  assert.deepEqual(plain(C.zipPending([], rest).map((x) => x.id)), [5, 6, 3]);
+  assert.deepEqual(plain(C.zipPending(null, undefined)), []);
+  // dva zlyhané ZIP-y po sebe: pamätá sa všetko
+  const first = C.zipPending([it(1)], [it(9)]);
+  assert.deepEqual(plain(C.zipPending([it(2)], first).map((x) => x.id)), [2, 1, 9]);
 });
 
 test("náhľady: opakovanie pri 503 busy a plné rozlíšenie podľa thumbFull", () => {

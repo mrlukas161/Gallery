@@ -232,7 +232,7 @@
     <!-- Automatické zaradenie tvárí -->
     <string name="pc_server_stop">Zastaviť</string>
     <string name="pc_server_notif_title">Server pre PC beží</string>
-    <string name="pc_server_notif_text">Otvor na PC: %1$s\nPIN: %2$s\nServer beží len kým ho nezastavíš.</string>
+    <string name="pc_server_notif_text">Otvor na PC: %1$s\nPIN: %2$s\nServer sa vypne, keď ho zastavíš alebo keď %3$d min nič nerobí.</string>
     <string name="auto_index_title">Automatické spracovanie</string>
     <string name="auto_index_on">Zapnuté — nové fotky sa spracujú samé na pozadí</string>
     <string name="auto_index_off">Vypnuté — spracovanie len ručne</string>

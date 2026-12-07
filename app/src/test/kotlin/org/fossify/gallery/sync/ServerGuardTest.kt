@@ -120,4 +120,78 @@ class ServerGuardTest {
         now += IdleClock.STUCK_MS + 1
         assertTrue(c.idleMs() > 0)
     }
+
+    @Test
+    fun neprihlasenaPoziadavkaNecinnostNenuluje() {
+        val c = IdleClock { now }
+        now += IdleClock.IDLE_STOP_MS - 1000
+        val anon = IdleRequest(c, countsAsWork = true) // 403, stránka „/“ bez dát…
+        anon.finish()
+        now += 2000
+        assertTrue(c.shouldStop())
+    }
+
+    @Test
+    fun neprihlasenyPingActiveNecinnostNenuluje() {
+        val c = IdleClock { now }
+        now += IdleClock.IDLE_STOP_MS
+        // ping bez overenia sa do activePing() nedostane; po 403 sa volá len finish()
+        IdleRequest(c, countsAsWork = false).finish()
+        assertTrue(c.shouldStop())
+    }
+
+    @Test
+    fun prihlasenaPoziadavkaPocitaAkoPraca() {
+        val c = IdleClock { now }
+        now += IdleClock.IDLE_STOP_MS - 1000
+        val r = IdleRequest(c, countsAsWork = true)
+        r.authorized()
+        r.authorized() // druhé volanie nepočíta dvakrát
+        now += IdleClock.IDLE_STOP_MS * 2
+        assertEquals(0L, c.idleMs())
+        r.finish()
+        r.finish()
+        assertFalse(c.shouldStop())
+        now += IdleClock.IDLE_STOP_MS
+        assertTrue(c.shouldStop())
+    }
+
+    @Test
+    fun prihlasenyPingActiveNulujeNecinnost() {
+        val c = IdleClock { now }
+        now += IdleClock.IDLE_STOP_MS - 1000
+        val ping = IdleRequest(c, countsAsWork = false)
+        ping.authorized() // pasívna požiadavka sa ako práca nezačne
+        ping.progress()
+        assertEquals(IdleClock.IDLE_STOP_MS - 1000, c.idleMs())
+        ping.activePing()
+        assertEquals(0L, c.idleMs())
+    }
+
+    @Test
+    fun dlhyPrenosPosuvaCasAServerNevypne() {
+        val c = IdleClock { now }
+        val zip = IdleRequest(c, countsAsWork = true)
+        zip.authorized()
+        // 4 h prenosu: bajty tečú raz za minútu
+        repeat(4 * 60) {
+            now += 60_000L
+            zip.progress()
+        }
+        assertEquals(0L, c.idleMs())
+        assertFalse(c.shouldStop())
+        zip.finish()
+        assertFalse(c.shouldStop())
+    }
+
+    @Test
+    fun poziadavkaBezTokuBajtovJeStaleZaseknutaPoStuckMs() {
+        val c = IdleClock { now }
+        val r = IdleRequest(c, countsAsWork = true)
+        r.authorized()
+        now += IdleClock.STUCK_MS - 1
+        assertEquals(0L, c.idleMs())
+        now += 1
+        assertTrue(c.shouldStop())
+    }
 }

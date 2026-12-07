@@ -117,9 +117,11 @@ class PinGuard(private val clock: () -> Long = System::currentTimeMillis) {
     }
 }
 
-// Automatické vypnutie servera po nečinnosti: „práca“ = každá požiadavka okrem pingu a štatistík, plus ping
-// s ?active=1 (web ho posiela, kým sa používateľ v karte hýbe). Kým beží požiadavka (napr. dlhý ZIP), server
-// nie je nečinný – okrem podozrivo starej (STUCK_MS), ktorej koniec sa nikdy nezapísal.
+// Automatické vypnutie servera po nečinnosti: „práca“ = každá PRIHLÁSENÁ požiadavka okrem pingu a štatistík,
+// plus prihlásený ping s ?active=1 (web ho posiela, kým sa používateľ v karte hýbe). Neprihlásená požiadavka (403,
+// stránka bez dát, cudzie zariadenie v sieti) nečinnosť nenuluje – pozri IdleRequest. Kým beží požiadavka
+// (napr. dlhý ZIP), server nie je nečinný; ak neposiela bajty (lastMs sa neposúva) dlhšie ako STUCK_MS, ide
+// o zaseknutú požiadavku, ktorej koniec sa nikdy nezapísal.
 class IdleClock(private val clock: () -> Long = System::currentTimeMillis) {
     companion object {
         const val IDLE_STOP_MS = 30 * 60_000L
@@ -128,7 +130,6 @@ class IdleClock(private val clock: () -> Long = System::currentTimeMillis) {
 
     private var running = 0
     private var lastMs = clock()
-    private var runningSince = 0L
 
     @Synchronized
     fun touch() {
@@ -137,7 +138,6 @@ class IdleClock(private val clock: () -> Long = System::currentTimeMillis) {
 
     @Synchronized
     fun begin() {
-        if (running == 0) runningSince = clock()
         running++
         lastMs = clock()
     }
@@ -150,10 +150,45 @@ class IdleClock(private val clock: () -> Long = System::currentTimeMillis) {
 
     @Synchronized
     fun idleMs(): Long {
-        val now = clock()
-        if (running > 0 && now - runningSince < STUCK_MS) return 0L
-        return (now - lastMs).coerceAtLeast(0L)
+        val sinceLast = (clock() - lastMs).coerceAtLeast(0L)
+        if (running > 0 && sinceLast < STUCK_MS) return 0L
+        return sinceLast
     }
 
     fun shouldStop(limitMs: Long = IDLE_STOP_MS): Boolean = idleMs() >= limitMs
+}
+
+// Jedna požiadavka voči IdleClock: do nečinnosti sa počíta až po overení (authorized), nie hneď po príchode.
+// Požiadavka s 403 alebo bez prihlásenia ju teda nikdy nezačne ani nepredĺži. progress() posúva čas počas
+// dlhého prenosu (veľký ZIP), takže bežiaci tok bajtov server nevypne ani po STUCK_MS.
+class IdleRequest(private val idle: IdleClock, private val countsAsWork: Boolean) {
+    private var begun = false
+    private var finished = false
+
+    // požiadavka prešla overením: ak ide o prácu, server nie je nečinný, kým neskončí
+    @Synchronized
+    fun authorized() {
+        if (!countsAsWork || begun || finished) return
+        begun = true
+        idle.begin()
+    }
+
+    // ping s ?active=1 po overení (pasívny ping nečinnosť nenuluje)
+    @Synchronized
+    fun activePing() {
+        if (!finished) idle.touch()
+    }
+
+    // odoslali sa ďalšie bajty tela odpovede
+    @Synchronized
+    fun progress() {
+        if (begun && !finished) idle.touch()
+    }
+
+    @Synchronized
+    fun finish() {
+        if (finished) return
+        finished = true
+        if (begun) idle.end()
+    }
 }

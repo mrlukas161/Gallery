@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fotoaparát pre PC: šetrné ukončenie po nečinnosti -->
+    <string name="server_kamera_idle_title">Fotoaparát je vypnutý</string>
+    <string name="server_kamera_idle_message">Fotoaparát som vypol, lebo %1$d min nikto nefotil ani sa nepozeral na živý obraz. Tak šetrím batériu a displej môže zhasnúť. Chceš pokračovať?</string>
+    <string name="server_kamera_idle_continue">Pokračovať</string>
+</resources>
