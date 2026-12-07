@@ -95,8 +95,10 @@ object FamilyAutoSync {
         false
     }
 
-    // spárovaný telefón alebo zrušené prepojenie, o ktorom sa druhý telefón ešte nedozvedel
+    // spárovaný telefón alebo zrušené prepojenie, o ktorom sa druhý telefón ešte nedozvedel;
+    // v skúšobnej kópii nikdy (FamilyNet) — spúšťače ani okno pri nabíjaní sa kvôli prepojeniu nebudia
     fun hasPartners(context: Context): Boolean {
+        if (!FamilyNet.allowed(context)) return false
         val store = FamilyStore(context)
         return store.peers().isNotEmpty() || store.prefs.pendingUnpairs().isNotEmpty()
     }

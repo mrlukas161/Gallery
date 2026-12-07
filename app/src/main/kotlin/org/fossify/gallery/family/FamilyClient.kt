@@ -19,6 +19,9 @@ class FamilyClient(context: Context) {
     private val sync = OpExchange(db)
     private val locator = FamilyLocator(appContext, store.prefs)
 
+    // skúšobná kópia sa nespája s nikým (FamilyNet): ani hello, ani hľadanie cez NSD
+    private val netAllowed = FamilyNet.allowed(appContext)
+
     // NEEDS_PAIRING = spárovaný telefón nemá kľúč (po obnove zálohy Androidu), treba ho znova spárovať;
     // INCOMPATIBLE = druhý telefón má appku s iným (nezlučiteľným) protokolom — treba aktualizovať
     enum class Status { OK, UNREACHABLE, REJECTED, UNPAIRED, ERROR, NEEDS_PAIRING, INCOMPATIBLE }
@@ -53,6 +56,7 @@ class FamilyClient(context: Context) {
 
     // Spáruje tento telefón s telefónom z naskenovaného QR kódu.
     fun pair(uri: PairUri): PairOutcome {
+        if (!netAllowed) return PairOutcome(Status.REJECTED)
         val selfId = store.selfId()
         if (uri.deviceId == selfId) return PairOutcome(Status.REJECTED)
         val scanner = PairingScanner(uri, selfId, store.selfName())
@@ -152,6 +156,7 @@ class FamilyClient(context: Context) {
         handshake: ClientHandshake,
         hello: JSONObject,
     ): Opened {
+        if (!netAllowed) return Opened.Failed(Status.UNREACHABLE)
         val request = handshake.request(OpExchange.bytes(hello))
         var status = Status.UNREACHABLE
         for (endpoint in locator.candidates(deviceId, publicTag, timeoutMs)) {

@@ -33,7 +33,9 @@ object FamilySend {
     private var pairedCheckedAt = 0L
 
     // Pre viditeľnosť akcie v menu (hlavné vlákno, bez DB): posledný známy stav, obnoví sa na pozadí.
+    // V skúšobnej kópii sa „Poslať“ neponúka (FamilyNet).
     fun isPaired(context: Context): Boolean {
+        if (!FamilyNet.allowed(context)) return false
         val now = System.currentTimeMillis()
         if (now - pairedCheckedAt > PAIRED_TTL_MS) {
             pairedCheckedAt = now

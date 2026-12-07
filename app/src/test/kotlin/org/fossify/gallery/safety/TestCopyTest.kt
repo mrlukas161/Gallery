@@ -64,6 +64,17 @@ class TestCopyTest {
     }
 
     @Test
+    fun familyLinkOnlyInLiveApp() {
+        // ostrá appka (foss aj gplay majú rovnaké ID balíka): prepojenie vždy povolené, bez ďalších podmienok
+        assertTrue(TestCopy.allowsFamily("sk.havrila.galeria"))
+        assertTrue(TestCopy.allowsFamily(TestCopy.LIVE_PACKAGE))
+        // skúšobná kópia a čokoľvek iné: sieťová časť prepojenia je nečinná
+        assertFalse(TestCopy.allowsFamily("sk.havrila.galeria.debug"))
+        assertFalse(TestCopy.allowsFamily(""))
+        assertFalse(TestCopy.allowsFamily("org.fossify.gallery"))
+    }
+
+    @Test
     fun autoIndexOffByDefaultOnlyInTestCopy() {
         assertTrue(TestCopy.shouldDisableAutoIndex("sk.havrila.galeria.debug") { false })
         // používateľ si ho už nastavil (aj zapol) — nechá sa tak
