@@ -36,6 +36,8 @@ object SkEnDict {
 // volí textový model (ClipSearch). Slovo, ktoré je celé v anglickom slovníku CLIP (isEnglish), neznáme nie je.
 // Kľúče sú bez diakritiky; kľúč s diakritikou (šteňa, laň, pás) rozlišuje slovo, ktoré by bez nej splynulo
 // s iným heslom (stena, lano, pas) — skúša sa len pre slovo dopytu napísané s diakritikou, a to ako prvý.
+// Preklad „-" (NOT_A_FORM) = slovo nie je tvarom iného hesla (meno: lukas, lucia) — ostane nepreložené ako
+// neznáme slovo, stemmer ho nezvedie na luk/lukach (bow, meadow).
 class SkEnDictionary(private val map: Map<String, String>) {
     data class Translation(val text: String, val unknown: List<String>)
 
@@ -49,7 +51,8 @@ class SkEnDictionary(private val map: Map<String, String>) {
     val size: Int get() = map.size
 
     // preklad jedného (normalizovaného) slova cez stemmer, alebo null
-    fun lookup(key: String): String? = SkStemmer.candidates(key).firstNotNullOfOrNull { map[it] }
+    fun lookup(key: String): String? =
+        SkStemmer.candidates(key).firstNotNullOfOrNull { map[it] }?.takeIf { it != NOT_A_FORM }
 
     // slovo s diakritikou: najprv kľúč s diakritikou (aj cez stemmer), až potom bez nej
     private fun lookupWord(word: String, key: String): String? {
@@ -131,9 +134,16 @@ class SkEnDictionary(private val map: Map<String, String>) {
         isAscii(word) && key.any { it.isLetter() } && isEnglish(key)
 
     // slovo, ktoré slovník vie preložiť a anglické byť nemôže (diakritika, nie je celým tokenom CLIP,
-    // slovenská predložka/spojka)
+    // slovenská predložka/spojka), alebo heslo slovníka s iným prekladom, ktoré nie je bežným anglickým
+    // slovom („pes max", „auto tesla", „dom ikea" sú slovenské dopyty, hoci pes/auto/dom sú tokeny CLIP)
     private fun clearlySlovak(word: String, key: String, isEnglish: (String) -> Boolean): Boolean =
-        !isAscii(word) || !isEnglish(key) || key in FUNCTION_WORDS
+        !isAscii(word) || !isEnglish(key) || key in FUNCTION_WORDS || slovakHeadword(key)
+
+    // presné heslo (nie tvar cez stemmer — „plane" ostáva nerozhodné) s prekladom iným než ono samo
+    private fun slovakHeadword(key: String): Boolean {
+        val tr = map[key] ?: return false
+        return tr != key && tr != NOT_A_FORM && key !in ENGLISH_HOMOGRAPHS
+    }
 
     companion object {
         private val SPLIT = Regex("[^\\p{L}\\p{N}]+")
@@ -148,6 +158,21 @@ class SkEnDictionary(private val map: Map<String, String>) {
             "k", "ku", "po", "o", "u", "bez", "medzi", "cez", "ani", "alebo", "ale", "ci", "pre", "okolo", "vedla",
             "oproti", "ze", "ako",
         )
+
+        // heslá slovníka, ktoré sú zároveň bežným anglickým slovom alebo menom — v dopyte nič neprezrádzajú
+        // („red box", „wine list", „red pen", „most beautiful"); ostatné heslá, ktoré sú tokenom CLIP
+        // (pes, psa, auto, dom, more, les, mama, strom, kino…), znamenajú slovenský dopyt
+        internal val ENGLISH_HOMOGRAPHS = setOf(
+            "album", "armada", "box", "cop", "copy", "cyprus", "daniel", "den", "drink", "formula", "had",
+            "host", "index", "jar", "kurt", "lad", "lama", "list", "los", "luke", "mast", "meter", "metro",
+            "mince", "mixer", "monitor", "most", "motor", "notebook", "opera", "pan", "paprika", "pen", "plot",
+            "podium", "pole", "puzzle", "ram", "regal", "rifle", "rosa", "sad", "sam", "santa", "sane", "senior",
+            "sip", "smoking", "sob", "stan", "start", "step", "sup", "surf", "tandem", "text", "tram",
+            "transparent", "veteran", "wellness",
+        )
+
+        // preklad „-" v TSV: slovo nie je tvarom iného hesla, nepreloží sa
+        private const val NOT_A_FORM = "-"
 
         private fun isAscii(s: String) = s.all { it.code < ASCII_LIMIT }
 

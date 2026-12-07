@@ -56,6 +56,18 @@ class DescribedPlanTest {
         assertFalse(plan.page(1).nothingSure)
     }
 
+    // „Nič isté som nenašiel." nesmie stáť nad presnými zhodami (napr. 5 fotiek podľa textu na fotke)
+    @Test
+    fun nothingSureLeadRespectsExactMatches() {
+        val first = english(0, 0, 30).page(0)
+        assertEquals(MoreLead.NOTHING, first.lead(hasExact = false))
+        assertEquals(MoreLead.NOTHING_DESCRIBED, first.lead(hasExact = true))
+        // isté zhody alebo nič ďalšie: žiadna veta
+        assertEquals(MoreLead.NONE, english(5, 20).page(0).lead(hasExact = false))
+        assertEquals(MoreLead.NONE, english(0).page(0).lead(hasExact = true))
+        assertEquals(MoreLead.NONE, english(0, 0, 30).page(1).lead(hasExact = false))
+    }
+
     @Test
     fun boundariesAreInclusive() {
         val plan = DescribedPlan.of(listOf(0.28f, 0.2799f, 0.25f, 0.2499f, 0.23f), true)

@@ -56,4 +56,14 @@ data class DescribedPlan(
 data class DescribedPage(val shown: Int, val sureShown: Int, val remaining: Int) {
     // prvá dávka je prázdna, ale slabšie zhody existujú — „Nič isté som nenašiel. Zobraziť ďalšie (N)"
     val nothingSure: Boolean get() = shown == 0 && remaining > 0
+
+    // veta pred „Zobraziť ďalšie": pri presných zhodách (názov, osoba, text, QR) nad oddielom nesmie tvrdiť,
+    // že sa nenašlo nič — vtedy „Podľa popisu som nič isté nenašiel."
+    fun lead(hasExact: Boolean): MoreLead = when {
+        !nothingSure -> MoreLead.NONE
+        hasExact -> MoreLead.NOTHING_DESCRIBED
+        else -> MoreLead.NOTHING
+    }
 }
+
+enum class MoreLead { NONE, NOTHING, NOTHING_DESCRIBED }

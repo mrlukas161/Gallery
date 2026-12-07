@@ -209,7 +209,7 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
 
             mLastResult = text to result
             mLastResultPaths = grid.paths
-            SearchScreen.bindNotice(this, binding.searchStatus, notice, grid.page) { showMoreDescribed() }
+            SearchScreen.bindNotice(this, binding.searchStatus, notice, grid) { showMoreDescribed() }
             if (grouped.isEmpty()) {
                 binding.searchEmptyTextPlaceholder.text = getString(org.fossify.commons.R.string.no_items_found)
                 binding.searchEmptyTextPlaceholder.beVisible()

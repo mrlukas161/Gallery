@@ -12,6 +12,7 @@
     <string name="hladanie_less_sure_header">Menej isté</string>
     <string name="hladanie_show_more">Zobraziť ďalšie (%1$d)</string>
     <string name="hladanie_nothing_sure">Nič isté som nenašiel.</string>
+    <string name="hladanie_nothing_sure_described">Podľa popisu som nič isté nenašiel.</string>
 
     <!-- Domov aj Nastavenia → prehľad spracovania: všetko spracované, ale hľadanie predmetov nemá model
          (MainActivity, SettingsActivity; ťuk -> SearchScreen.downloadClip pri každom profile spracovania) -->

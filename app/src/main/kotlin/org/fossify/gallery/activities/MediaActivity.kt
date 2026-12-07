@@ -537,7 +537,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
             mLastResult = text to result
             mLastResultPaths = grid.paths
-            SearchScreen.bindNotice(this, binding.mediaSearchStatus, notice, grid.page) { showMoreDescribed() }
+            SearchScreen.bindNotice(this, binding.mediaSearchStatus, notice, grid) { showMoreDescribed() }
 
             if (grouped.isEmpty()) {
                 binding.mediaEmptyTextPlaceholder.text =

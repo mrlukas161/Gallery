@@ -4,6 +4,7 @@
 # Kľúč s diakritikou (len jedno slovo, sekcia „diakritika") platí len pre dopyt písaný s diakritikou
 # a má vtedy prednosť: šteňa -> puppy, hoci bez diakritiky je to stena -> wall.
 # Viacvýznamové slová = najbežnejší obrazový význam. Riadky s # sú komentáre.
+# Preklad „-" = slovo nie je tvarom iného hesla (mená ako lukas, lucia) — ostane nepreložené.
 # povodne
 zapad slnka	sunset
 zapad slnko	sunset
@@ -3343,3 +3344,15 @@ lukou	meadow
 lukach	meadow
 lukami	meadow
 lukam	meadow
+# mená, ktoré by stemmer zviedol na luk/lukach (bow, meadow): „-" = nie je tvar iného hesla, nepreloží sa
+lukas	-
+lucia	-
+lucy	-
+# tvary prídavného mena drahý, ktoré by stemmer zviedol na dráhu (track)
+drahych	expensive
+drahym	expensive
+drahymi	expensive
+draheho	expensive
+drahemu	expensive
+drahej	expensive
+drahom	expensive

@@ -272,6 +272,72 @@ class SkEnDictTest {
         assertEquals(tr("pes 2024").text, app("pes 2024").text)
     }
 
+    // Slovenské podstatné meno, ktoré je zároveň tokenom CLIP (pes, auto, dom…), s menom alebo značkou, ktorú
+    // slovník nepozná („pes max") je slovenský dopyt — preloží sa ako pred pravidlom anglických dopytov.
+    @Test
+    fun slovakNounWithNameOrBrandIsTranslated() {
+        val queries = mapOf(
+            "pes max" to "dog max",
+            "psa rex" to "dog rex",
+            "auto tesla" to "car tesla",
+            "dom ikea" to "house ikea",
+            "more split" to "sea split",
+            "mama anna" to "mother anna",
+            "strom bobby" to "tree bobby",
+            "kino ford" to "cinema ford",
+        )
+        queries.forEach { (q, expected) ->
+            assertTrue("$q: druhé slovo musí byť tokenom CLIP", q.substringAfter(' ') in CLIP_WORDS)
+            assertEquals(q, expected, app(q).text)
+            assertEquals(q, tr(q).text, app(q).text)
+        }
+    }
+
+    // Poistka nálezu kontroly: každé heslo, ktoré je tokenom CLIP a prekladá sa na iné slovo, s neznámym
+    // menom („<heslo> max") sa preloží ako bez pravidla anglických dopytov — okrem zámerných anglických
+    // homografov, a tie sú všetky naozaj takými heslami (zoznam nemá mŕtve položky).
+    @Test
+    fun onlyEnglishHomographsKeepSlovakHeadwordUntranslated() {
+        assertTrue("max" in CLIP_WORDS)
+        val headwords = FILE.readLines(Charsets.UTF_8).filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.substringBefore('\t') to it.substringAfter('\t') }
+            .filter { (k, v) -> k.matches(Regex("[a-z]+")) && k in CLIP_WORDS && v != k && v != "-" }
+            .map { it.first }
+        val kept = headwords.filter { k -> app("$k max").text != tr("$k max").text }.toSet()
+        assertEquals(SkEnDictionary.ENGLISH_HOMOGRAPHS, kept)
+        assertTrue(headwords.containsAll(SkEnDictionary.ENGLISH_HOMOGRAPHS))
+    }
+
+    // bežné anglické slovo, ktoré je aj heslom slovníka (pen = peň, jar = jar, most = most), dopyt neprezradí
+    @Test
+    fun englishHomographsStayUndecided() {
+        listOf("red pen", "glass jar", "most beautiful", "pole dance").forEach { q ->
+            assertEquals(q, q, app(q).text)
+            assertTrue(q, app(q).unknown.isEmpty())
+        }
+    }
+
+    // mená nesmú cez stemmer skončiť ako luk/lúka (bow, meadow); ostanú nepreložené ako doteraz
+    @Test
+    fun namesAreNotInflectedIntoOtherHeadwords() {
+        listOf("Lukáš", "lukas", "Lukáša", "Lukášovi", "Lukášom", "Lucia", "Lucii", "Luciu", "Luciou", "lucy")
+            .forEach { q ->
+                val tr = tr(q)
+                assertEquals(q, q, tr.text)
+                assertEquals(q, listOf(q.lowercase()), tr.unknown)
+            }
+        assertEquals("lukáš on meadow", tr("lukáš na lúke").text)
+        assertEquals("Lucia with dog", tr("Lucia s psom").text)
+        assertEquals("on meadow", tr("na lúkach").text)
+        assertEquals("on meadow", tr("na lukach").text)
+        assertEquals("bow", tr("luk").text)
+        // tvary prídavného mena drahý nie sú dráha (track)
+        listOf("drahých", "drahym", "drahými", "drahého", "drahému", "drahej", "drahom").forEach { q ->
+            assertEquals(q, "expensive", tr(q).text)
+        }
+        assertEquals("track", tr("dráha").text)
+    }
+
     // Poistka bodu 8: pravidlo nezmení preklad žiadneho dopytu benchmarku ani skloňovaného tvaru
     // (s diakritikou aj bez nej) — tr() pravidlo nespustí (bez slovníka CLIP nie je nič jasne anglické).
     @Test

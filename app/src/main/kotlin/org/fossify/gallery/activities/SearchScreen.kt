@@ -21,6 +21,7 @@ import org.fossify.gallery.clip.ClipMlModels
 import org.fossify.gallery.clip.ClipModels
 import org.fossify.gallery.clip.DescribedPage
 import org.fossify.gallery.clip.DescriptionNotice
+import org.fossify.gallery.clip.MoreLead
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.MediaFetcher
 import org.fossify.gallery.helpers.SmartSearchResult
@@ -33,9 +34,9 @@ import org.fossify.gallery.services.IndexingService
 // zhodami a oddielom „Podobné podľa popisu" a riadok stavu hľadania podľa popisu nad výsledkami.
 internal object SearchScreen {
 
-    // mriežka hľadania: položky, cesty fotiek v zobrazenom poradí (pre prehliadač) a koľko zhôd podľa
-    // popisu ostalo za „Zobraziť ďalšie"
-    class Grid(val items: ArrayList<ThumbnailItem>, val page: DescribedPage) {
+    // mriežka hľadania: položky, cesty fotiek v zobrazenom poradí (pre prehliadač), koľko zhôd podľa
+    // popisu ostalo za „Zobraziť ďalšie" a či sú nad oddielom presné zhody
+    class Grid(val items: ArrayList<ThumbnailItem>, val page: DescribedPage, val hasExact: Boolean) {
         val paths: ArrayList<String> = items.mapNotNullTo(ArrayList()) { (it as? Medium)?.path }
     }
 
@@ -60,7 +61,8 @@ internal object SearchScreen {
         val header = if (sections) ThumbnailSection(context.getString(R.string.hladanie_described_header)) else null
         val lessSure = if (sections) ThumbnailSection(context.getString(R.string.hladanie_less_sure_header)) else null
         val page = parts.plan.page(extra)
-        return Grid(ArrayList(parts.compose<ThumbnailItem>(grouped, header, lessSure, page) { it }), page)
+        val items = ArrayList(parts.compose<ThumbnailItem>(grouped, header, lessSure, page) { it })
+        return Grid(items, page, exact.isNotEmpty())
     }
 
     // čo povedať v riadku stavu (volať na pozadí — zisťuje, či je stiahnutý viacjazyčný model)
@@ -69,19 +71,19 @@ internal object SearchScreen {
 
     // Riadok stavu nad výsledkami; ťuk pri chýbajúcom modeli ho stiahne, pri neúplnom indexe spracuje zvyšok,
     // pri neznámom slove ponúkne slovenské hľadanie (sťahovanie cez mobilné dáta až po potvrdení). Na konci
-    // ponuka „Zobraziť ďalšie (N)" zhôd podľa popisu (page.remaining), ťuk zavolá onMore. Je tu a nie ako
+    // ponuka „Zobraziť ďalšie (N)" zhôd podľa popisu (grid.page.remaining), ťuk zavolá onMore. Je tu a nie ako
     // riadok na konci mriežky: mriežka pri vodorovnom posúvaní nadpisy ani riadky mimo fotiek nemá.
     // Jedna ponuka = ťuk kdekoľvek na riadok; dve = každá svoja časť textu.
     fun bindNotice(
         activity: Activity,
         view: TextView,
         notice: DescriptionNotice?,
-        page: DescribedPage? = null,
+        grid: Grid? = null,
         onMore: () -> Unit = {},
     ) {
         val parts = listOfNotNull(
             notice?.let { content(activity, it) },
-            page?.takeIf { it.remaining > 0 }?.let { moreContent(activity, it) to onMore },
+            grid?.takeIf { it.page.remaining > 0 }?.let { moreContent(activity, it.page, it.hasExact) to onMore },
         )
         if (parts.isEmpty()) {
             view.beGone()
@@ -112,10 +114,15 @@ internal object SearchScreen {
         view.beVisible()
     }
 
-    // „Zobraziť ďalšie (N)", pri prázdnej prvej dávke s vetou „Nič isté som nenašiel."
-    private fun moreContent(activity: Activity, page: DescribedPage): CharSequence {
+    // „Zobraziť ďalšie (N)", pri prázdnej prvej dávke s vetou „Nič isté som nenašiel." (nad presnými
+    // zhodami „Podľa popisu som nič isté nenašiel.")
+    private fun moreContent(activity: Activity, page: DescribedPage, hasExact: Boolean): CharSequence {
         val offer = activity.getString(R.string.hladanie_show_more, page.remaining)
-        val lead = if (page.nothingSure) activity.getString(R.string.hladanie_nothing_sure) else ""
+        val lead = when (page.lead(hasExact)) {
+            MoreLead.NONE -> ""
+            MoreLead.NOTHING -> activity.getString(R.string.hladanie_nothing_sure)
+            MoreLead.NOTHING_DESCRIBED -> activity.getString(R.string.hladanie_nothing_sure_described)
+        }
         return withOffer(lead, offer)
     }
 
