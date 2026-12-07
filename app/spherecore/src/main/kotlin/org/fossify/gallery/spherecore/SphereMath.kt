@@ -170,6 +170,20 @@ object SphereGeo {
     fun fovDeg(fPx: Double, sizePx: Double) = Math.toDegrees(2 * atan2(sizePx / 2, fPx))
 
     fun focalPx(fovDeg: Double, sizePx: Double) = (sizePx / 2) / kotlin.math.tan(Math.toRadians(fovDeg) / 2)
+
+    /**
+     * Zemepisná dĺžka (radiány, doprava kladná, 0 = stred plátna = prvý záber) bodu so súradnicou [x] na
+     * ekvidištančnom plátne šírky [w]; x je v pixeloch od ľavého okraja (stred pixela i je i + 0,5).
+     * Rovnako počíta skladač ([Warp.coarseMaps]) aj prehliadač (výrez GPano).
+     */
+    fun canvasLon(x: Double, w: Int): Double = (x / w - 0.5) * 2 * Math.PI
+
+    /** Zemepisná šírka (radiány, hore kladná) bodu so súradnicou [y] na plátne výšky [h]. */
+    fun canvasLat(y: Double, h: Int): Double = (0.5 - y / h) * Math.PI
+
+    /** Smer (lon, lat v radiánoch) v súradniciach panorámy: x doprava, y hore, z dopredu (lon 0). */
+    fun panoDir(lon: Double, lat: Double): DoubleArray =
+        doubleArrayOf(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon))
 }
 
 /**
@@ -189,6 +203,10 @@ class PanoFrame(val forward: DoubleArray, val right: DoubleArray, val up: Double
             ch * (cos(y) * forward[2] + sin(y) * right[2]) + sin(p) * up[2],
         )
     }
+
+    /** Rám otočený okolo zvislice: nový stred (yaw 0) leží na [yawDeg] tohto rámu. */
+    fun rotatedYaw(yawDeg: Double): PanoFrame =
+        PanoFrame(Vec.normalize(dir(yawDeg, 0.0)), Vec.normalize(dir(yawDeg + 90.0, 0.0)), up)
 
     /** Vráti (yawDeg v −180..180, pitchDeg v −90..90) pre svetový smer. */
     fun yawPitch(d: DoubleArray): DoubleArray {

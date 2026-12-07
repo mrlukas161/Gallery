@@ -120,6 +120,41 @@ android {
         includeInApk = false
     }
 
+    // Poistka: dymové testy obrazoviek (Robolectric, balík org.fossify.gallery.ui) bežia LEN s -Pui.
+    // Bez -Pui sa vylúčia a zlúčené zdroje sa pre unit testy nepripravujú – bežné testy ostávajú rýchle.
+    // Robolectric pre SDK 36 potrebuje JDK 21 (CI má zatiaľ 17, preto -Pui v CI nebeží).
+    testOptions {
+        unitTests {
+            val ui = providers.gradleProperty("ui").isPresent
+            // snímky obrazoviek pre vedúceho (ScreenshotsTest): len s -Pui -Psnimky, PNG do build/snimky (nie do gitu)
+            val snimky = ui && providers.gradleProperty("snimky").isPresent
+            val snimkyDir = project.layout.buildDirectory.dir("snimky").get().asFile.absolutePath
+            isIncludeAndroidResources = ui
+            all {
+                // Statické testy (balík conventions) čítajú zdrojáky priamo zo súborov. Bez týchto vstupov by
+                // Gradle po zmene samotného XML (layout, menu, manifest) alebo textu kódu nechal úlohu UP-TO-DATE.
+                it.inputs.dir("src/main/res").withPropertyName("poistkaRes")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                it.inputs.dir("src/main/kotlin").withPropertyName("poistkaKotlin")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                it.inputs.files(fileTree("src") { include("*/AndroidManifest.xml") })
+                    .withPropertyName("poistkaManifest").withPathSensitivity(PathSensitivity.RELATIVE)
+                it.inputs.property("poistkaAppId", project.property("APP_ID").toString())
+                if (ui) {
+                    it.maxHeapSize = "3g"
+                } else {
+                    it.exclude("org/fossify/gallery/ui/**")
+                }
+                if (snimky) {
+                    it.systemProperty("snimky.dir", snimkyDir)
+                    it.outputs.upToDateWhen { false }
+                } else {
+                    it.exclude("org/fossify/gallery/ui/ScreenshotsTest*")
+                }
+            }
+        }
+    }
+
     androidResources {
         @Suppress("UnstableApiUsage")
         generateLocaleConfig = true
@@ -223,6 +258,9 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // skutočné org.json pre JVM unit testy (v android.jar sú len prázdne náhrady)
     testImplementation("org.json:json:20240303")
+    // poistka: Robolectric + ActivityScenario pre dymové testy obrazoviek (-Pui), do APK sa nedostanú
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
     // E: migračné testy Room (MigrationTestHelper) na emulátore
     androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(libs.androidx.test.runner)

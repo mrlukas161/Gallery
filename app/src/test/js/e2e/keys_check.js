@@ -355,6 +355,48 @@
   ok("meta pre #7 sa pýtala práve raz", (await apiLog()).slice(a0).filter(function (x) { return x.meta === "7"; }).length === 1, JSON.stringify((await apiLog()).slice(a0)));
   await closeAll();
 
+  // ---------- Fotoaparát pre PC (živý obraz a fotenie medzerníkom) ----------
+  var camBtn = $("#camBtn");
+  ok("📷 Fotoaparát v hlavičke (server má funkciu camera)", camBtn && !camBtn.hidden, camBtn && camBtn.hidden);
+  try { localStorage.setItem("gcamauto", "1"); } catch (e) { }
+  camBtn.click();
+  for (var cw = 0; cw < 30 && $("#camImg").hidden; cw++) await sleep(100);
+  var shotsOf = async function () { return (await apiLog()).filter(function (x) { return x.shot; }).length; };
+  ok("fotoaparát: živý obraz sa ukáže", overlays().indexOf("cam") >= 0 && !$("#camImg").hidden && /^blob:/.test($("#camImg").getAttribute("src") || "") && $("#camMsg").hidden, $("#camMsg").textContent);
+  var s1 = $("#camImg").getAttribute("src"); await sleep(400);
+  ok("fotoaparát: obraz sa obnovuje", $("#camImg").getAttribute("src") !== s1, s1);
+  await sleep(300);
+  ok("fotoaparát: rozlíšenie v informácii", /živý obraz 960 × 1280 · fotka 3000 × 4000/.test($("#camInfo").textContent), $("#camInfo").textContent);
+  var sh0 = await shotsOf(), dl0 = dl.length;
+  var es = key(" "); await sleep(700);
+  ok("medzerník odfotí (1 POST /api/camera/shot) a nescrolluje", (await shotsOf()) === sh0 + 1 && es.defaultPrevented, (await shotsOf()) - sh0);
+  ok("fotka sa hneď stiahne ako originál", dl.length === dl0 + 1 && /^IMG_20261201_1200\d\d_000\.jpg$/.test(dl[dl.length - 1].name), JSON.stringify(dl.slice(dl0)));
+  ok("počítadlo a pás fotiek", /odfotené 1/.test($("#camN").textContent) && $$("#camStrip .camth").length === 1, $("#camN").textContent);
+  key(" ", { repeat: true }); key(" ", { repeat: true }); await sleep(500);
+  ok("držaný medzerník (repeat) nefotí", (await shotsOf()) === sh0 + 1, (await shotsOf()) - sh0);
+  key("Enter"); await sleep(700);
+  ok("Enter odfotí", (await shotsOf()) === sh0 + 2 && dl.length === dl0 + 2, (await shotsOf()) - sh0);
+  key("a"); await sleep(50);
+  ok("A vypne automatické sťahovanie", !$("#camAuto").checked, $("#camAuto").checked);
+  key(" "); await sleep(700);
+  ok("bez automatického sťahovania sa fotka nestiahne", (await shotsOf()) === sh0 + 3 && dl.length === dl0 + 2, dl.length - dl0);
+  key("d"); await sleep(500);
+  ok("D stiahne poslednú fotku", dl.length === dl0 + 3, dl.length - dl0);
+  key("a"); await sleep(50);
+  ok("A zapne automatické sťahovanie", $("#camAuto").checked, $("#camAuto").checked);
+  key("?"); await sleep(100);
+  ok("pomocník fotoaparátu", helpCur() === "cam", helpCur());
+  key("Escape"); await sleep(80);
+  await fetch("/__cam?open=0"); await sleep(1900);
+  ok("zatvorená obrazovka v mobile: výzva Otvor v mobile…", $("#camImg").hidden && !$("#camMsg").hidden && /Otvor v mobile Fotoaparát pre PC/.test($("#camMsg").textContent), $("#camMsg").textContent);
+  var sh1 = await shotsOf();
+  key(" "); await sleep(500);
+  ok("fotenie pri zatvorenej obrazovke: hlásenie, nič sa neodfotí", (await shotsOf()) === sh1 && /Otvor v mobile/.test($("#toast").textContent), $("#toast").textContent);
+  await fetch("/__cam?open=1"); await sleep(2200);
+  ok("po otvorení v mobile sa obraz vráti", !$("#camImg").hidden && $("#camMsg").hidden, $("#camMsg").textContent);
+  key("Escape"); await sleep(100);
+  ok("Esc zavrie fotoaparát", overlays().indexOf("cam") < 0, overlays());
+
   if (hidOn) { $("#hideMarkedBtn").click(); await sleep(100); }
   HTMLAnchorElement.prototype.click = origClick;
   var bad = R.filter(function (x) { return !x.ok; });

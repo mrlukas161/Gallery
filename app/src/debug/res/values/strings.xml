@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Ladiaca zostava (sk.havrila.galeria.debug) = skúšobná kópia vedľa ostrej appky.
+     Meno pod ikonou berie manifest z app_name_brand (nemá preklady), app_launcher_name
+     používa commons (napr. zoznam nedávnych aplikácií) a main ho prekladá → slovenský preklad je
+     prekrytý aj vo values-sk. -->
 <resources>
-    <string name="app_launcher_name">Gallery_debug</string>
+    <string name="app_launcher_name">Galéria+ skúška</string>
+    <string name="app_name_brand">Galéria+ skúška</string>
 </resources>

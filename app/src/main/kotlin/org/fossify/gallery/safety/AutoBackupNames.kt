@@ -10,10 +10,13 @@ import java.util.Locale
 //   galeria-osoby-auto-20261021-031500.galeria-family   F6 záloha osôb (obnova cez existujúcu F6 obnovu)
 //   galeria-databazy-auto-20261021-031500.zip           VACUUM INTO kópie people/extras/family (núdzová obnova)
 // Ponechajú sa 4 najnovšie z každého druhu; staršie sa zmažú až po úspešnom zápise novej.
+// Skúšobná kópia (iné ID balíka než ostrá appka, TestCopy) má vlastný priečinok
+// Documents/Galeria+ skuska/zalohy/, aby nečítala ani nerotovala zálohy ostrej appky.
 object AutoBackupNames {
-    const val RELATIVE_DIR = "Documents/Galeria+/zalohy/"
     const val DIR_NAME = "Galeria+"
+    const val TEST_COPY_DIR_NAME = "Galeria+ skuska"
     const val SUB_DIR = "zalohy"
+    private const val DOCUMENTS = "Documents"
     const val KEEP = 4
 
     private const val F6_PREFIX = "galeria-osoby-auto-"
@@ -25,6 +28,15 @@ object AutoBackupNames {
     enum class Kind { F6, DB }
 
     data class Parsed(val name: String, val kind: Kind, val createdAt: Long)
+
+    // priečinok v Documents podľa ID balíka: ostrá appka „Galeria+“, každá iná zostava „Galeria+ skuska“
+    fun dirName(packageId: String): String = if (TestCopy.isLive(packageId)) DIR_NAME else TEST_COPY_DIR_NAME
+
+    // RELATIVE_PATH pre MediaStore, napr. „Documents/Galeria+/zalohy/“
+    fun relativeDir(packageId: String): String = "$DOCUMENTS/${dirName(packageId)}/$SUB_DIR/"
+
+    // cesta v texte pre používateľa, napr. „Documents/Galeria+/zalohy“
+    fun shownDir(packageId: String): String = relativeDir(packageId).removeSuffix("/")
 
     fun f6Name(stamp: String) = "$F6_PREFIX$stamp$F6_SUFFIX"
 
@@ -50,6 +62,15 @@ object AutoBackupNames {
             null
         } ?: return null
         return Parsed(name, kind, millis)
+    }
+
+    // spoločný čas zálohy (F6 aj ZIP), kľúč metadát (AutoBackupHealth); null = nie je automatická záloha
+    fun stampOf(name: String): String? {
+        if (parse(name) == null) return null
+        return when {
+            name.startsWith(F6_PREFIX) -> name.removePrefix(F6_PREFIX).removeSuffix(F6_SUFFIX)
+            else -> name.removePrefix(DB_PREFIX).removeSuffix(DB_SUFFIX)
+        }
     }
 
     // najnovšie prvé, len automatické zálohy daného druhu

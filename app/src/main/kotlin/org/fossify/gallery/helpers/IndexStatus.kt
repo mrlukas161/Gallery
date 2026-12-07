@@ -31,19 +31,49 @@ object IndexStatus {
     }
 
     private const val CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000L
-    private const val CLEANUP_BATCH = 500 // ciest na tabuľku a deň
+    private const val CLEANUP_BATCH = 5000 // ciest na tabuľku a deň (test je lacný: množina + stat)
     private const val PROBE_SAMPLE = 40
+    private const val ALLOWED_TTL_MS = 60_000L
+    private const val FULL_PERCENT = 100
 
     @Volatile
     private var cleanupRunning = false
 
-    fun photoCount(context: Context): Int = try {
+    // celok pre percentá: len fotky v povolených priečinkoch (IndexScope: bez zamknutých a vylúčených) —
+    // tie sa nikdy nespracujú, takže z celého MediaStore by CLIP, OCR… nikdy nedosiahli 100 %
+    fun photoCount(context: Context): Int = allowedPhotos(context).size
+
+    private class AllowedSnapshot(val paths: Set<String>, val at: Long)
+
+    @Volatile
+    private var allowedSnapshot: AllowedSnapshot? = null
+
+    // Cesty fotiek (MediaStore.Images) v povolených priečinkoch. MediaStore a rozsah sa prechádzajú najviac
+    // raz za minútu (Domov sa obnovuje každé ~2 s, hľadanie po písmenách). Volať mimo hlavného vlákna.
+    fun allowedPhotos(context: Context): Set<String> {
+        val now = android.os.SystemClock.elapsedRealtime()
+        allowedSnapshot?.let { if (now - it.at < ALLOWED_TTL_MS) return it.paths }
+        val scope = org.fossify.gallery.faces.IndexScope(context)
+        val paths = HashSet<String>()
+        try {
+            forEachImagePath(context) { if (scope.allows(it)) paths.add(it) }
+        } catch (ignored: RuntimeException) {
+            return paths // bez povolenia/MediaStore: celok neznámy (0), nič sa neukladá
+        }
+        allowedSnapshot = AllowedSnapshot(paths, now)
+        return paths
+    }
+
+    private fun forEachImagePath(context: Context, action: (String) -> Unit) {
         context.contentResolver.query(
-            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-            arrayOf(android.provider.MediaStore.Images.Media._ID), null, null, null,
-        )?.use { it.count } ?: 0
-    } catch (e: Throwable) {
-        0
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.Images.Media.DATA), null, null, null,
+        )?.use { cursor ->
+            val col = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
+            while (cursor.moveToNext()) {
+                cursor.getString(col)?.let(action)
+            }
+        }
     }
 
     fun all(context: Context, totalPhotos: Int): List<Item> {
@@ -110,6 +140,27 @@ object IndexStatus {
         val counted = items.filter { !it.modelMissing }
         if (counted.isEmpty()) return 0
         return counted.sumOf { it.percent } / counted.size
+    }
+
+    // Zhrnutie pre Domov a Nastavenia: „Hotovo" len keď je všetko spracované A hľadanie predmetov má model
+    // (bez modelu sa CLIP do percenta nepočíta, takže percento by inak ukázalo 100 %).
+    enum class Summary { PARTIAL, DONE, DONE_WITHOUT_CLIP_MODEL }
+
+    fun summary(items: List<Item>): Summary = when {
+        overallPercent(items) < FULL_PERCENT -> Summary.PARTIAL
+        items.any { it.modelMissing } -> Summary.DONE_WITHOUT_CLIP_MODEL
+        else -> Summary.DONE
+    }
+
+    // Riadok „Hľadanie predmetov" v Nastaveniach: bez modelu nikdy „Spracované fotky: N" (hľadanie by aj tak
+    // nič nenašlo) — povedať, že ťuk model stiahne.
+    enum class ClipRow { RUNNING, MODEL_MISSING, INDEXED, NOT_INDEXED }
+
+    fun clipRow(running: Boolean, modelPresent: Boolean, indexed: Int): ClipRow = when {
+        running -> ClipRow.RUNNING
+        !modelPresent -> ClipRow.MODEL_MISSING
+        indexed > 0 -> ClipRow.INDEXED
+        else -> ClipRow.NOT_INDEXED
     }
 
     // Lacné upratanie PRESTAVATEĽNÝCH indexov: raz denne na pozadí zmaž riadky fotiek, ktoré naozaj

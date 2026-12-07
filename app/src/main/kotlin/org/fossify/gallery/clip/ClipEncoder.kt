@@ -13,6 +13,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.nio.IntBuffer
+import java.text.Normalizer
 import java.util.Collections
 import kotlin.math.sqrt
 
@@ -30,7 +31,8 @@ class ClipEncoder(context: Context) {
     private val textualLazy = lazy { createSession(ClipModels.textualFile(appCtx), visual = false) }
     private val textual: OrtSession? by textualLazy
 
-    private val tokenizer: ClipTokenizer by lazy { ClipTokenizer(loadVocab(), loadMerges()) }
+    private val vocab: Map<String, Int> by lazy { loadVocab() }
+    private val tokenizer: ClipTokenizer by lazy { ClipTokenizer(vocab, loadMerges()) }
 
     // vizuál a text majú rozdielne nastavenia vlákien a pamäte (OrtOptions)
     private fun createSession(f: File, visual: Boolean): OrtSession? = try {
@@ -44,6 +46,14 @@ class ClipEncoder(context: Context) {
     }
 
     fun visualReady(): Boolean = visual != null
+
+    // je slovo (malé písmená, ASCII) celé jedným tokenom anglického slovníka CLIP? („microscope" áno,
+    // „mikroskop" nie) — anglický dopyt sa potom neráta medzi nepreložené slová (SkEnDictionary)
+    fun knowsWord(word: String): Boolean = try {
+        vocab.containsKey("$word ")
+    } catch (ignored: Exception) {
+        false
+    }
     fun textualReady(): Boolean = textual != null
 
     // fotka -> 512-dim L2-normalizovaný vektor (alebo null)
@@ -107,7 +117,7 @@ class ClipEncoder(context: Context) {
 
     // BOS + BPE tokeny + EOS, pad 0 na 77. Vráti (ids[77], realLen).
     private fun tokenize(query: String): Pair<IntArray, Int> {
-        val clean = query.lowercase().replace(Regex("[^a-z0-9 ]"), " ").trim().replace(Regex(" +"), " ")
+        val clean = cleanClipText(query)
         val toks = ArrayList<Int>()
         toks.add(49406) // BOS
         if (clean.isNotEmpty()) {
@@ -123,18 +133,18 @@ class ClipEncoder(context: Context) {
     }
 
     private fun loadVocab(): Map<String, Int> {
-        val vocab = HashMap<String, Int>()
+        val map = HashMap<String, Int>()
         appCtx.assets.open("clip/vocab.json").use { ins ->
             val r = JsonReader(InputStreamReader(ins, "UTF-8"))
             r.beginObject()
             while (r.hasNext()) {
                 val key = r.nextName().replace("</w>", " ")
                 val value = r.nextInt()
-                vocab[key] = value
+                map[key] = value
             }
             r.close()
         }
-        return vocab
+        return map
     }
 
     private fun loadMerges(): HashMap<Pair<String, String>, Int> {
@@ -216,4 +226,15 @@ class ClipEncoder(context: Context) {
             return d
         }
     }
+}
+
+private val CLIP_MARKS = Regex("\\p{Mn}+")
+private val CLIP_NON_ASCII = Regex("[^a-z0-9 ]")
+private val CLIP_SPACES = Regex(" +")
+
+// Text pre anglický CLIP: najprv bez diakritiky (NFD), až potom všetko mimo [a-z0-9 ] na medzeru — inak by
+// z nepreloženého slova ostali trosky („ďalekohľad" -> „ale koh ad" namiesto „dalekohlad").
+internal fun cleanClipText(query: String): String {
+    val plain = CLIP_MARKS.replace(Normalizer.normalize(query.lowercase(), Normalizer.Form.NFD), "")
+    return CLIP_NON_ASCII.replace(plain, " ").trim().replace(CLIP_SPACES, " ")
 }

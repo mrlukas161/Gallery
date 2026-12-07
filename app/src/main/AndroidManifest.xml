@@ -35,11 +35,18 @@
     <!-- potrebné pre ClipModels.isMeteredNetwork() - CLIP model sa nesťahuje na mobilných dátach -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- režim Sféra (vlastné snímanie guľových fotiek); o povolenie sa žiada až pri otvorení režimu -->
+    <!-- režim Sféra (vlastné snímanie guľových fotiek) a Fotoaparát pre PC; o povolenie sa žiada až pri otvorení -->
     <uses-permission android:name="android.permission.CAMERA" />
 
     <uses-feature
         android:name="android.hardware.camera.any"
+        android:required="false" />
+    <!-- CAMERA by inak naznačilo povinný zadný fotoaparát s automatickým ostrením -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
         android:required="false" />
     <uses-feature
         android:name="android.hardware.sensor.gyroscope"
@@ -744,6 +751,15 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"
             android:parentActivityName=".activities.MainActivity"
+            android:screenOrientation="portrait" />
+
+        <!-- Fotoaparát pre PC: kamera beží len kým je obrazovka otvorená v popredí (živý obraz a fotenie z webu) -->
+        <activity
+            android:name=".pccamera.PcCameraActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:label="@string/kamera_title"
+            android:parentActivityName=".activities.SettingsActivity"
             android:screenOrientation="portrait" />
 
         <activity

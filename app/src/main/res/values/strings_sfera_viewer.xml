@@ -8,4 +8,17 @@
     <string name="sphere_viewer_gyro_on">Gyroskop zapnutý</string>
     <string name="sphere_viewer_gyro_off">Gyroskop vypnutý</string>
     <string name="sphere_viewer_no_gyro">Zariadenie nemá gyroskop</string>
+
+    <!-- Sféra: hlásenia skladania, celé vety (technické detaily sú len v stitch_log.txt v priečinku relácie) -->
+    <string name="sphere_stitch_notice_missing">Niektoré zábery sa nedali načítať alebo umiestniť, v guli chýbajú.</string>
+    <string name="sphere_stitch_notice_weak">Pár záberov sa nepodarilo presne spojiť (málo detailov, napr. hladká stena), na švoch môžu byť posuny.</string>
+    <string name="sphere_stitch_notice_parallax">Zábery sa presne nekryjú. Nabudúce drž mobil nad jedným miestom a otáčaj sa okolo neho, nie mobilom okolo seba.</string>
+    <string name="sphere_stitch_notice_sensors">Zábery sa nepodarilo spojiť podľa obsahu, guľa je zložená len podľa senzorov a švy môžu byť viditeľné.</string>
+    <string name="sphere_stitch_err_no_frames">V relácii nie sú použiteľné zábery. Skús guľu nasnímať znova.</string>
+    <string name="sphere_stitch_err_session">Reláciu snímania sa nepodarilo načítať (chýba alebo je poškodená).</string>
+    <string name="sphere_stitch_err_memory">Na zloženie gule chýba pamäť. Zábery ostali uložené: zavri Galériu+, znova ju otvor, spusti Sféru a v ponuke „Rozrobená guľa“ ťukni na „Zložiť rozrobenú guľu“. Ak to nepomôže, nasnímaj guľu s menej bodmi.</string>
+    <string name="sphere_stitch_err_storage">Guľu sa nepodarilo uložiť. Skontroluj voľné miesto v telefóne a skús to znova.</string>
+    <string name="sphere_stitch_err_start">Skladanie sa nepodarilo spustiť – otvor appku a skús to znova.</string>
+    <string name="sphere_stitch_err_timeout">Android zastavil skladanie, lebo bežalo na pozadí príliš dlho. Otvor appku a skús to znova.</string>
+    <string name="sphere_stitch_err_generic">Guľu sa nepodarilo zložiť. Skús to znova.</string>
 </resources>

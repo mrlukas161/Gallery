@@ -32,13 +32,16 @@ import org.fossify.gallery.faces.IndexScope
 import org.fossify.gallery.helpers.ServerActivity
 import org.fossify.gallery.helpers.EXCLUDED_FOLDERS
 import org.fossify.gallery.helpers.INCLUDED_FOLDERS
+import org.fossify.gallery.pccamera.PcCameraSupport
 
 // Telefónny LAN media server (NanoHTTPD). Sprístupní LEN MediaStore Images+Videos, adresované cez
 // nepriehľadné MediaStore _ID (žiadne cesty od klienta -> ../ traversal je nemožný). Chránené PIN-om:
 // PC program posiela PIN v hlavičke X-Auth-Token (alebo ?token=), prehliadač ho cez /api/login vymení
 // za session cookie (HttpOnly, SameSite=Strict). Zmeny len cez POST z rovnakého pôvodu (Origin).
 // Popis API pre PC: docs/api/server-pre-pc.md.
-// onTooManyBadPins: volá sa (raz, z vlákna požiadavky), keď sa server zamkol po hádaní PIN-u.
+// onTooManyBadPins: volá sa (raz, z vlákna požiadavky), keď sa server zamkol po hádaní PIN-u (PinGuard.HARD_LIMIT);
+// onPinPause: začala sa spoločná pauza zadávania PIN-u (niekto na sieti hádal) – služba to oznámi v telefóne.
+// fix068-web: len klienti z lokálnej siete (ClientNet), ochrana PIN-u po adresách (PinGuard), nečinnosť (IdleClock).
 // server-rychlost: epoch dodá služba (po reštarte služby ten istý, HttpSyncService), resumed = reštart
 // služby (START_STICKY) -> prihlásenia prehliadačov sa obnovia z prefs. Prenos: TunedSocketFactory
 // (TCP_NODELAY, bufferovaný výstup) a LimitedRunner (limit spojení), viď ServerTransport.kt.
@@ -49,6 +52,7 @@ class MediaServer(
     private val epoch: String = newEpoch(),
     resumed: Boolean = false,
     private val onTooManyBadPins: () -> Unit = {},
+    private val onPinPause: () -> Unit = {},
 ) : NanoHTTPD(null, port) {
 
     companion object {
@@ -64,9 +68,10 @@ class MediaServer(
             "stateSince", "stats", "zip", "favorites", "motion", "thumbFull",
         )
 
-        // po toľkých RÔZNYCH zlých tokenoch sa server zamkne (šanca uhádnuť 6-miestny PIN ~ 20 : 900 000)
-        private const val MAX_BAD_PINS = 20
-        private const val BAD_PIN_KEEP = 64
+        // Fotoaparát pre PC (/api/camera/*) – len v mobile s fotoaparátom
+        const val CAMERA_FEATURE = "camera"
+
+        private const val RETRY_AFTER_OOM_S = "5"
 
         // strop na telo JSON požiadaviek — parseBody inak načíta celé telo do pamäte
         private const val MAX_BODY_BYTES = 64L * 1024
@@ -136,14 +141,14 @@ class MediaServer(
     private val index: Map<Long, Item> get() = snap.index
     private val genLog = GenLog()
 
-    // Ochrana PIN-u pred hádaním na LAN: rátajú sa RÔZNE zlé tokeny (otvorená stará karta v PC
-    // prehliadači posiela stále ten istý starý token a server by inak zbytočne zamkla); požiadavky
-    // úplne bez tokenu (favicon…) nie sú hádanie. Po zamknutí sa odmietne všetko a služba server
-    // zastaví — nový štart = nový PIN.
-    private val badPins = HashSet<String>()
+    // Ochrana PIN-u pred hádaním na LAN (PinGuard): rátajú sa RÔZNE zlé tokeny, po adresách s pauzou, spolu
+    // so spoločnou pauzou; požiadavky úplne bez tokenu (favicon…) nie sú hádanie. Až po HARD_LIMIT sa server
+    // zamkne (odmietne všetko) a služba ho zastaví — nový štart = nový PIN.
+    private val pinGuard = PinGuard()
+    private val locked: Boolean get() = pinGuard.hardLocked
 
-    @Volatile
-    private var locked = false
+    // nečinnosť pre automatické vypnutie (HttpSyncService sa pýta idleMs)
+    private val idle = IdleClock()
 
     private val sessions = Sessions()
     private val media = ServerMedia(appContext)
@@ -175,6 +180,13 @@ class MediaServer(
     private val zip = ServerZip(appContext, { snap.index }) { paths -> markSynced(paths) }
     private val upload = ServerUpload(appContext) { id, isVideo -> indexOne(id, isVideo) }
 
+    // Fotoaparát pre PC: nová fotka hneď do indexu, odpoveď nesie jej položku ako /api/list
+    private val camera = ServerCamera { id ->
+        indexOne(id, false)
+        snap.index[id]?.let { itemJson(it, SyncStore.markedPaths(syncPrefs), SyncedStore.syncedMap(syncPrefs)) }
+    }
+    private val hasCamera = PcCameraSupport.hasCamera(appContext)
+
     // cesty API -> obsluha (po prihlásení a kontrole zmien)
     private val routes: Map<String, (IHTTPSession) -> Response> = mapOf(
         "/api/ping" to { _ -> handlePing() },
@@ -198,6 +210,9 @@ class MediaServer(
         "/api/favorites" to { _ -> favorites.get() },
         "/api/favorite" to { s -> favorites.post(s) },
         "/api/motion" to { s -> motion.handle(s, itemOf(s)) },
+        "/api/camera/state" to { _ -> camera.state() },
+        "/api/camera/frame" to { s -> camera.frame(s) },
+        "/api/camera/shot" to { s -> camera.shot(s) },
     )
 
     @Volatile
@@ -212,6 +227,9 @@ class MediaServer(
     }
 
     fun itemCount(): Int = index.size
+
+    // ms bez práce (0 = práve niečo beží); služba server po IdleClock.IDLE_STOP_MS vypne
+    fun idleMs(): Long = idle.idleMs()
 
     // volá HttpSyncService po zmene v MediaStore (nová / zmazaná fotka); obnova ide na pozadí po
     // REBUILD_QUIET_MS ticha (najneskôr REBUILD_MAX_MS) — séria zmien = jedna prestavba
@@ -290,11 +308,17 @@ class MediaServer(
     // = zatvorenie tela odpovede po odoslaní (FinishStream).
     override fun serve(session: IHTTPSession): Response {
         ServerTransport.normalPriority()
+        // len lokálna sieť (Wi-Fi, USB kábel, hotspot, adb forward) — z mobilných dát / VPN nič
+        if (!ClientNet.isLocal(session.headers["remote-addr"])) {
+            return Http.secure(Http.error(Status.FORBIDDEN, "not_local")).also { it.closeConnection(true) }
+        }
         val startNs = System.nanoTime()
         val uri = session.uri ?: "/"
         val work = ServerActivity.countsAsWork(uri)
         val via = ClientKind.of(session.headers["remote-addr"])
-        // ping z otvorenej karty v PC (každé 2–4 s) zámky nedrží — inak by telefón nezaspal nikdy
+        // nečinnosť sa nuluje až po overení (IdleRequest.authorized z route/handleZip), nie hneď po príchode
+        val idleReq = IdleRequest(idle, work)
+        // ping z otvorenej karty v PC (každé 4–60 s) zámky nedrží — inak by telefón nezaspal nikdy
         if (work) {
             ServerActivity.SHARED.begin()
             locks.onRequest()
@@ -302,9 +326,10 @@ class MediaServer(
         stats.begin(via)
         val timing = RequestTiming.begin(startNs)
         val resp = try {
-            Http.secure(route(session, uri))
+            Http.secure(route(session, uri, idleReq))
         } catch (e: Throwable) {
             if (work) ServerActivity.SHARED.end()
+            idleReq.finish()
             stats.abort()
             throw e
         } finally {
@@ -317,38 +342,55 @@ class MediaServer(
         val path = describe(session, uri)
         val finish: (Long) -> Unit = { bytes ->
             if (work) ServerActivity.SHARED.end()
+            idleReq.finish()
             val totalMs = (System.nanoTime() - startNs) / NS_PER_MS
             val entry = SlowLog.Entry(System.currentTimeMillis(), path, status, handlerMs, totalMs, bytes, via)
             stats.end(if (uri in routes || uri == "/") uri else LatencyStats.OTHER, entry)
         }
         val data = resp.data
-        if (data == null) finish(0L) else resp.data = FinishStream(data, finish)
+        if (data == null) finish(0L) else resp.data = FinishStream(data, finish, idleReq::progress)
         return resp
     }
 
     // cesty, ktoré sa overujú samy (stránka bez dát, prihlásenie, ZIP s PIN-om vo formulári)
-    private val openRoutes: Map<String, (IHTTPSession) -> Response> = mapOf(
-        "/" to { _ -> handleRoot() },
-        "/index.html" to { _ -> handleRoot() },
-        "/favicon.ico" to { _ -> NanoHTTPD.newFixedLengthResponse(Status.NO_CONTENT, "text/plain", "") },
-        "/api/login" to { s -> handleLogin(s) },
-        "/api/zip" to { s -> handleZip(s) },
+    private val openRoutes: Map<String, (IHTTPSession, IdleRequest) -> Response> = mapOf(
+        "/" to { _, _ -> handleRoot() },
+        "/index.html" to { _, _ -> handleRoot() },
+        "/favicon.ico" to { _, _ -> NanoHTTPD.newFixedLengthResponse(Status.NO_CONTENT, "text/plain", "") },
+        "/api/login" to { s, _ -> handleLogin(s) },
+        "/api/zip" to { s, idleReq -> handleZip(s, idleReq) },
     )
 
-    private fun route(session: IHTTPSession, uri: String): Response = try {
+    // overí požiadavku a zapíše ju do nečinnosti: overená = práca; ping sa ráta len s ?active=1
+    private fun routeAuth(session: IHTTPSession, uri: String, idleReq: IdleRequest, isOpen: Boolean): Boolean {
+        val auth = !isOpen && authorized(session)
+        val active = uri == IdleRouting.PING_URI && Http.param(session, "active") == "1"
+        IdleRouting.onRouted(idleReq, isOpen, auth, uri, active)
+        return auth
+    }
+
+    private fun route(session: IHTTPSession, uri: String, idleReq: IdleRequest): Response = try {
         val open = openRoutes[uri]
+        val auth = routeAuth(session, uri, idleReq, open != null)
         when {
-            open != null -> open(session)
-            !authorized(session) -> Http.error(Status.FORBIDDEN, if (locked) "locked" else "forbidden")
+            open != null -> open(session, idleReq)
+            !auth -> Http.error(Status.FORBIDDEN, if (locked) "locked" else "forbidden")
             else -> {
                 checkMutation(session)
                 routes[uri]?.invoke(session) ?: Http.error(Status.NOT_FOUND, "not_found")
             }
         }
     } catch (e: HttpError) {
-        Http.error(e.status, e.code).also { if (e.close) it.closeConnection(true) }
+        Http.error(e.status, e.code).also {
+            if (e.close) it.closeConnection(true)
+            if (e.retryAfterS != null) it.addHeader("Retry-After", e.retryAfterS)
+        }
     } catch (e: Exception) {
         Http.error(Status.INTERNAL_ERROR, (e.message ?: "error").take(ERROR_MAX))
+    } catch (ignored: OutOfMemoryError) {
+        // veľká fotka (HEIC 8192 px, plná kvalita) pri súbežnom zozname: nezhodiť celú appku, uvoľniť cache a 503
+        media.trimMemory()
+        Http.error(Status.SERVICE_UNAVAILABLE, "low_memory").also { it.addHeader("Retry-After", RETRY_AFTER_OOM_S) }
     }
 
     // cesta s parametrami pre zoznam pomalých požiadaviek — bez PIN-u (token)
@@ -379,7 +421,7 @@ class MediaServer(
         val uri = session.uri
         val write = when (uri) {
             "/api/mark", "/api/synced", "/api/clearmarks", "/api/delete", "/api/restore", "/api/upload",
-            "/api/logout", "/api/quality", "/api/favorite", "/api/zip",
+            "/api/logout", "/api/quality", "/api/favorite", "/api/zip", "/api/camera/shot",
             -> true
             "/api/groupstate" -> session.method != Method.GET && session.method != Method.HEAD
             else -> false
@@ -404,7 +446,7 @@ class MediaServer(
         val headerTok = session.headers["x-auth-token"]
         val queryTok = session.parameters["token"]?.firstOrNull()
         val tok = headerTok ?: queryTok ?: return false
-        return checkPin(tok)
+        return checkPin(session, tok)
     }
 
     // PIN token priamo v požiadavke (PC program), bez započítania do ochrany pred hádaním —
@@ -414,40 +456,41 @@ class MediaServer(
         return constantTimeEquals(tok, pin)
     }
 
-    // správny PIN = true; zlý sa zaráta do ochrany pred hádaním
-    private fun checkPin(tok: String): Boolean {
-        if (constantTimeEquals(tok, pin)) return true
-        val lockNow = synchronized(badPins) {
-            if (locked) {
-                false
-            } else {
-                badPins.add(tok.take(BAD_PIN_KEEP))
-                if (badPins.size >= MAX_BAD_PINS) {
-                    locked = true
-                    true
-                } else {
-                    false
-                }
-            }
+    // správny PIN = true; zlý sa zaráta do ochrany pred hádaním (PinGuard). Počas pauzy pre túto adresu
+    // (alebo spoločnej pauzy) 429 pin_paused + Retry-After — bez prezradenia, či PIN sedel.
+    private fun checkPin(session: IHTTPSession, tok: String): Boolean {
+        val ip = session.headers["remote-addr"].orEmpty()
+        val r = pinGuard.attempt(ip, tok, constantTimeEquals(tok, pin))
+        when (r.event) {
+            PinGuard.Event.HARD_LOCK -> notifySafely(onTooManyBadPins)
+            PinGuard.Event.GLOBAL_PAUSE -> notifySafely(onPinPause)
+            null -> {}
         }
-        if (lockNow) {
-            try {
-                onTooManyBadPins()
-            } catch (ignored: Throwable) {
-            }
+        if (r.verdict == PinGuard.Verdict.PAUSED) {
+            val retryS = ((r.retryMs + MS - 1) / MS).toString()
+            throw HttpError(Status.TOO_MANY_REQUESTS, "pin_paused", retryAfterS = retryS)
         }
-        return false
+        return r.verdict == PinGuard.Verdict.OK
+    }
+
+    private fun notifySafely(cb: () -> Unit) {
+        try {
+            cb()
+        } catch (ignored: Throwable) {
+        }
     }
 
     // POST /api/zip (formulár ids=1,2,3[&token=PIN]): prehliadač sťahuje jeden súbor namiesto stoviek.
-    // Telo treba prečítať pred overením — klient bez cookie posiela PIN v ňom (overí sa bez počítania
-    // do ochrany pred hádaním, ako hasPinToken). Zmena stavu („✓ v PC“) -> POST a rovnaký pôvod.
-    private fun handleZip(session: IHTTPSession): Response {
+    // Telo treba prečítať pred overením — klient bez cookie posiela PIN v ňom. PIN z tela ide cez checkPin
+    // ako každý iný (zlý sa zaráta do ochrany pred hádaním; stará karta s tým istým PIN-om nič nezamkne,
+    // rátajú sa len rôzne zlé). Zmena stavu („✓ v PC“) -> POST a rovnaký pôvod.
+    private fun handleZip(session: IHTTPSession, idleReq: IdleRequest): Response {
         if (session.method != Method.POST) throw HttpError(Status.METHOD_NOT_ALLOWED, "use POST")
         val preAuth = authorized(session)
         val form = Http.readForm(session, MAX_FORM_BYTES)
         val bodyTok = form["token"]?.firstOrNull()
-        val ok = !locked && (preAuth || (bodyTok != null && constantTimeEquals(bodyTok, pin)))
+        val ok = !locked && (preAuth || (bodyTok != null && checkPin(session, bodyTok)))
+        IdleRouting.onZip(idleReq, ok)
         if (!ok) return Http.error(Status.FORBIDDEN, if (locked) "locked" else "forbidden")
         checkMutation(session)
         return when (val ids = ZipRequest.parseIds(form["ids"])) {
@@ -470,7 +513,7 @@ class MediaServer(
         }
         if (err != null) throw err
         val given = Http.readJson(session, MAX_BODY_BYTES).optString("pin", "").trim()
-        if (given.isEmpty() || !checkPin(given)) {
+        if (given.isEmpty() || !checkPin(session, given)) {
             return Http.error(Status.FORBIDDEN, if (locked) "locked" else "bad_pin")
         }
         val token = sessions.create(System.currentTimeMillis())
@@ -514,7 +557,9 @@ class MediaServer(
             .put("newest", s.newest)
             .put("allFiles", PcDeleter.canDelete())
             .put("recycleBin", appContext.config.useRecycleBin)
-            .put("features", JSONArray(FEATURES))
+            .put("features", JSONArray(if (hasCamera) FEATURES + CAMERA_FEATURE else FEATURES))
+            .put("zipFree", zip.freeSlots())
+            .put("idleStopMs", IdleClock.IDLE_STOP_MS)
         return Http.json(Status.OK, o)
     }
 

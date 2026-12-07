@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fotoaparát pre PC: živý obraz z mobilu na webe Galéria+ Sync a fotenie klávesom z PC -->
+    <string name="kamera_title">Fotoaparát pre PC</string>
+    <string name="kamera_settings_summary">Na PC v Chrome uvidíš živý obraz z mobilu a fotíš medzerníkom. Fotka sa uloží do galérie a hneď sa stiahne do PC.</string>
+    <string name="kamera_notif_action">Fotoaparát</string>
+    <string name="kamera_perm_title">Povolenie fotoaparátu</string>
+    <string name="kamera_perm_message">Aby si mohol fotiť z PC, Galéria+ potrebuje fotoaparát. Beží len kým je táto obrazovka otvorená – keď z nej odídeš alebo zhasneš displej, fotoaparát sa hneď vypne. Obraz ide len do PC v tvojej sieti (Server pre PC s PIN-om).</string>
+    <string name="kamera_perm_ok">Povoliť</string>
+    <string name="kamera_perm_denied">Bez povolenia fotoaparátu to nepôjde. Ťukni na „Povoliť fotoaparát“.</string>
+    <string name="kamera_perm_button">Povoliť fotoaparát</string>
+    <string name="kamera_failed">Fotoaparát sa nepodarilo spustiť. Zavri appky, ktoré ho práve používajú, a otvor túto obrazovku znova.</string>
+    <string name="kamera_server_off">Server pre PC nebeží. Spusti ho tlačidlom nižšie – na PC potom otvor adresu, ktorú ukáže.</string>
+    <string name="kamera_server_start">Spustiť server pre PC</string>
+    <string name="kamera_switch">Prepnúť fotoaparát</string>
+    <string name="kamera_no_address">(adresu ukáže notifikácia servera)</string>
+    <string name="kamera_open_on_pc">Na PC v Chrome otvor Galéria+ Sync a klikni na 📷 Fotoaparát:\n%1$s</string>
+    <string name="kamera_pc_watching">PC sa pozerá. Fotíš z PC medzerníkom alebo Enterom. Odfotené: %1$d</string>
+    <string name="kamera_hint">Obrazovka ostane zapnutá. Ťuknutím do obrazu zaostríš. Fotky idú do albumu Camera (DCIM/Camera).</string>
+</resources>

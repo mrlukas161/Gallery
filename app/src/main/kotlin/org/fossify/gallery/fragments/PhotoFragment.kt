@@ -831,27 +831,34 @@ class PhotoFragment : ViewPagerFragment() {
         }
     }
 
+    // prvých PANORAMA_HEAD_BYTES súboru (alebo menej, ak je kratší); XMP GPano býva na začiatku
+    private fun readFileHead(): ByteArray {
+        val head = ByteArray(PANORAMA_HEAD_BYTES)
+        val input = if (mMedium.path.startsWith("content:/")) {
+            requireContext().contentResolver.openInputStream(Uri.parse(mMedium.path))
+        } else {
+            File(mMedium.path).inputStream()
+        }
+        val n = input?.use { readFully(it, head) } ?: 0
+        return head.copyOf(n)
+    }
+
+    private fun readFully(input: java.io.InputStream, buf: ByteArray): Int {
+        var n = 0
+        while (n < buf.size) {
+            val r = input.read(buf, n, buf.size - n)
+            if (r <= 0) break
+            n += r
+        }
+        return n
+    }
+
     // guľová panoráma = existujúce XMP GPano (ekvidištančné); obyčajná fotka 2:1 bez XMP tlačidlo nedostane
     private fun checkIfPanorama() {
-        mIsPanorama = try {
-            val head = ByteArray(512 * 1024)
-            var n = 0
-            val input = if (mMedium.path.startsWith("content:/")) {
-                requireContext().contentResolver.openInputStream(Uri.parse(mMedium.path))
-            } else {
-                File(mMedium.path).inputStream()
-            }
-            input?.use {
-                while (n < head.size) {
-                    val r = it.read(head, n, head.size - n)
-                    if (r <= 0) break
-                    n += r
-                }
-            }
-            n > 0 && XmpGPano.read(head.copyOf(n)) != null
-        } catch (e: Throwable) {
-            false
-        }
+        mIsPanorama = runCatching {
+            val head = readFileHead()
+            head.isNotEmpty() && XmpGPano.read(head) != null
+        }.getOrDefault(false)
 
         activity?.runOnUiThread {
             binding.panoramaOutline.beVisibleIf(mIsPanorama)
@@ -1013,3 +1020,5 @@ class PhotoFragment : ViewPagerFragment() {
         }
     }
 }
+
+private const val PANORAMA_HEAD_BYTES = 512 * 1024

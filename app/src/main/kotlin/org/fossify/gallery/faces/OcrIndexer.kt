@@ -4,7 +4,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.os.Build
 import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
@@ -13,11 +12,11 @@ import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.R
 import org.fossify.gallery.family.FamilyInbox
 import org.fossify.gallery.helpers.BackgroundPriority
+import org.fossify.gallery.helpers.IndexOrder
 import org.fossify.gallery.helpers.HeavyGate
 import org.fossify.gallery.helpers.HeavySlot
 import org.fossify.gallery.helpers.IdleCloser
 import org.fossify.gallery.helpers.TextNormalizer
-import java.io.File
 import org.fossify.gallery.helpers.ServerYield
 import org.fossify.gallery.services.IndexingService
 
@@ -33,6 +32,10 @@ object OcrIndexer {
     private const val NOTIF_ID = 49232
     private const val MAX_TEXT = 8000
     private const val LIVE_IDLE_MS = 60_000L
+    private const val PREFS = "galeria_faces"
+    private const val KEY_UPRIGHT = "ocr_upright_version"
+    private const val UPRIGHT_VERSION = 1
+    private const val DELETE_CHUNK = 400
 
     // Tesseract sa vytvorí až pri prvej fotke, ktorú treba naozaj rozpoznať (s miestom v HeavyGate);
     // keď nie je čo spracovať, nenačíta sa. onDone/onError až po jeho zatvorení.
@@ -61,7 +64,9 @@ object OcrIndexer {
 
                     // vylúčené a zamknuté priečinky sa nespracúvajú; ich staré riadky sa z indexu zmažú
                     val scope = IndexScope(appCtx)
-                    val processed = scope.keepAllowed(dao.getIndexedPaths()) { dao.deletePaths(it) }
+                    val allowed = scope.keepAllowed(dao.getIndexedPaths()) { dao.deletePaths(it) }
+                    // prepočet otočených prázdnych záznamov až po filtri povolených priečinkov
+                    val processed = OcrUprightRedo.processed(allowed, redoRotatedEmptyOnce(appCtx, dao, allowed))
                     val candidates = queryImages(appCtx).filter { it !in processed && scope.allows(it) }
                     // výsledky z prepojeného telefónu (F4) sa zapíšu hneď, fotka sa druhýkrát nespracúva
                     val todo = FamilyInbox.withoutSupplied(appCtx, candidates, FamilyInbox.OCR)
@@ -303,7 +308,7 @@ object OcrIndexer {
             context.contentResolver.query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 arrayOf(MediaStore.Images.Media.DATA),
-                null, null, null,
+                null, null, IndexOrder.NEWEST_FIRST,
             )?.use { cursor ->
                 val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
                 while (cursor.moveToNext()) {
@@ -315,21 +320,25 @@ object OcrIndexer {
         return list
     }
 
-    private fun decodeDownscaled(path: String): Bitmap? {
-        if (!File(path).exists()) return null
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path, bounds)
-        val w = bounds.outWidth
-        val h = bounds.outHeight
-        if (w <= 0 || h <= 0) return null
-        var sample = 1
-        while (w / sample > MAX_DECODE || h / sample > MAX_DECODE) {
-            sample *= 2
-        }
-        val opts = BitmapFactory.Options().apply {
-            inSampleSize = sample
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        return BitmapFactory.decodeFile(path, opts)
+    // Vzpriamene podľa EXIF (rovnako ako Live Text v TextSelectActivity a detekcia tvárí): Tesseract
+    // text otočený o 90° nerozpozná. Do ocr.db sa ukladá len text (žiadne súradnice), boxy slov počíta
+    // TextSelectActivity vždy znova nad vlastnou vzpriamenou bitmapou — priestory sa teda nemiešajú.
+    private fun decodeDownscaled(path: String): Bitmap? = UprightDecoder.decode(path, MAX_DECODE)?.bitmap
+
+    // Jednorazovo (verzia v SharedPreferences, schéma ocr.db sa nemení): staršie verzie dekódovali fotky
+    // bez EXIF otočenia, takže fotky na výšku s textom skončili s PRÁZDNYM záznamom a už sa neskúšali.
+    // Prázdne záznamy fotiek s EXIF otočením/zrkadlením sa zmažú → tento aj ďalšie behy ich spracujú znova.
+    // Fotky bez otočenia by dali rovnaký výsledok, tie sa nechávajú. Verzia sa zapíše až po dokončení
+    // (zastavenie uprostred → pokračuje sa pri ďalšom behu).
+    private fun redoRotatedEmptyOnce(context: Context, dao: OcrDao, allowed: Set<String>): Set<String> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getInt(KEY_UPRIGHT, 0) >= UPRIGHT_VERSION) return emptySet()
+        // len cesty (nie texty) a len z povolených priečinkov; hlavičky sa čítajú po dávkach a hneď sa zmažú,
+        // takže zastavenie uprostred nič nestratí a pamäť nerastie s počtom dokladov
+        val result = OcrUprightRedo.run(
+            dao.getEmptyPaths(), allowed, DELETE_CHUNK, { isRunning }, UprightDecoder::isTransformed, dao::deletePaths,
+        )
+        if (result.complete) prefs.edit().putInt(KEY_UPRIGHT, UPRIGHT_VERSION).apply()
+        return result.removed
     }
 }

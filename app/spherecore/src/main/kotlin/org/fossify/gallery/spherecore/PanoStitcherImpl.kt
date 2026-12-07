@@ -25,10 +25,27 @@ internal class PanoStitcherImpl(
     private val options: StitchOptions,
 ) {
     private val log = StringBuilder()
-    private val warnings = ArrayList<String>()
+    private val warnings = ArrayList<StitchWarning>()
     private var lastProgress = 0f
     private var wroteOut = false
     private val t0 = System.nanoTime()
+
+    // natívna pamäť (OpenCV), ktorá sa musí uvoľniť aj pri zrušení a chybe (inak visí do finalizéra)
+    private val used = ArrayList<Loaded>()
+    private val lows = ArrayList<LowFrame>()
+    private var blender: Blender? = null
+    private var blendOut: Mat? = null
+
+    // časy fáz (s) pre zhrnutie v XMP a v logu
+    private val phases = LinkedHashMap<String, Double>()
+    private var phaseStart = System.nanoTime()
+
+    /** Uzavrie fázu [name] (čas od konca predchádzajúcej). */
+    private fun phase(name: String) {
+        val now = System.nanoTime()
+        phases[name] = (phases[name] ?: 0.0) + (now - phaseStart) / 1e9
+        phaseStart = now
+    }
 
     private class Loaded(val idx: Int, val frame: SphereFrame, val w: Int, val h: Int, val work: Mat)
 
@@ -58,9 +75,21 @@ internal class PanoStitcherImpl(
         }
     }
 
-    private fun warn(s: String) {
-        warnings.add(s)
-        note("VAROVANIE: $s")
+    private fun warn(kind: StitchWarning.Kind, detail: String) {
+        warnings.add(StitchWarning(kind, detail))
+        note("VAROVANIE ($kind): $detail")
+    }
+
+    /** Uvoľní všetky natívne pracovné matice (opakované release() je neškodné). */
+    private fun releaseNative() {
+        for (u in used) u.work.release()
+        used.clear()
+        for (l in lows) l.release()
+        lows.clear()
+        blender?.release()
+        blender = null
+        blendOut?.release()
+        blendOut = null
     }
 
     fun run(): StitchResult {
@@ -78,6 +107,7 @@ internal class PanoStitcherImpl(
             if (wroteOut) outFile.delete()
             throw e
         } finally {
+            releaseNative()
             val d = options.debugDir
             if (d != null) {
                 try {
@@ -109,12 +139,11 @@ internal class PanoStitcherImpl(
         val opt = options
         note("začiatok: ${session.frames.size} záberov, výstup ${opt.outWidth}, refine=${opt.refine}, gain=${opt.gainCompensation}, seams=${opt.seamOptimization}, bands=${opt.blendBands}, vlákna=${Par.threads}")
         // ---------- 1. načítanie ----------
-        val used = ArrayList<Loaded>()
         for ((i, sf) in session.frames.withIndex()) {
             check()
             val full = loadFull(sf)
             if (full == null) {
-                warn("záber ${sf.file} sa nepodarilo načítať, preskočený")
+                warn(StitchWarning.Kind.FRAME_UNREADABLE, "záber ${sf.file} sa nepodarilo načítať, preskočený")
                 continue
             }
             val w = full.cols()
@@ -127,17 +156,21 @@ internal class PanoStitcherImpl(
             used.add(Loaded(i, sf, w, h, work))
             progress(StitchStage.LOAD, 0.05f * (i + 1) / session.frames.size)
         }
-        if (used.isEmpty()) throw IllegalStateException("relácia nemá žiadny použiteľný záber")
+        if (used.isEmpty()) {
+            throw StitchFailedException(StitchFailedException.Reason.NO_FRAMES, "relácia nemá žiadny použiteľný záber")
+        }
         val n = used.size
+        phase("load")
         note("načítaných $n záberov (${used[0].w}×${used[0].h}), pracovná kópia ${used[0].work.cols()}×${used[0].work.rows()}")
 
         // ---------- geometria záberov ----------
         val lens = session.lens
         val wRef = used[0].w
+        val used0h = used[0].h
         val fH = SphereGeo.focalPx(lens.hFovDeg, wRef.toDouble())
         val fV = SphereGeo.focalPx(lens.vFovDeg, used[0].h.toDouble())
         var fRef = fH
-        if (Math.abs(fH / fV - 1.0) > 0.12) warn("zorné pole h/v nesedí (f ${"%.0f".format(fH)} vs ${"%.0f".format(fV)}), beriem vodorovné")
+        if (Math.abs(fH / fV - 1.0) > 0.12) warn(StitchWarning.Kind.FOV_MISMATCH, "zorné pole h/v nesedí (f ${"%.0f".format(fH)} vs ${"%.0f".format(fV)}), beriem vodorovné")
         else fRef = sqrt(fH * fV)
         var geoms = Array(n) { FrameGeom(used[it].w, used[it].h, fRef * used[it].w / wRef) }
         val sens = Array(n) { used[it].frame.rCw }
@@ -145,10 +178,14 @@ internal class PanoStitcherImpl(
         var rmsDeg = Double.NaN
         var refined = 0
         var focalScale = 1.0
+        var k1 = 0.0
+        var pairCount = 0
 
         // ---------- 2–4. príznaky, zhody, doladenie ----------
         if (opt.refine && n >= 2) {
             val feats = arrayOfNulls<FrameFeat>(n)
+            // pri veľa záberoch menej príznakov na záber: všetky sú v pamäti naraz až do konca doladenia
+            val maxFeatures = Matching.maxFeaturesFor(n)
             var done = 0
             val tf = System.nanoTime()
             val batch = maxOf(Par.threads, 1)
@@ -159,15 +196,20 @@ internal class PanoStitcherImpl(
                 Par.forRange(cnt) { k ->
                     val i = s0 + k
                     val gray = Mat()
-                    Imgproc.cvtColor(used[i].work, gray, Imgproc.COLOR_BGR2GRAY)
-                    feats[i] = Matching.detect(gray, used[i].w, used[i].h)
-                    gray.release()
+                    try {
+                        Imgproc.cvtColor(used[i].work, gray, Imgproc.COLOR_BGR2GRAY)
+                        feats[i] = Matching.detect(gray, used[i].w, used[i].h, maxFeatures)
+                    } finally {
+                        gray.release()
+                    }
                 }
                 s0 += cnt
                 done = s0
                 progress(StitchStage.MATCH, 0.05f + 0.07f * done / n)
             }
-            note("SIFT: ${"%.1f".format((System.nanoTime() - tf) / 1e9)} s, príznakov na záber ~${feats.sumOf { it!!.n } / n}")
+            note("SIFT: ${"%.1f".format((System.nanoTime() - tf) / 1e9)} s, strop príznakov na záber $maxFeatures, " +
+                "príznakov na záber ~${feats.sumOf { it!!.n } / n}")
+            phase("features")
 
             // kandidátne dvojice podľa senzorov
             val cand = ArrayList<IntArray>()
@@ -200,34 +242,45 @@ internal class PanoStitcherImpl(
                 if (r.count >= Matching.MIN_INLIERS) pairs.add(r)
             }
             note("zhody: ${"%.1f".format((System.nanoTime() - tm) / 1e9)} s, prijatých dvojíc ${pairs.size}")
+            pairCount = pairs.size
+            phase("matching")
             progress(StitchStage.OPTIMIZE, 0.22f)
             if (pairs.isNotEmpty()) {
-                val res = PoseRefiner.refine(sens, geoms, 0, pairs, { check() }, { note(it) })
+                val res = PoseRefiner.refine(sens, geoms, 0, pairs, { check() }, { note(it) }, opt.fitDistortion)
                 val inPair = BooleanArray(n)
                 for (p in pairs) { inPair[p.i] = true; inPair[p.j] = true }
                 rot = res.rot
                 focalScale = res.focalScale
+                k1 = res.k1
                 rmsDeg = res.rmsDeg
                 for (k in 0 until n) {
                     val corr = (sens[k].transpose() * rot[k]).angleDeg()
                     if (corr > 12.0) {
-                        warn("záber ${used[k].frame.file} sa po doladení vzdialil o ${"%.1f".format(corr)}° od senzora, vrátený na senzor")
+                        warn(StitchWarning.Kind.FRAME_REVERTED, "záber ${used[k].frame.file} sa po doladení vzdialil o ${"%.1f".format(corr)}° od senzora, vrátený na senzor")
                         rot[k] = sens[k]
                         inPair[k] = false
                     }
                     if (k != 0 && inPair[k]) refined++
                 }
                 if (inPair[0]) refined++
-                geoms = Array(n) { FrameGeom(used[it].w, used[it].h, geoms[it].f * focalScale) }
+                geoms = Array(n) { FrameGeom(used[it].w, used[it].h, geoms[it].f * focalScale, k1) }
                 for (k in 0 until n) note("záber $k (${used[k].frame.file}): oprava od senzora ${"%.2f".format((sens[k].transpose() * rot[k]).angleDeg())}°${if (inPair[k]) "" else " (bez zhôd)"}")
-                if (refined < n) warn("${n - refined} záberov ostalo podľa senzorov (málo zhôd)")
+                if (refined < n) warn(StitchWarning.Kind.FRAMES_UNREFINED, "${n - refined} záberov ostalo podľa senzorov (málo zhôd)")
+                if (PoseRefiner.parallaxSuspected(focalScale, rmsDeg)) {
+                    warn(
+                        StitchWarning.Kind.PARALLAX,
+                        "ohnisko ×${"%.3f".format(focalScale)} a zvyšková chyba ${"%.2f".format(rmsDeg)}° – zábery sa nekryjú, " +
+                            "pravdepodobne paralaxa (mobil sa otáčal okolo ruky, nie okolo objektívu)",
+                    )
+                }
             } else {
-                warn("žiadne dvojice zhôd, ostávam pri orientáciách zo senzorov")
+                warn(StitchWarning.Kind.NO_MATCHES, "žiadne dvojice zhôd, ostávam pri orientáciách zo senzorov")
             }
             for (f in feats) { /* pamäť sa uvoľní s poľom */ }
         } else if (opt.refine) {
             note("jediný záber, doladenie sa preskakuje")
         }
+        if (opt.refine && n >= 2) phase("refine")
         progress(StitchStage.OPTIMIZE, 0.25f)
         check()
         val focalOut = geoms[0].f
@@ -239,21 +292,20 @@ internal class PanoStitcherImpl(
         val H = W / 2
         val panoFrame = PanoFrame.fromFirstFrame(sens[0])
         val pw = panoFrame.worldToPano()
-        val cams = Array(n) { FrameCam(pw * rot[it], geoms[it].f, used[it].w, used[it].h) }
+        val cams = Array(n) { FrameCam(pw * rot[it], geoms[it].f, used[it].w, used[it].h, geoms[it].k1) }
         // nízke rozlíšenie pre zisky a švy: plátno/4, pri veľkom výstupe plátno/8 (rez grafom je inak veľmi pomalý)
         val lowK = if (W > 4096) 8 else 4
         val lw = W / lowK
         val lh = H / lowK
 
         // ---------- 5. nízke rozlíšenie, zisky ----------
-        val lows = ArrayList<LowFrame>()
         val lowPos = IntArray(n) { -1 }
         val tl = System.nanoTime()
         for (i in 0 until n) {
             check()
             val cam = cams[i]
             val rr = Warp.rowRange(cam, lw, lh, 4)
-            if (rr == null) { warn("záber ${used[i].frame.file} nepadá do panorámy"); continue }
+            if (rr == null) { warn(StitchWarning.Kind.FRAME_OUTSIDE, "záber ${used[i].frame.file} nepadá do panorámy"); continue }
             val y0 = maxOf(0, rr[0])
             val y1 = minOf(lh, rr[1])
             val work = used[i].work
@@ -279,6 +331,7 @@ internal class PanoStitcherImpl(
             note("zisky: " + gains.joinToString(" ") { "%.3f".format(it) })
         }
         progress(StitchStage.EXPOSURE, 0.33f)
+        phase("lowres")
 
         // ---------- 6. švy ----------
         val ts = System.nanoTime()
@@ -291,54 +344,68 @@ internal class PanoStitcherImpl(
         // zisky patria záberom v poradí lows; premietnuť podľa lowPos
         for (i in 0 until n) if (lowPos[i] >= 0) gainOf[i] = gains[lowPos[i]]
         progress(StitchStage.SEAMS, 0.45f)
+        phase("seams")
         for (u in used) u.work.release()
+        val frames = used.map { it.frame }
+        val usedIdx = used.map { it.idx }
+        used.clear()
 
         // ---------- 7. prelínanie ----------
         val tb = System.nanoTime()
         val bands = opt.blendBands.coerceIn(0, 8)
         val margin = Blender.roundUp(if (bands > 0) maxOf(64, (1 shl bands) * 8) else 64, maxOf(1 shl bands, 8))
         val blender = Blender(W, H, bands, margin)
+        this.blender = blender
         val canvasPxPerRad = W / (2 * Math.PI)
+        var blended = 0
         for (i in 0 until n) {
             check()
             val cam = cams[i]
             val rois = Warp.findRois(cam, W, H, margin, blender.extW, blender.padH, Warp.STEP, blender.align)
             if (rois.isEmpty()) continue
-            val full = loadFull(used[i].frame) ?: continue
+            // záber mohol z disku zmiznúť po načítaní (napr. zmazaná relácia): nahlásiť, nie ticho vynechať
+            val full = loadFull(frames[i])
+            if (full == null) {
+                warn(StitchWarning.Kind.FRAME_UNREADABLE, "záber ${frames[i].file} sa pri prelínaní nepodarilo načítať, vynechaný")
+                continue
+            }
             val s = minOf(1.0, canvasPxPerRad / cam.f)
             val src = if (s < 0.9) Mat().also { Imgproc.resize(full, it, Size(Math.round(full.cols() * s).toDouble(), Math.round(full.rows() * s).toDouble()), 0.0, 0.0, Imgproc.INTER_AREA); full.release() } else full
-            val sc = src.cols().toDouble() / cam.w
-            for (roi in rois) {
-                check()
-                val mx = Mat()
-                val my = Mat()
-                Warp.coarseMaps(cam, sc, W, H, margin, roi, mx, my)
-                val img8 = Warp.remap(src, mx, my)
-                val valid8 = Warp.validMask(mx, my, src.cols(), src.rows())
-                mx.release(); my.release()
-                val mask8 = labelMask(labels, i, lw, lh, margin, roi, lowK)
-                Core.bitwise_and(mask8, valid8, mask8)
-                if (Core.countNonZero(mask8) > 0) {
-                    Warp.fillInvalid(img8, valid8, bands)
-                    blender.addRoi(img8, mask8, gainOf[i], roi)
+            try {
+                val sc = src.cols().toDouble() / cam.w
+                for (roi in rois) {
+                    check()
+                    blendRoi(blender, src, cam, sc, roi, labelMask(labels, i, lw, lh, margin, roi, lowK), gainOf[i])
                 }
-                img8.release(); valid8.release(); mask8.release()
+            } finally {
+                src.release()
             }
-            src.release()
+            blended++
             progress(StitchStage.BLEND, 0.45f + 0.45f * (i + 1) / n)
         }
+        note("prelínaných záberov $blended z $n")
+        // bez jediného záberu by vzniklo čierne plátno označené ako hotové
+        if (blended == 0) {
+            throw StitchFailedException(StitchFailedException.Reason.NO_FRAMES, "pri prelínaní sa nepodarilo načítať ani jeden záber")
+        }
         val out = blender.finish()
+        this.blender = null
+        blendOut = out.image
         note("prelínanie: ${"%.1f".format((System.nanoTime() - tb) / 1e9)} s")
+        phase("blend")
         progress(StitchStage.BLEND, 0.90f)
         check()
 
         // ---------- pokrytie, orezanie ----------
-        var top = 0
-        var bottom = H - 1
-        if (opt.cropUncovered) {
-            while (top < H && out.rowCoverage[top] == 0) top++
-            while (bottom >= top && out.rowCoverage[bottom] == 0) bottom--
-            if (top > bottom) { top = 0; bottom = H - 1 }
+        val rows = if (opt.cropUncovered) PanoCrop.span(out.rowCoverage) else intArrayOf(0, H)
+        val cols = if (opt.cropUncovered) PanoCrop.columns(out.colCoverage) else PanoCrop.Cols(0, W, 0, W)
+        val top = rows[0]
+        val bottom = rows[0] + rows[1] - 1
+        val left = cols.left
+        val cropW = cols.width
+        if (cols.shift != 0) {
+            note("pokrytá časť prechádza cez ±180°: plátno otočené o ${cols.shift} stĺpcov, stred panorámy na " +
+                "${"%.1f".format(cols.centerYawDeg)}° od prvého záberu")
         }
         var cw = 0.0
         var cwTot = 0.0
@@ -349,37 +416,101 @@ internal class PanoStitcherImpl(
         }
         val coverage = if (cwTot > 0) cw / cwTot else 0.0
         val cropH = bottom - top + 1
-        note("pokrytie ${"%.4f".format(coverage)}, výrez riadkov $top..$bottom (výška $cropH z $H)")
+        note("pokrytie ${"%.4f".format(coverage)}, výrez riadkov $top..$bottom (výška $cropH z $H), stĺpcov $left..${left + cropW - 1} (šírka $cropW z $W)")
 
         // ---------- 8. uloženie ----------
         progress(StitchStage.SAVE, 0.92f)
-        val result = out.image.submat(Rect(0, top, W, cropH))
+        val result = cropCanvas(out.image, top, cropH, cols)
         outFile.parentFile?.mkdirs()
         wroteOut = true
-        val ok = Imgcodecs.imwrite(outFile.absolutePath, result, MatOfInt(Imgcodecs.IMWRITE_JPEG_QUALITY, opt.jpegQuality.coerceIn(30, 100)))
-        result.release()
-        out.image.release()
-        if (!ok) throw java.io.IOException("zápis JPEG zlyhal: ${outFile.absolutePath}")
+        // parametre ako premenná: dočasný MatOfInt by mohol finalizér zmazať počas zápisu
+        val params = MatOfInt(Imgcodecs.IMWRITE_JPEG_QUALITY, opt.jpegQuality.coerceIn(30, 100))
+        val ok = try {
+            Imgcodecs.imwrite(outFile.absolutePath, result, params)
+        } finally {
+            params.release()
+            result.release()
+            out.image.release()
+            blendOut = null
+        }
+        if (!ok) {
+            throw StitchFailedException(StitchFailedException.Reason.WRITE_FAILED, "zápis JPEG zlyhal: ${outFile.absolutePath}")
+        }
         check()
-        val times = used.map { it.frame.timeMs }.filter { it > 0 }
+        val times = frames.map { it.timeMs }.filter { it > 0 }
+        phase("save")
+        val diag = StitchDiagnostics(
+            appVersion = opt.appVersion, zoomRatio = lens.zoomRatio, fovSource = lens.source,
+            hFovDeg = lens.hFovDeg, vFovDeg = lens.vFovDeg,
+            refinedHFovDeg = SphereGeo.fovDeg(focalOut, wRef.toDouble()),
+            refinedVFovDeg = SphereGeo.fovDeg(focalOut, used0h.toDouble()),
+            k1 = k1, distortionCornerPct = 100 * Distortion.cornerShift(k1, wRef, used0h, focalOut),
+            framesTotal = session.frames.size, framesUsed = n,
+            framesSensorOnly = if (opt.refine && n >= 2) n - refined else n,
+            rmsDeg = rmsDeg, pairs = pairCount, outWidth = W, phaseSeconds = LinkedHashMap(phases),
+        )
         val info = GPanoInfo(
-            fullPanoWidth = W, fullPanoHeight = H, croppedWidth = W, croppedHeight = cropH,
-            croppedLeft = 0, croppedTop = top,
-            poseHeadingDeg = session.headingDeg,
+            fullPanoWidth = W, fullPanoHeight = H, croppedWidth = cropW, croppedHeight = cropH,
+            croppedLeft = left, croppedTop = top,
+            // stred plnej panorámy je pri otočenom plátne inde ako prvý záber; úvodný pohľad = prvý záber
+            poseHeadingDeg = GPanoInfo.poseHeadingFor(session.headingDeg, cols.centerYawDeg),
+            initialViewHeadingDeg = GPanoInfo.initialHeadingFor(session.headingDeg),
             sourcePhotosCount = n, exposureLockUsed = session.exposureLocked,
             firstPhotoDate = if (times.isEmpty()) "" else isoUtc(times.min()),
             lastPhotoDate = if (times.isEmpty()) "" else isoUtc(times.max()),
+            diagnostics = diag,
         )
         XmpGPano.write(outFile, info)
         progress(StitchStage.SAVE, 1f)
-        note("hotovo: ${outFile.name} ${W}×$cropH, ${outFile.length() / 1024} kB")
+        note("hotovo: ${outFile.name} ${cropW}×$cropH, ${outFile.length() / 1024} kB")
+        log.append(diag.toLogText())
         return StitchResult(
-            outFile = outFile, width = W, height = cropH, fullWidth = W, fullHeight = H, cropLeft = 0, cropTop = top,
+            outFile = outFile, width = cropW, height = cropH, fullWidth = W, fullHeight = H, cropLeft = left, cropTop = top,
             framesUsed = n, framesRefined = refined, focalPx = focalOut, rmsErrorDeg = rmsDeg, coverage = coverage,
             warnings = warnings.toList(),
-            refinedRotations = rot.toList(), usedFrameIndices = used.map { it.idx },
-            panoFrame = panoFrame, gains = gainOf.toList(), seamMismatch = seam.mismatch,
+            refinedRotations = rot.toList(), usedFrameIndices = usedIdx,
+            panoFrame = panoFrame.rotatedYaw(cols.centerYawDeg), centerYawDeg = cols.centerYawDeg, gains = gainOf.toList(), seamMismatch = seam.mismatch,
+            diagnostics = diag,
         )
+    }
+
+    /** Výrez hotového plátna; pri otočení ([PanoCrop.Cols.shift]) sa zloží z konca a začiatku plátna. */
+    private fun cropCanvas(img: Mat, top: Int, h: Int, c: PanoCrop.Cols): Mat {
+        val w = img.cols()
+        val a = (c.left + c.shift) % w
+        if (a + c.width <= w) return img.submat(Rect(a, top, c.width, h))
+        val head = img.submat(Rect(a, top, w - a, h))
+        val tail = img.submat(Rect(0, top, c.width - (w - a), h))
+        val dst = Mat()
+        try {
+            Core.hconcat(listOf(head, tail), dst)
+        } finally {
+            head.release()
+            tail.release()
+        }
+        return dst
+    }
+
+    /** Jeden výrez záberu do prelínania; všetky dočasné matice sa uvoľnia aj pri chybe. Uvoľní aj [mask8]. */
+    private fun blendRoi(blender: Blender, src: Mat, cam: FrameCam, sc: Double, roi: Roi, mask8: Mat, gain: Double) {
+        val mx = Mat()
+        val my = Mat()
+        var img8: Mat? = null
+        var valid8: Mat? = null
+        try {
+            Warp.coarseMaps(cam, sc, blender.w, blender.h, blender.margin, roi, mx, my)
+            img8 = Warp.remap(src, mx, my)
+            valid8 = Warp.validMask(mx, my, src.cols(), src.rows())
+            mx.release(); my.release()
+            Core.bitwise_and(mask8, valid8, mask8)
+            if (Core.countNonZero(mask8) > 0) {
+                Warp.fillInvalid(img8, valid8, blender.bands)
+                blender.addRoi(img8, mask8, gain, roi)
+            }
+        } finally {
+            mx.release(); my.release()
+            img8?.release(); valid8?.release(); mask8.release()
+        }
     }
 
     /** Maska (8U, 0/255) územia záberu `idx` vo výreze rozšíreného plátna: štítky z nízkeho rozlíšenia, zväčšené bilineárne. */
@@ -410,5 +541,67 @@ internal class PanoStitcherImpl(
         val f = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
         f.timeZone = TimeZone.getTimeZone("UTC")
         return f.format(Date(ms))
+    }
+}
+
+/** Orezanie nepokrytých okrajov plátna podľa pokrytia riadkov alebo stĺpcov (počet pokrytých bodov). */
+internal object PanoCrop {
+    /**
+     * Výrez stĺpcov v plátne otočenom o [shift] stĺpcov: stĺpec x výstupu = stĺpec (x + shift) mod W plátna.
+     * Stred výstupnej plnej panorámy tak leží na azimute [centerYawDeg] voči prvému záberu.
+     */
+    class Cols(val left: Int, val width: Int, val shift: Int, val total: Int) {
+        val centerYawDeg: Double
+            get() {
+                val d = shift * 360.0 / total
+                return if (d > 180.0) d - 360.0 else d
+            }
+    }
+
+    /** Súvislý rozsah [začiatok, dĺžka] od prvého po posledný pokrytý index; bez pokrytia celý rozsah. */
+    fun span(cov: IntArray): IntArray {
+        var a = 0
+        var b = cov.size - 1
+        while (a < cov.size && cov[a] == 0) a++
+        while (b >= a && cov[b] == 0) b--
+        return if (a > b) intArrayOf(0, cov.size) else intArrayOf(a, b - a + 1)
+    }
+
+    /**
+     * Stĺpce bez najväčšej nepokrytej medzery, hľadanej kruhovo (stĺpec W − 1 susedí so stĺpcom 0, šev ±180°).
+     * Ak pokrytá časť prechádza cez ±180° (bežný výsek nasnímaný od prvého záberu jedným smerom), plátno sa
+     * otočí tak, aby bola pokrytá časť v strede, a výrez potom nepretečie cez okraj plnej panorámy.
+     * Medzera pod 1° sa neoreže (guľa ostane celá); bez pokrytia ostane všetko.
+     */
+    fun columns(cov: IntArray): Cols {
+        val w = cov.size
+        val gap = largestCircularGap(cov)
+        if (gap == null || gap[1] >= w || gap[1] * 360 < w) return Cols(0, w, 0, w)
+        val start = (gap[0] + gap[1]) % w
+        val len = w - gap[1]
+        if (start + len <= w) return Cols(start, len, 0, w)
+        val left = (w - len) / 2
+        return Cols(left, len, Math.floorMod(start - left, w), w)
+    }
+
+    /** Najdlhší súvislý nepokrytý úsek aj cez koniec a začiatok poľa ako [začiatok, dĺžka]; null = všetko pokryté. */
+    fun largestCircularGap(cov: IntArray): IntArray? {
+        val w = cov.size
+        val anchor = cov.indexOfFirst { it != 0 }
+        if (anchor < 0) return if (w == 0) null else intArrayOf(0, w)
+        var best: IntArray? = null
+        var runStart = 0
+        var runLen = 0
+        for (k in 1..w) {
+            val i = (anchor + k) % w
+            if (cov[i] != 0) {
+                runLen = 0
+                continue
+            }
+            if (runLen == 0) runStart = i
+            runLen++
+            if (best == null || runLen > best[1]) best = intArrayOf(runStart, runLen)
+        }
+        return best
     }
 }

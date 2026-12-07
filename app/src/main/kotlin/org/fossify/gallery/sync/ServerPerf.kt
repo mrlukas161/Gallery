@@ -219,19 +219,39 @@ class RequestTiming(private val startNs: Long) {
 
 // Prúd tela odpovede, ktorý po zatvorení (NanoHTTPD ho zatvorí po odoslaní, aj pri chybe spojenia)
 // raz zavolá onDone s počtom odoslaných bajtov — koniec požiadavky pre štatistiky a ServerActivity.
-class FinishStream(inner: InputStream, private val onDone: (Long) -> Unit) : FilterInputStream(inner) {
+// Kým tečú bajty, najviac raz za PROGRESS_EVERY_MS zavolá onProgress (dlhý ZIP sa nesmie tváriť ako zaseknutý).
+class FinishStream(
+    inner: InputStream,
+    private val onDone: (Long) -> Unit,
+    private val onProgress: () -> Unit = {},
+    private val clock: () -> Long = System::currentTimeMillis,
+) : FilterInputStream(inner) {
+    companion object {
+        const val PROGRESS_EVERY_MS = 60_000L
+    }
+
     private var bytes = 0L
     private var done = false
+    private var lastProgress = clock()
+
+    private fun flowed(n: Long) {
+        bytes += n
+        val now = clock()
+        if (now - lastProgress >= PROGRESS_EVERY_MS) {
+            lastProgress = now
+            onProgress()
+        }
+    }
 
     override fun read(): Int {
         val r = super.read()
-        if (r >= 0) bytes++
+        if (r >= 0) flowed(1)
         return r
     }
 
     override fun read(b: ByteArray, off: Int, len: Int): Int {
         val n = super.read(b, off, len)
-        if (n > 0) bytes += n
+        if (n > 0) flowed(n.toLong())
         return n
     }
 

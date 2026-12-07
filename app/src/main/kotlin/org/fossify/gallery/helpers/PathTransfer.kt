@@ -15,4 +15,9 @@ object PathTransfer {
     // uzavretý set fotiek pre prehliadač (swipe ostane len v tomto zozname — Ľudia/hľadanie/cluster)
     @Volatile
     var forViewer: List<String>? = null
+
+    // prehliadač si zoznam prevezme hneď pri vytvorení a pole vynuluje — inak by po zrušení PIN-u alebo
+    // zatvorení prehliadača ostal visieť a ďalšia fotka z bežného priečinka by sa otvorila v cudzom zozname
+    @Synchronized
+    fun takeForViewer(): List<String>? = forViewer.also { forViewer = null }
 }

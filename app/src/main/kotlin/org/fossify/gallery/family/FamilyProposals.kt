@@ -10,6 +10,7 @@ import org.fossify.gallery.helpers.PersonMerges
 // Rozhodnutia o návrhoch z druhého telefónu (lišta a zoznam v Ľuďoch). Volá sa len z pozadia.
 // Do people.db/extras.db zapisuje len cez existujúce DAO metódy a len na výslovné rozhodnutie
 // používateľa (zmazanie osoby až po ConfirmationDialog v UI).
+@Suppress("TooManyFunctions")
 class FamilyProposals(context: Context) {
     private val app = context.applicationContext
     private val family = FamilyDatabase.getInstance(app)
@@ -40,8 +41,20 @@ class FamilyProposals(context: Context) {
     // mená lokálnych osôb pre texty návrhov
     fun personNames(): Map<Long, String?> = people.getPersons().associate { it.id to it.name }
 
-    // „Prijať / Prevziať / Zlúčiť / Zmazať aj tu“
-    fun accept(item: Item) {
+    // „Prijať / Prevziať / Zlúčiť / Zmazať aj tu“. Pod FamilyLock: rozhodnutie aj následné aplikovanie
+    // odložených operácií nesmie bežať naraz s príjmom zo servera alebo klienta.
+    fun accept(item: Item) = familyExclusive {
+        acceptOne(item)
+        retry()
+    }
+
+    // „Zlúčiť všetky s rovnakým menom“: každý návrh rovnakého mena prepojí ich osobu s mojou (nevznikne dvojník)
+    fun mergeAllSameName(items: List<Item>) = familyExclusive {
+        items.filter { it.proposal is SameNameProposal }.forEach { acceptOne(it) }
+        retry()
+    }
+
+    private fun acceptOne(item: Item) {
         val persons = personNames()
         when (val p = item.proposal) {
             is RenameProposal -> if (persons.containsKey(p.localId)) {
@@ -71,13 +84,21 @@ class FamilyProposals(context: Context) {
                 extras.removePersonFromGroups(p.localId)
             }
         }
-        close(item, ProposalEntity.STATE_ACCEPTED)
+        family.proposalDao().setProposalState(item.id, ProposalEntity.STATE_ACCEPTED)
     }
 
-    // „Ponechať / Ponechať oddelene“
-    fun keep(item: Item) = keepAll(listOf(item))
+    // „Ponechať / Ponechať oddelene“ jedného návrhu (aj „rovnaké meno“: ich osoba vznikne ako samostatná)
+    fun keep(item: Item) = familyExclusive {
+        keepItems(listOf(item))
+    }
 
-    fun keepAll(items: List<Item>) {
+    // Hromadné „Ponechať všetky“: návrhy rovnakého mena VYNECHÁ (ostanú otvorené) — inak by ku každej osobe
+    // vznikol dvojník s rovnakým menom. Na tie je „Zlúčiť všetky s rovnakým menom“ alebo voľba po jednom.
+    fun keepAll(items: List<Item>) = familyExclusive {
+        keepItems(items.filter { it.proposal !is SameNameProposal })
+    }
+
+    private fun keepItems(items: List<Item>) {
         val sink = FamilyLocal(app).sink
         items.forEach { item ->
             val p = item.proposal
@@ -85,9 +106,11 @@ class FamilyProposals(context: Context) {
                 // ich osoba vznikne tu ako samostatná (s rovnakým menom)
                 sink.createPerson(ApplyAction.CreatePerson(p.uuid, p.name), null)
             }
-            // D8: „ponechať“ moje meno je tiež novšia zmena — inak by telefóny ostali s rôznymi menami
+            // D8: „ponechať“ moje meno je tiež novšia zmena — inak by telefóny ostali s rôznymi menami. Pošle sa
+            // AKTUÁLNE meno (osobu mohol niekto medzičasom premenovať znova), nie meno z čias vzniku návrhu.
             if (p is RenameProposal && !PeopleBackupFormat.isBackupDevice(item.fromDeviceId)) {
-                RenameResolution.onKeep(p)?.let { recordRename(p.localId, it) }
+                val current = people.getPerson(p.localId)?.name ?: p.myName
+                RenameResolution.onKeep(p.copy(myName = current))?.let { recordRename(p.localId, it) }
             }
             family.proposalDao().setProposalState(item.id, ProposalEntity.STATE_REJECTED)
         }
@@ -99,19 +122,23 @@ class FamilyProposals(context: Context) {
     }
 
     private fun linkSameName(p: SameNameProposal, persons: Map<Long, String?>) {
-        if (!persons.containsKey(p.localId)) return
-        val existing = family.familyPersonDao().getPersonByLocalId(p.localId)
-        if (existing == null) {
-            family.familyPersonDao().upsertPerson(FamilyPersonEntity(p.uuid, p.localId))
-        } else if (existing.familyUuid != p.uuid) {
-            // lokálna osoba už má vlastné rodinné UUID → ich UUID sa naň prepojí ako zlúčenie
-            OpRecorder(app).append(PersonMerge(p.uuid, existing.familyUuid))
+        // moja osoba mohla medzičasom zaniknúť (zlúčenie, zmazanie): iná s tým istým menom, inak ich osoba vznikne
+        // tu ako pri „ponechať oddelene“ (inak by sa nestalo nič a jej operácie by čakali navždy)
+        val localId = ProposalRules.sameNameTarget(p.localId, p.name, persons)
+        if (localId == null) {
+            FamilyLocal(app).sink.createPerson(ApplyAction.CreatePerson(p.uuid, p.name), null)
+            return
         }
-    }
-
-    private fun close(item: Item, state: String) {
-        family.proposalDao().setProposalState(item.id, state)
-        retry()
+        val dao = family.familyPersonDao()
+        val existing = dao.getPersonByLocalId(localId)?.familyUuid
+        OpRecorder(app).use { recorder ->
+            when (val link = ProposalRules.sameNameLink(p.uuid, existing) { recorder.publishedUuid(localId) }) {
+                // nová mapa, alebo ich UUID nahradí moje nezverejnené (len lokálne) — unique local_person_id
+                SameNameLink.MapTo -> dao.upsertPerson(FamilyPersonEntity(p.uuid, localId))
+                is SameNameLink.Merge -> recorder.append(PersonMerge(p.uuid, link.toUuid))
+                SameNameLink.None -> Unit
+            }
+        }
     }
 
     // rozhodnutie mohlo odblokovať odložené operácie (napr. priradenia osoby s rovnakým menom)
@@ -121,4 +148,48 @@ class FamilyProposals(context: Context) {
         } catch (ignored: RuntimeException) {
         }
     }
+}
+
+// Rozhodnutia o návrhoch bez Androidu (ProposalRulesTest).
+object ProposalRules {
+    // typy návrhov, ktoré sa po novom spárovaní toho istého telefónu znova otvoria: ich operácia je už aplikovaná,
+    // takže by znova nevznikli (osoba z druhého telefónu by sa tu nikdy neobjavila, zlúčenie by sa stratilo)
+    private val REOPEN_TYPES = setOf(ProposalType.SAME_NAME, ProposalType.MERGE)
+
+    // id návrhov uzavretých pri zrušení prepojenia s týmto telefónom, ktoré sa majú znova otvoriť
+    fun reopenAfterPairing(dismissed: List<ProposalEntity>, deviceId: String): List<Long> = dismissed
+        .filter { it.state == ProposalEntity.STATE_DISMISSED && it.fromDeviceId == deviceId && it.type in REOPEN_TYPES }
+        .map { it.id }
+
+    // Moja osoba pre „rovnaké meno“: tá z návrhu, ak ešte existuje; inak iná s tým istým menom (ako
+    // LocalFamilyState.personByName); null = žiadna (ich osoba vznikne ako samostatná).
+    fun sameNameTarget(localId: Long, name: String, persons: Map<Long, String?>): Long? {
+        if (persons.containsKey(localId)) return localId
+        val wanted = name.trim()
+        if (wanted.isEmpty()) return null
+        return persons.entries.firstOrNull { it.value?.trim().equals(wanted, ignoreCase = true) }?.key
+    }
+
+    // Ako prepojiť ich UUID s mojou osobou. existingUuid = moje rodinné UUID (null = zatiaľ žiadne);
+    // published = zverejní moju osobu, ak má tvár z povoleného priečinka (null = nezverejnená).
+    // PersonMerge odíde len na UUID, ktoré druhý telefón pozná — inak by ho mal navždy odložený.
+    fun sameNameLink(theirUuid: String, existingUuid: String?, published: () -> String?): SameNameLink = when {
+        existingUuid == null -> SameNameLink.MapTo
+        existingUuid == theirUuid -> SameNameLink.None
+        else -> when (val mine = published()) {
+            null -> SameNameLink.MapTo
+            theirUuid -> SameNameLink.None
+            else -> SameNameLink.Merge(mine)
+        }
+    }
+}
+
+sealed interface SameNameLink {
+    // ich UUID patrí mojej osobe (lokálna mapa; nič neodchádza)
+    data object MapTo : SameNameLink
+
+    // ich UUID sa prepojí na moje zverejnené ako zlúčenie
+    data class Merge(val toUuid: String) : SameNameLink
+
+    data object None : SameNameLink
 }

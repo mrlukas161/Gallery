@@ -64,6 +64,10 @@ object BundleRules {
     // zhode (pri zmenšení môže text zmiznúť); pHash len pri presnej zhode (prekomprimovaná kópia má vlastný,
     // ten si prijímateľ pri zálohe aj tak vypočítal); CLIP len pri rovnakom modeli. Video: len poloha.
     // localClipModel = model, ktorý by prijímateľ použil (appka má jediný; ak CLIP ešte nemá, stiahne práve ten).
+    // rotated = fotka má EXIF otočenie alebo zrkadlenie (UprightDecoder.isTransformed): balík nehovorí, či ju
+    // odosielateľ spracoval vzpriamene (0.67 nie), a prijatý výsledok by obišiel jednorazový prepočet
+    // (ClipUprightRedo, OcrIndexer.redoRotatedEmptyOnce). CLIP vektor a prázdny text sa preto neprevezmú,
+    // spočíta ich lokálne spracovanie.
     fun plan(
         bundle: PhotoBundle,
         match: BundleMatch,
@@ -71,16 +75,18 @@ object BundleRules {
         isImage: Boolean,
         localFaceModel: String,
         localClipModel: String,
+        rotated: Boolean = false,
     ): TakePlan {
         val geo = bundle.geo != null && !have.geo
         if (!isImage) return TakePlan(geo = geo)
         val exact = match == BundleMatch.EXACT
+        val ocr = bundle.ocr
         return TakePlan(
             faces = takeFaces(bundle, have, localFaceModel),
-            ocr = exact && bundle.ocr != null && !have.ocr,
+            ocr = exact && ocr != null && !have.ocr && !(rotated && ocr.isBlank()),
             geo = geo,
             phash = exact && bundle.phash != null && !have.phash,
-            clip = bundle.clip?.modelId == localClipModel && !have.clip,
+            clip = bundle.clip?.modelId == localClipModel && !have.clip && !rotated,
             qr = bundle.qr != null && !have.qr,
         )
     }

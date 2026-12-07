@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 // Spoločná logika výmeny opov pre server aj klienta (obsah zašifrovaných rámcov je JSON).
 //
-//  /f/hello  req {v, lamport, have, unpair}        res {v, lamport, have, unpaired}
+//  /f/hello  req {v, lamport, have, unpair, port}  res {v, lamport, have, unpaired, incompatible}
 //  /f/ops    req {since, limit, push:[op…]}         res {ops:[op…], more, have}
 //  /f/bundle req packBlob({kind, ref, id}, dáta)    res {ok}
 //  /f/ack    req {have}                             res {ok}
@@ -18,9 +18,13 @@ internal class OpExchange(private val db: FamilyDatabase) {
 
     // vlastné opy s lamport > since, najviac `limit` (opy s rovnakým lamport sa nedelia)
     fun ownOpsSince(selfId: String, since: Long, limit: Int): Batch {
-        // F3 tu doplní snapshot Ľudí po spárovaní a čerstvé odtlačky osôb
+        // F3 tu doplní snapshot Ľudí po spárovaní a čerstvé odtlačky osôb (aj migráciu osôb spred 0.68)
         FamilyHandlers.beforeOwnOps()
-        val (ops, more) = LamportClock.page(db.opDao().getOpsSince(selfId, since), since, limit)
+        // osoby spred 0.68 bez tváre z povoleného priečinka: ich staré operácie neodídu (ani pri novom spárovaní);
+        // kým migrácia nedobehla, neodíde nič
+        val legacy = LegacyPublish.load(db.metaDao()) ?: return Batch(emptyList(), false)
+        val own = db.opDao().getOpsSince(selfId, since).mapNotNull { legacy.outgoing(it) }
+        val (ops, more) = LamportClock.page(own, since, limit)
         return Batch(ops, more)
     }
 
@@ -54,8 +58,13 @@ internal class OpExchange(private val db: FamilyDatabase) {
     fun clock(): Long = db.metaDao().get(MetaEntity.KEY_LAMPORT)?.toLongOrNull() ?: 0
 
     companion object {
+        // Verzia protokolu. Nové voliteľné polia (napr. „port“ v hello) verziu nemenia — staršia appka ich ignoruje.
+        // Zvýši sa len pri nezlučiteľnej zmene formátu; telefóny s inou verziou sa potom nesynchronizujú
+        // (obe strany to kontrolujú v hello) a obrazovka prepojenia vyzve na aktualizáciu.
         const val VERSION = 1
         const val BATCH_LIMIT = 200
+
+        fun compatible(version: Int): Boolean = version == VERSION
 
         // tvar zoznamu opov je spoločný s zálohou osôb (OpJson)
         fun opsToJson(ops: List<OpEntity>): JSONArray = OpJson.toJson(ops)

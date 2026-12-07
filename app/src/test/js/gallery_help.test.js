@@ -78,7 +78,7 @@ test("pomocník: riadky sú úplné a žiadna klávesa sa v obrazovke neopakuje"
 });
 
 test("pomocník sa dá otvoriť z každej vrstvy: tlačidlo ⌨ ? v hlavičke a mapovanie obrazovky", () => {
-  const ids = { grid: null, preview: null, viewer: "viewer", groups: "groups", cmp: "cmp", fcmp: "fcmp", marked: "marked", bin: "bin" };
+  const ids = { grid: null, preview: null, viewer: "viewer", groups: "groups", cmp: "cmp", fcmp: "fcmp", marked: "marked", bin: "bin", cam: "cam" };
   assert.deepEqual(HELP.map((s) => s.id).sort(), Object.keys(ids).sort());
   for (const [id, ov] of Object.entries(ids)) {
     if (!ov) { assert.ok(/id="helpBtn" data-help/.test(html), "tlačidlo v hlavnej lište"); continue; }
@@ -88,7 +88,7 @@ test("pomocník sa dá otvoriť z každej vrstvy: tlačidlo ⌨ ? v hlavičke a 
     assert.ok(bar.includes("data-help"), ov + ": chýba tlačidlo ⌨ ? v hlavičke");
   }
   const map = bodyOf("helpScreen");
-  for (const v of ["cmp", "fcmp", "viewer", "groups", "marked", "bin", "preview", "grid"]) assert.ok(map.includes('"' + v + '"'), "helpScreen: " + v);
+  for (const v of ["cmp", "fcmp", "viewer", "groups", "marked", "bin", "cam", "preview", "grid"]) assert.ok(map.includes('"' + v + '"'), "helpScreen: " + v);
 });
 
 test("pomocník: nemúdrosti z myši — Shift+klik, koliesko, Do chatu, kontextové menu sú naozaj v kóde", () => {
@@ -120,4 +120,14 @@ test("medzerník = výber: vo všetkých obsluhách ide cez spaceSel, X / Delete
   const sm = bodyOf("spaceSel");
   assert.ok(sm.includes("e.preventDefault()") && sm.includes("e.repeat") && sm.includes("toggleSel("), "spaceSel: preventDefault, e.repeat, toggleSel");
   assert.ok(!/onButton\(/.test(script), "starý onButton (stláčal medzerník tlačidlá) už nemá byť");
+});
+
+test("fotoaparát: medzerník / Enter fotí raz (držaný kláves neopakuje), tlačidlo len so serverom s funkciou camera", () => {
+  const ck = bodyOf("camKeys");
+  assert.ok(/case " ": case "Enter":[\s\S]*?e\.preventDefault\(\)[\s\S]*?spaceSwallow = true[\s\S]*?if \(!e\.repeat\) camShoot\(\)/.test(ck), "camKeys: preventDefault, spaceSwallow, e.repeat");
+  assert.ok(ck.includes("onEnterButton(e)"), "Enter na tlačidle stlačí tlačidlo (nefotí dvakrát)");
+  assert.ok(/\$\("#camBtn"\)\.hidden = !serverHas\("camera"\)/.test(bodyOf("applyFeatures")), "📷 len s funkciou camera");
+  assert.ok(/post\("\/api\/camera\/shot"/.test(bodyOf("camShoot")) && /CAM\.busy/.test(bodyOf("camShoot")), "jedno fotenie naraz");
+  assert.ok(/dlJob\(it, \{ reduced: false/.test(bodyOf("camDownload")), "sťahuje sa originál bežnou cestou");
+  assert.ok(/document\.hidden/.test(bodyOf("camLoop")) && /X-Frame-Seq/.test(bodyOf("camLoop")), "skrytá karta nepýta snímky; after=seq");
 });

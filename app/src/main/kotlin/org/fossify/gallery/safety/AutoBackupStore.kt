@@ -15,7 +15,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 
-// Priečinok automatických záloh Documents/Galeria+/zalohy/ (A3). Súbory v Documents prežijú
+// Priečinok automatických záloh Documents/Galeria+/zalohy/ (A3), v skúšobnej kópii
+// Documents/Galeria+ skuska/zalohy/ (AutoBackupNames.relativeDir). Súbory v Documents prežijú
 // odinštalovanie appky.
 //  - Android 10+: cez MediaStore (Files, RELATIVE_PATH). Zápis ide do položky s IS_PENDING = 1, ktorú
 //    systém drží ako dočasný súbor (na Androide 11+ fyzicky „.pending-…“), a až po úspešnom zápise sa
@@ -26,6 +27,7 @@ import java.io.OutputStream
 // Všetko blokuje → volať len z pozadia.
 class AutoBackupStore(context: Context) {
     private val app = context.applicationContext
+    private val relativeDir = AutoBackupNames.relativeDir(app.packageName)
 
     data class Item(
         val name: String,
@@ -76,7 +78,7 @@ class AutoBackupStore(context: Context) {
         val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
         val rows = ArrayList<Pair<Long, String>>()
         try {
-            app.contentResolver.query(collection, projection, selection, arrayOf(AutoBackupNames.RELATIVE_DIR), null)
+            app.contentResolver.query(collection, projection, selection, arrayOf(relativeDir), null)
                 ?.use { c ->
                     while (c.moveToNext()) rows.add(c.getLong(0) to c.getString(1).orEmpty())
                 }
@@ -107,7 +109,7 @@ class AutoBackupStore(context: Context) {
     @Suppress("DEPRECATION")
     private fun directory(): File = File(
         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
-        AutoBackupNames.DIR_NAME + File.separator + AutoBackupNames.SUB_DIR,
+        AutoBackupNames.dirName(app.packageName) + File.separator + AutoBackupNames.SUB_DIR,
     )
 
     @RequiresApi(Build.VERSION_CODES.Q)
@@ -118,7 +120,7 @@ class AutoBackupStore(context: Context) {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, AutoBackupNames.RELATIVE_DIR)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativeDir)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val uri = resolver.insert(collection, values) ?: throw IOException("položku zálohy sa nepodarilo vytvoriť")

@@ -25,4 +25,17 @@ class TargetLayoutSpeedTest {
         val t = TargetLayout.generate(39.97, 51.73)
         println("TargetLayout 40×52 → %d cieľov za %.0f ms".format(t.size, (System.nanoTime() - t0) / 1e6))
     }
+
+    @Test fun densityLayoutsAreFast() {
+        for (h in 20..110) {
+            val v = Math.toDegrees(2 * kotlin.math.atan(kotlin.math.tan(Math.toRadians(h / 2.0)) * 4.0 / 3.0))
+            for (d in SphereDensity.values()) {
+                val t0 = System.nanoTime()
+                val t = TargetLayout.forDensity(h + 0.001, v, d)
+                val ms = (System.nanoTime() - t0) / 1e6
+                assertTrue("pomalé: $h° $d $ms ms", ms < 100)
+                assertTrue(t.size >= 11)
+            }
+        }
+    }
 }

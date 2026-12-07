@@ -12,9 +12,6 @@ import java.nio.ShortBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.ceil
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.tan
 
 /**
  * Vykreslenie panorámy zvnútra UV gule (OpenGL ES 2.0).
@@ -38,9 +35,9 @@ class SphereRenderer(private val listener: Listener) : GLSurfaceView.Renderer {
     private var region = SphereRegion.FULL
     private var regionDirty = true
 
-    // pohľad (r, u, f) a zorné pole pozdĺž kratšej strany
+    // pohľad (r, u, f) a zorné pole pozdĺž dlhšej strany (SphereViewMath)
     private val view = FloatArray(9).also { it[0] = 1f; it[4] = 1f; it[8] = 1f }
-    private var fovShort = 75f
+    private var fovLong = SphereViewMath.DEFAULT_FOV_LONG.toFloat()
 
     private var program = 0
     private var aPos = 0
@@ -69,11 +66,11 @@ class SphereRenderer(private val listener: Listener) : GLSurfaceView.Renderer {
         pendingBitmap = b
     }
 
-    fun setView(r: FloatArray, u: FloatArray, f: FloatArray, fovShortDeg: Float) = synchronized(lock) {
+    fun setView(r: FloatArray, u: FloatArray, f: FloatArray, fovLongDeg: Float) = synchronized(lock) {
         for (i in 0..2) {
             view[i] = r[i]; view[3 + i] = u[i]; view[6 + i] = f[i]
         }
-        fovShort = fovShortDeg
+        fovLong = fovLongDeg
     }
 
     /** Uvoľní čakajúci obraz (volá sa z hlavného vlákna pri zničení). */
@@ -115,7 +112,7 @@ class SphereRenderer(private val listener: Listener) : GLSurfaceView.Renderer {
             reg = region
             rebuild = regionDirty
             regionDirty = false
-            fov = fovShort
+            fov = fovLong
             Matrix.setIdentityM(viewM, 0)
             viewM[0] = view[0]; viewM[4] = view[1]; viewM[8] = view[2]
             viewM[1] = view[3]; viewM[5] = view[4]; viewM[9] = view[5]
@@ -128,14 +125,9 @@ class SphereRenderer(private val listener: Listener) : GLSurfaceView.Renderer {
         if (texId == 0 || indexCount == 0) return
 
         val near = 0.1f
-        val half = near * tan(Math.toRadians(fov / 2.0)).toFloat()
-        val halfW: Float
-        val halfH: Float
-        if (width <= height) {
-            halfW = half; halfH = half * height / width
-        } else {
-            halfH = half; halfW = half * width / height
-        }
+        val ext = SphereViewMath.halfExtents(width, height, fov.toDouble())
+        val halfW = near * ext[0].toFloat()
+        val halfH = near * ext[1].toFloat()
         Matrix.frustumM(proj, 0, -halfW, halfW, -halfH, halfH, near, 10f)
         Matrix.multiplyMM(mvp, 0, proj, 0, viewM, 0)
 
@@ -204,15 +196,13 @@ class SphereRenderer(private val listener: Listener) : GLSurfaceView.Renderer {
         var k = 0
         for (j in 0..rows) {
             val v = j.toDouble() / rows
-            val lat = Math.toRadians(r.latTop - v * latRange)
-            val cl = cos(lat).toFloat()
-            val sl = sin(lat).toFloat()
             for (i in 0..cols) {
                 val u = i.toDouble() / cols
-                val lon = Math.toRadians(r.lonStart + u * lonRange)
-                vArr[k++] = cl * sin(lon).toFloat()
-                vArr[k++] = sl
-                vArr[k++] = cl * cos(lon).toFloat()
+                val ll = SphereViewMath.meshLonLat(r, u, v)
+                val d = SphereViewMath.dir(ll[0], ll[1])
+                vArr[k++] = d[0].toFloat()
+                vArr[k++] = d[1].toFloat()
+                vArr[k++] = d[2].toFloat()
                 vArr[k++] = u.toFloat()
                 vArr[k++] = v.toFloat()
             }
@@ -261,7 +251,9 @@ class SphereRenderer(private val listener: Listener) : GLSurfaceView.Renderer {
         const val TAG = "SphereRenderer"
         const val VERTEX = "attribute vec3 aPos;attribute vec2 aUv;uniform mat4 uMvp;varying vec2 vUv;" +
             "void main(){vUv=aUv;gl_Position=uMvp*vec4(aPos,1.0);}"
-        const val FRAGMENT = "precision mediump float;uniform sampler2D uTex;varying vec2 vUv;" +
+        // highp súradnice textúry: mediump (fp16) robí pri textúre 8192 px kroky až 4 texely (kockatý obraz)
+        const val FRAGMENT = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\n" +
+            "precision mediump float;\n#endif\nuniform sampler2D uTex;varying vec2 vUv;" +
             "void main(){gl_FragColor=texture2D(uTex,vUv);}"
     }
 }

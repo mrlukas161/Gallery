@@ -6,6 +6,7 @@ import androidx.core.content.FileProvider
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.BuildConfig
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.safety.TestCopy
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -32,6 +33,11 @@ object AppUpdater {
         onError: (() -> Unit)? = null,
         onResult: (Update?) -> Unit,
     ) {
+        // skúšobná kópia sa neaktualizuje (vydanie by aktualizovalo ostrú appku) – ani sa nepýta GitHubu
+        if (!TestCopy.allowsSelfUpdate(activity.packageName)) {
+            onResult(null)
+            return
+        }
         val config = activity.config
         if (!force) {
             if (!config.checkForAppUpdates) {
@@ -96,6 +102,11 @@ object AppUpdater {
     }
 
     fun downloadAndInstall(activity: Activity, update: Update, onError: (String) -> Unit) {
+        // druhá poistka: v skúšobnej kópii nič nesťahovať ani neinštalovať (APK patrí ostrej appke)
+        if (!TestCopy.allowsSelfUpdate(activity.packageName)) {
+            activity.runOnUiThread { onError("test copy") }
+            return
+        }
         ensureBackgroundThread {
             try {
                 val connection = (URL(update.apkUrl).openConnection() as HttpURLConnection).apply {

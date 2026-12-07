@@ -9,6 +9,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
 import org.fossify.gallery.spherecore.Mat3
@@ -33,6 +34,7 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
     private var vFov = 73.0
     private var aspect = 3.0 / 4.0 // šírka / výška zobrazeného obrazu (na výšku)
     private val thumbs = ArrayList<Thumb>()
+    private var flashUntil = 0L // bliknutie krúžku po zábere bez zvuku
 
     private val rect = RectF()
     private val out = DoubleArray(3)
@@ -44,7 +46,10 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f * dp }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 5f * dp; strokeCap = Paint.Cap.ROUND; color = Color.parseColor("#FF4CD964")
+        style = Paint.Style.STROKE
+        strokeWidth = 5f * dp
+        strokeCap = Paint.Cap.ROUND
+        color = Color.parseColor("#FF4CD964")
     }
     private val horizonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 1.5f * dp; color = Color.argb(90, 255, 255, 255)
@@ -82,6 +87,12 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
         postInvalidateOnAnimation()
     }
 
+    /** Krátke bliknutie krúžku cieľa: viditeľné potvrdenie záberu, keď zvuk spúšte nezaznie. */
+    fun flash() {
+        flashUntil = SystemClock.uptimeMillis() + FLASH_MS
+        postInvalidateOnAnimation()
+    }
+
     fun addThumb(key: String, bmp: Bitmap, r: Mat3) {
         thumbs.add(Thumb(key, bmp, r, hFov, vFov))
         postInvalidateOnAnimation()
@@ -116,7 +127,8 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
 
     private fun proj(d: DoubleArray): Boolean =
         SphereProjection.project(
-            rCw, d, hFov, vFov, rect.left.toDouble(), rect.top.toDouble(), rect.width().toDouble(), rect.height().toDouble(), out
+            rCw, d, hFov, vFov,
+            rect.left.toDouble(), rect.top.toDouble(), rect.width().toDouble(), rect.height().toDouble(), out
         )
 
     override fun onDraw(canvas: Canvas) {
@@ -154,42 +166,41 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
         canvas.drawPath(horizonPath, horizonPaint)
     }
 
+    /**
+     * Pripnuté miniatúry nasnímaných záberov. Keď je časť záberu za kamerou, kreslia sa len viditeľné dlaždice
+     * ([SphereProjection.thumbTiles]), takže miniatúra nezmizne celá.
+     */
     private fun drawThumbs(canvas: Canvas) {
+        val view = SphereProjection.ViewRect(
+            rCw, hFov, vFov,
+            rect.left.toDouble(), rect.top.toDouble(), rect.width().toDouble(), rect.height().toDouble()
+        )
         for (t in thumbs) {
-            val tx = Math.tan(Math.toRadians(t.hFov / 2))
-            val ty = Math.tan(Math.toRadians(t.vFov / 2))
-            // rohy záberu v súradniciach jeho kamery: vľavo hore, vpravo hore, vpravo dole, vľavo dole
-            val cs = arrayOf(
-                doubleArrayOf(-tx, -ty, 1.0), doubleArrayOf(tx, -ty, 1.0),
-                doubleArrayOf(tx, ty, 1.0), doubleArrayOf(-tx, ty, 1.0),
-            )
-            var ok = true
-            var minX = Float.MAX_VALUE
-            var maxX = -Float.MAX_VALUE
-            var minY = Float.MAX_VALUE
-            var maxY = -Float.MAX_VALUE
-            for (k in 0..3) {
-                val w = t.rCw.mul(cs[k]) // smer vo svete (nenormalizovaný)
-                val len = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2])
-                val d = doubleArrayOf(w[0] / len, w[1] / len, w[2] / len)
-                val c = rCw.mulT(d)
-                if (c[2] <= 0.1) {
-                    ok = false
-                    break
-                }
-                proj(d)
-                dst[k * 2] = out[0].toFloat()
-                dst[k * 2 + 1] = out[1].toFloat()
-                minX = min(minX, dst[k * 2]); maxX = max(maxX, dst[k * 2])
-                minY = min(minY, dst[k * 2 + 1]); maxY = max(maxY, dst[k * 2 + 1])
-            }
-            if (!ok) continue
-            if (maxX < 0 || minX > width || maxY < 0 || minY > height) continue
             val bw = t.bmp.width.toFloat()
             val bh = t.bmp.height.toFloat()
-            src[0] = 0f; src[1] = 0f; src[2] = bw; src[3] = 0f; src[4] = bw; src[5] = bh; src[6] = 0f; src[7] = bh
-            if (matrix.setPolyToPoly(src, 0, dst, 0, 4)) canvas.drawBitmap(t.bmp, matrix, thumbPaint)
+            for (tile in SphereProjection.thumbTiles(view, t.rCw, t.hFov, t.vFov)) {
+                if (offScreen(tile)) continue
+                for (k in 0 until SphereProjection.SRC_SIZE step 2) {
+                    src[k] = tile[k] * bw
+                    src[k + 1] = tile[k + 1] * bh
+                }
+                tile.copyInto(dst, 0, SphereProjection.SRC_SIZE, SphereProjection.TILE_SIZE)
+                if (matrix.setPolyToPoly(src, 0, dst, 0, 4)) canvas.drawBitmap(t.bmp, matrix, thumbPaint)
+            }
         }
+    }
+
+    /** Dlaždica celá mimo obrazovky. */
+    private fun offScreen(tile: FloatArray): Boolean {
+        var minX = Float.MAX_VALUE
+        var maxX = -Float.MAX_VALUE
+        var minY = Float.MAX_VALUE
+        var maxY = -Float.MAX_VALUE
+        for (k in SphereProjection.SRC_SIZE until SphereProjection.TILE_SIZE step 2) {
+            minX = min(minX, tile[k]); maxX = max(maxX, tile[k])
+            minY = min(minY, tile[k + 1]); maxY = max(maxY, tile[k + 1])
+        }
+        return maxX < 0 || minX > width || maxY < 0 || minY > height
     }
 
     private fun drawTargets(canvas: Canvas, g: CaptureGuide, st: GuideState?, now: Long, cx: Float, cy: Float) {
@@ -252,7 +263,13 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
     private fun drawReticle(canvas: Canvas, st: GuideState?, cx: Float, cy: Float) {
         val r = 28f * dp
         val aligned = st?.aligned == true
-        ringPaint.color = if (aligned) Color.parseColor("#FF4CD964") else Color.WHITE
+        val flashing = SystemClock.uptimeMillis() < flashUntil
+        if (flashing) {
+            fillPaint.color = FLASH_FILL
+            canvas.drawCircle(cx, cy, r, fillPaint)
+            postInvalidateOnAnimation() // po skončení bliknutia sa krúžok prekreslí späť
+        }
+        ringPaint.color = if (aligned || flashing) Color.parseColor("#FF4CD964") else Color.WHITE
         canvas.drawCircle(cx, cy, r, ringPaint)
         fillPaint.color = ringPaint.color
         canvas.drawCircle(cx, cy, 2.5f * dp, fillPaint)
@@ -261,5 +278,10 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
             val rr = r + 7f * dp
             canvas.drawArc(cx - rr, cy - rr, cx + rr, cy + rr, -90f, 360f * p, false, arcPaint)
         }
+    }
+
+    private companion object {
+        const val FLASH_MS = 250L
+        const val FLASH_FILL = 0x994CD964.toInt() // zelená, 60 % krytie
     }
 }

@@ -14,7 +14,7 @@ class ClipMlEncoder(context: Context) {
     private val appCtx = context.applicationContext
     private val ortEnv: OrtEnvironment = OrtEnvironment.getEnvironment()
 
-    // pomenované Lazy: close() nesmie nepoužitý model (~500 MB) načítať len preto, aby ho zavrel
+    // pomenované Lazy: close() nesmie nepoužitý model (~540 MB) načítať len preto, aby ho zavrel
     private val sessionLazy = lazy {
         try {
             val f = ClipMlModels.textFile(appCtx)

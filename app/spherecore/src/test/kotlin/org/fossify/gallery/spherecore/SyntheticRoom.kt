@@ -122,20 +122,27 @@ class SyntheticRoom(
         }
     }
 
-    /** Pohľad kamery s rotáciou rCw (kamera → svet) z bodu camPos; f v pixeloch. */
-    fun renderView(rCw: Mat3, camPos: DoubleArray, fPx: Double, w: Int, h: Int): Mat {
+    /**
+     * Pohľad kamery s rotáciou rCw (kamera → svet) z bodu camPos; f v pixeloch. `k1` = radiálne skreslenie
+     * v smere modelu skladača ([Distortion]): pixel s normalizovanými súradnicami (xd, yd) zobrazuje lúč
+     * dierkovej kamery (xd, yd)·(1 + k1·rd²); k1 > 0 = súdkovité (ako ultraširoký objektív).
+     */
+    fun renderView(rCw: Mat3, camPos: DoubleArray, fPx: Double, w: Int, h: Int, k1: Double = 0.0): Mat {
         val buf = ByteArray(w * h * 3)
         val m = rCw.m
         IntStream.range(0, h).parallel().forEach { y ->
             val c = DoubleArray(3)
             for (x in 0 until w) {
-                val cx = (x + 0.5 - w / 2.0) / fPx
-                val cy = (y + 0.5 - h / 2.0) / fPx
+                val xd = (x + 0.5 - w / 2.0) / fPx
+                val yd = (y + 0.5 - h / 2.0) / fPx
+                val sc = 1.0 + k1 * (xd * xd + yd * yd)
+                val cx = xd * sc
+                val cy = yd * sc
                 val dx0 = m[0] * cx + m[1] * cy + m[2]
                 val dy0 = m[3] * cx + m[4] * cy + m[5]
                 val dz0 = m[6] * cx + m[7] * cy + m[8]
                 val n = sqrt(dx0 * dx0 + dy0 * dy0 + dz0 * dz0)
-                shade(camPos[0], camPos[1], camPos[2], dx0 / n, dy0 / n, dz0 / n, 1.0 / fPx, c)
+                shade(camPos[0], camPos[1], camPos[2], dx0 / n, dy0 / n, dz0 / n, sc / fPx, c)
                 val o = (y * w + x) * 3
                 buf[o] = c[0].toInt().coerceIn(0, 255).toByte()
                 buf[o + 1] = c[1].toInt().coerceIn(0, 255).toByte()
@@ -318,9 +325,23 @@ class SynthParams(
     val seed: Long = 42,
     /** Filter cieľov (napr. len horizont). */
     val targetFilter: (Target) -> Boolean = { true },
+    /**
+     * Rozloženie cieľov pre zorné pole (h, v). Predvolené je staršie [TargetLayout.generate] (na ňom sú nastavené
+     * prahy testov a_ až k_); rozloženie appky je [TargetLayout.forDensity].
+     */
+    val layout: (Double, Double) -> List<Target> = { h, v -> TargetLayout.generate(h, v) },
     val panoYawDeg: Double = 30.0,
     val jpegQuality: Int = 95,
-)
+    /** Radiálne skreslenie objektívu ako posun v rohu záberu (podiel, 0,05 = 5 %; > 0 súdkovité). */
+    val distortionCorner: Double = 0.0,
+) {
+    /** k1 modelu skladača, ktoré dá posun [distortionCorner] v rohu záberu pri pravom ohnisku. */
+    val k1: Double
+        get() {
+            val f = SphereGeo.focalPx(hFovDeg, imageWidth.toDouble())
+            return distortionCorner / Distortion.cornerR2(imageWidth, imageHeight, f)
+        }
+}
 
 object SyntheticSession {
     private fun gauss(r: Random, s: Double) = r.nextGaussian() * s
@@ -333,7 +354,7 @@ object SyntheticSession {
         val right = Vec.normalize(Vec.cross(fwd, SphereGeo.UP))
         val truePano = PanoFrame(fwd, right, SphereGeo.UP)
         val f = SphereGeo.focalPx(p.hFovDeg, p.imageWidth.toDouble())
-        val targets = TargetLayout.generate(p.hFovDeg, p.vFovDeg).filter(p.targetFilter)
+        val targets = p.layout(p.hFovDeg, p.vFovDeg).filter(p.targetFilter)
         val frames = ArrayList<SphereFrame>()
         val trueR = ArrayList<Mat3>()
         val pos = ArrayList<DoubleArray>()
@@ -357,7 +378,7 @@ object SyntheticSession {
             val nn = Vec.normalize(nv)
             val nang = Math.toRadians(abs(gauss(r, p.sensorNoiseDeg)))
             val rec = Mat3.exp(Vec.scale(nn, nang)) * rt
-            val img = room.renderView(rt, cp, f, p.imageWidth, p.imageHeight)
+            val img = room.renderView(rt, cp, f, p.imageWidth, p.imageHeight, p.k1)
             if (p.gainRange > 0) {
                 gains[k] = 1.0 + (r.nextDouble() * 2 - 1) * p.gainRange
                 val g = Mat()

@@ -567,7 +567,7 @@ class MediaAdapter(
         val size = fileDirItem.getProperSize(activity, countHidden = true).formatSize()
         val itemsAndSize = if (itemsCnt == 1) {
             fileDirItem.mediaStoreId = selectedMedia.first().mediaStoreId
-            "\"${firstPath.getFilenameFromPath()}\" ($size)"
+            "„${firstPath.getFilenameFromPath()}“ ($size)"
         } else {
             val fileDirItems = ArrayList<FileDirItem>(selectedMedia.size)
             selectedMedia.forEach { medium ->

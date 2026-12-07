@@ -59,7 +59,7 @@ class BundleApplier(context: Context) {
         if (!scope.allows(path) || !File(path).isFile) return TakePlan()
         val image = path.isImageFast()
         val have = localResults(path, image)
-        val plan = BundleRules.plan(bundle, match, have, image, FaceEmbedder.MODEL_ID, FamilyModels.CLIP_MODEL_ID)
+        val plan = planFor(path, bundle, match, have, image)
         val now = System.currentTimeMillis()
         val ocr = bundle.ocr
         val geo = bundle.geo
@@ -82,6 +82,13 @@ class BundleApplier(context: Context) {
         guarded { ContentKeyStore(FamilyDatabase.getInstance(app).contentKeyDao()).keyFor(path) }
         return wrote
     }
+
+    // fotka s EXIF otočením: CLIP vektor a prázdny text z balíka sa neprevezmú (BundleRules.plan, rotated)
+    private fun planFor(path: String, bundle: PhotoBundle, match: BundleMatch, have: LocalResults, image: Boolean) =
+        BundleRules.plan(
+            bundle, match, have, image, FaceEmbedder.MODEL_ID, FamilyModels.CLIP_MODEL_ID,
+            rotated = image && UprightDecoder.isTransformed(path),
+        )
 
     // pôvod a politika mien balíka
     private class Origin(val names: NamePolicy, val deviceId: String?, val inboxId: String?)

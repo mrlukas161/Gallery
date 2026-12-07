@@ -81,7 +81,9 @@ class SensorOrientationSource(context: Context) : OrientationSource {
             }
         }
 
-        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+            // presnosť senzora nás nezaujíma
+        }
     }
 
     private fun deliver(r: Mat3, ts: Long) {
@@ -116,7 +118,9 @@ class SensorOrientationSource(context: Context) : OrientationSource {
         prevR = null
         gyroTimeNs = 0L
         primary?.let { sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_GAME) }
-        if (gameSensor != null) compassSensor?.let { sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        if (gameSensor != null) {
+            compassSensor?.let { sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        }
         gyro?.let { sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_GAME) }
     }
 

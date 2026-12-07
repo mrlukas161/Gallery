@@ -23,9 +23,11 @@ class SphereViewerMeta(
     val width: Int,
     val height: Int,
     val region: SphereRegion,
-    /** Východiskový azimut (stupne) voči stredu obrázka. */
+    /** Východiskový azimut (stupne) voči stredu obrázka; pri guli zo Sféry = prvý záber. */
     val initialYaw: Double,
-    /** Východiskové zorné pole (stupne) pozdĺž kratšej strany obrazovky. */
+    /** Východisková výška pohľadu (stupne): horizont, ak je v obraze. */
+    val initialPitch: Double,
+    /** Východiskové zorné pole (stupne) pozdĺž DLHŠEJ strany obrazovky. */
     val initialFov: Double,
 )
 
@@ -51,13 +53,6 @@ object SphereViewerLoader {
         return buf.copyOf(n)
     }
 
-    private fun wrap180(a: Double): Double {
-        var x = a % 360.0
-        if (x > 180) x -= 360
-        if (x < -180) x += 360
-        return x
-    }
-
     /** null = nie je guľová panoráma alebo sa nedá prečítať. */
     fun readMeta(context: Context, path: String): SphereViewerMeta? {
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -76,27 +71,42 @@ object SphereViewerLoader {
         if (info == null) {
             // bez GPano len presný pomer 2:1 (±1 %) berieme ako celú guľu
             val ratio = w.toDouble() / (2.0 * h)
-            return if (abs(ratio - 1.0) <= 0.01) SphereViewerMeta(w, h, SphereRegion.FULL, 0.0, 75.0) else null
+            return if (abs(ratio - 1.0) <= 0.01) {
+                SphereViewerMeta(w, h, SphereRegion.FULL, 0.0, 0.0, SphereViewMath.DEFAULT_FOV_LONG)
+            } else {
+                null
+            }
         }
 
+        val region = regionOf(info)
+        // GPano: azimuty sú kompasové, stred obrázka = PoseHeading; staršie gule zo Sféry → prvý záber.
+        // InitialHorizontalFOV sa nepoužíva: Sféra tam mala 75° pre kratšiu stranu, prehliadač počíta s dlhšou.
+        return SphereViewerMeta(
+            w, h, region, info.initialViewYawDeg(), info.initialViewPitchDeg(), SphereViewMath.DEFAULT_FOV_LONG
+        )
+    }
+
+    /**
+     * Časť gule, ktorú pokrýva výrez GPano (CroppedArea* v plnej panoráme FullPano*), rovnako ako ho zapisuje
+     * skladač: stĺpec x výrezu leží na lon = ((CroppedAreaLeft + x) / FullPanoWidth − 0,5)·360°,
+     * riadok y na lat = (0,5 − (CroppedAreaTop + y) / FullPanoHeight)·180°.
+     */
+    fun regionOf(info: GPanoInfo): SphereRegion {
         val fw = info.fullPanoWidth.toDouble()
         val fh = info.fullPanoHeight.toDouble()
-        val region = SphereRegion(
+        return SphereRegion(
             lonStart = (info.croppedLeft / fw - 0.5) * 360.0,
             lonEnd = ((info.croppedLeft + info.croppedWidth) / fw - 0.5) * 360.0,
             latTop = (0.5 - info.croppedTop / fh) * 180.0,
             latBottom = (0.5 - (info.croppedTop + info.croppedHeight) / fh) * 180.0,
         )
-        // GPano: azimuty sú kompasové; stred obrázka = PoseHeading (ak je známy)
-        val yaw = wrap180(info.initialViewHeadingDeg - (info.poseHeadingDeg ?: 0.0))
-        val fov = info.initialHorizontalFovDeg.let { if (it in 30.0..110.0) it else 75.0 }
-        return SphereViewerMeta(w, h, region, yaw, fov)
     }
 
     private fun sane(i: GPanoInfo) =
         i.fullPanoWidth > 0 && i.fullPanoHeight > 0 && i.croppedWidth > 0 && i.croppedHeight > 0 &&
             i.croppedLeft >= 0 && i.croppedTop >= 0 &&
-            i.croppedLeft + i.croppedWidth <= i.fullPanoWidth + 1 && i.croppedTop + i.croppedHeight <= i.fullPanoHeight + 1
+            i.croppedLeft + i.croppedWidth <= i.fullPanoWidth + 1 &&
+            i.croppedTop + i.croppedHeight <= i.fullPanoHeight + 1
 
     /** Dekóduje obraz tak, aby sa zmestil do textúry; pri nedostatku pamäte skúša väčší inSampleSize. */
     fun decode(

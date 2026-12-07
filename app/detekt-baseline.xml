@@ -1596,5 +1596,183 @@
     <ID>SwallowedException:PcDeleter.kt$PcDeleter$e: Throwable</ID>
     <ID>TooGenericExceptionCaught:PcDeleter.kt$PcDeleter$e: Throwable</ID>
     <ID>TooManyFunctions:HttpSyncService.kt$HttpSyncService : Service</ID>
+    <ID>ComplexCondition:SphereCaptureActivity.kt$SphereCaptureActivity$!busy &amp;&amp; streaming &amp;&amp; targetsReady &amp;&amp; lastState?.firstFrameReady == true &amp;&amp; imageCapture != null</ID>
+    <ID>ComplexCondition:SphereCaptureActivity.kt$SphereCaptureActivity$!isDestroyed &amp;&amp; frames.isEmpty() &amp;&amp; lens.hFovDeg == fov.hDeg &amp;&amp; lens.vFovDeg == fov.vDeg</ID>
+    <ID>ComplexCondition:SphereCaptureActivity.kt$SphereCaptureActivity$!streaming &amp;&amp; mode == Mode.CAPTURE &amp;&amp; !isDestroyed &amp;&amp; bindAttempts &lt; 3 &amp;&amp; frames.isEmpty()</ID>
+    <ID>ComplexCondition:SphereCaptureActivity.kt$SphereCaptureActivity$busy || mode != Mode.CAPTURE || imageCapture == null || !targetsReady</ID>
+    <ID>ComplexCondition:SphereCaptureActivity.kt$SphereCaptureActivity$pix != null &amp;&amp; act != null &amp;&amp; pix.width &gt; 0 &amp;&amp; pix.height &gt; 0</ID>
+    <ID>ComplexCondition:SphereGuideView.kt$SphereGuideView$maxX &lt; 0 || minX &gt; width || maxY &lt; 0 || minY &gt; height</ID>
+    <ID>CyclomaticComplexMethod:CaptureGuide.kt$CaptureGuide$fun update(rCw: Mat3, angularSpeedRadS: Double, nowMs: Long): GuideState</ID>
+    <ID>CyclomaticComplexMethod:SphereCaptureActivity.kt$SphereCaptureActivity$private fun updateHint(st: GuideState)</ID>
+    <ID>CyclomaticComplexMethod:SphereGuideView.kt$SphereGuideView$private fun drawTargets(canvas: Canvas, g: CaptureGuide, st: GuideState?, now: Long, cx: Float, cy: Float)</ID>
+    <ID>CyclomaticComplexMethod:SphereStore.kt$SphereStore$fun exportZip(context: Context, dir: File): String?</ID>
+    <ID>LargeClass:SphereCaptureActivity.kt$SphereCaptureActivity : SimpleActivity</ID>
+    <ID>LoopWithTooManyJumpStatements:SphereGuideView.kt$SphereGuideView$for</ID>
+    <ID>LoopWithTooManyJumpStatements:SphereStore.kt$SphereStore$for</ID>
+    <ID>MagicNumber:CaptureGuide.kt$CaptureGuide$2.0</ID>
+    <ID>MagicNumber:CaptureGuide.kt$DemoSlewer$0.2</ID>
+    <ID>MagicNumber:CaptureGuide.kt$DemoSlewer$1e-6</ID>
+    <ID>MagicNumber:CaptureGuide.kt$DemoSlewer$4.0</ID>
+    <ID>MagicNumber:CaptureGuide.kt$TargetCache$100</ID>
+    <ID>MagicNumber:CaptureGuide.kt$TargetCache$1_000_000L</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$0.35f</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$0.6f</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$0.95f</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$1200</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$1500</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$25.0</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$256</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$256f</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$270</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$3</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$300</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$3000</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$33</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$4000</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$90</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$9000</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity$95</ID>
+    <ID>MagicNumber:SphereCaptureActivity.kt$SphereCaptureActivity.&lt;no name provided&gt;$300</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$0.1</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$0.12f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$0.3f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$0.7f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$0.8f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$1.5f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$10f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$130</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$14f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$150</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$150f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$153</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$16f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$180.0</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$1e-6</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$2.5f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$20f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$243</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$25.0</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$255</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$28f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$3</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$3.0</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$33</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$360f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$4</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$4.0</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$40</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$44f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$5</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$58.0</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$5f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$6</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$7</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$73.0</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$7f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$8</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$8f</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$90</ID>
+    <ID>MagicNumber:SphereGuideView.kt$SphereGuideView$90f</ID>
+    <ID>MagicNumber:SphereOrientation.kt$DemoOrientationSource.&lt;no name provided&gt;$0.1</ID>
+    <ID>MagicNumber:SphereOrientation.kt$DemoOrientationSource.&lt;no name provided&gt;$16</ID>
+    <ID>MagicNumber:SphereOrientation.kt$DemoOrientationSource.&lt;no name provided&gt;$1e9</ID>
+    <ID>MagicNumber:SphereOrientation.kt$SensorOrientationSource$0.95</ID>
+    <ID>MagicNumber:SphereOrientation.kt$SensorOrientationSource$1e9</ID>
+    <ID>MagicNumber:SphereOrientation.kt$SensorOrientationSource$300_000_000L</ID>
+    <ID>MagicNumber:SphereOrientation.kt$SensorOrientationSource$360.0</ID>
+    <ID>MagicNumber:SphereOrientation.kt$SensorOrientationSource$4</ID>
+    <ID>MagicNumber:SphereOrientation.kt$SensorOrientationSource$9</ID>
+    <ID>MagicNumber:SphereProjection.kt$LensFov$140.0</ID>
+    <ID>MagicNumber:SphereProjection.kt$LensFov$160.0</ID>
+    <ID>MagicNumber:SphereProjection.kt$LensFov$20.0</ID>
+    <ID>MagicNumber:SphereProjection.kt$LensFov$3.0</ID>
+    <ID>MagicNumber:SphereProjection.kt$LensFov$4.0</ID>
+    <ID>MagicNumber:SphereProjection.kt$LensFov$58.0</ID>
+    <ID>MagicNumber:SphereProjection.kt$LensFov$73.0</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$0.1f</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$10</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$10f</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$16</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$180</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$20</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$2048</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$3</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$3.0</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$4</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$5</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$6</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$7</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$75f</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$8</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$9</ID>
+    <ID>MagicNumber:SphereRenderer.kt$SphereRenderer$90</ID>
+    <ID>MagicNumber:SphereStitchService.kt$SphereStitchService$10</ID>
+    <ID>MagicNumber:SphereStitchService.kt$SphereStitchService$100</ID>
+    <ID>MagicNumber:SphereStitchService.kt$SphereStitchService$1024.0</ID>
+    <ID>MagicNumber:SphereStitchService.kt$SphereStitchService$4096</ID>
+    <ID>MagicNumber:SphereStitchService.kt$SphereStitchService$6</ID>
+    <ID>MagicNumber:SphereStitchService.kt$SphereStitchService$60</ID>
+    <ID>MagicNumber:SphereStitchService.kt$SphereStitchService$6144</ID>
+    <ID>MagicNumber:SphereStitchService.kt$SphereStitchService$8192</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$0.001</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$0.016</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$0.05</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$0.4f</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$0.98</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$150</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$1e9</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$28</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$3</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$3.0</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$30</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$4</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$5</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$6</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$7</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$7_500_000_000L</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$8</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$9</ID>
+    <ID>MagicNumber:SphereViewerActivity.kt$SphereViewerActivity$90.0</ID>
+    <ID>MagicNumber:SphereViewerLoader.kt$SphereViewerLoader$0.01</ID>
+    <ID>MagicNumber:SphereViewerLoader.kt$SphereViewerLoader$110.0</ID>
+    <ID>MagicNumber:SphereViewerLoader.kt$SphereViewerLoader$17_000_000L</ID>
+    <ID>MagicNumber:SphereViewerLoader.kt$SphereViewerLoader$180</ID>
+    <ID>MagicNumber:SphereViewerLoader.kt$SphereViewerLoader$30.0</ID>
+    <ID>MagicNumber:SphereViewerLoader.kt$SphereViewerLoader$34_000_000L</ID>
+    <ID>MagicNumber:SphereViewerLoader.kt$SphereViewerLoader$360</ID>
+    <ID>MagicNumber:SphereViewerLoader.kt$SphereViewerLoader$360.0</ID>
+    <ID>MagicNumber:SphereViewerLoader.kt$SphereViewerLoader$4096</ID>
+    <ID>MagicNumber:SphereViewerLoader.kt$SphereViewerLoader$6</ID>
+    <ID>MagicNumber:SphereViewerLoader.kt$SphereViewerLoader$75.0</ID>
+    <ID>MagicNumber:SphereViewerLoader.kt$SphereViewerLoader$8</ID>
+    <ID>MagicNumber:SphereViewerLoader.kt$SphereViewerLoader$8192</ID>
+    <ID>MaxLineLength:SphereCaptureActivity.kt$SphereCaptureActivity$binding.spherePreview</ID>
+    <ID>MaxLineLength:SphereCaptureActivity.kt$SphereCaptureActivity$val b = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(R.string.sfera_c_sources_title)</ID>
+    <ID>NestedBlockDepth:SphereStitchService.kt$SphereStitchService$private fun publish(tmp: File): Pair&lt;String, String&gt;</ID>
+    <ID>NestedBlockDepth:SphereStore.kt$SphereStore$fun exportZip(context: Context, dir: File): String?</ID>
+    <ID>ReturnCount:SphereStore.kt$SphereStore$fun exportZip(context: Context, dir: File): String?</ID>
+    <ID>SwallowedException:SphereCaptureActivity.kt$SphereCaptureActivity$e: Throwable</ID>
+    <ID>SwallowedException:SphereStitchService.kt$SphereStitchService$e: StitchCancelledException</ID>
+    <ID>SwallowedException:SphereStitchService.kt$SphereStitchService$e: Throwable</ID>
+    <ID>SwallowedException:SphereStitchService.kt$SphereStitchService.Companion$e: UnsatisfiedLinkError</ID>
+    <ID>SwallowedException:SphereStore.kt$SphereStore$e: Throwable</ID>
+    <ID>SwallowedException:SphereViewerActivity.kt$SphereViewerActivity$e: Exception</ID>
+    <ID>SwallowedException:SphereViewerActivity.kt$SphereViewerActivity$e: Throwable</ID>
+    <ID>SwallowedException:SphereViewerLoader.kt$SphereViewerLoader$e: OutOfMemoryError</ID>
+    <ID>SwallowedException:SphereViewerLoader.kt$SphereViewerLoader$e: Throwable</ID>
+    <ID>ThrowsCount:SphereStitchService.kt$SphereStitchService$private fun publish(tmp: File): Pair&lt;String, String&gt;</ID>
+    <ID>TooGenericExceptionCaught:SphereCaptureActivity.kt$SphereCaptureActivity$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SphereRenderer.kt$SphereRenderer$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SphereStitchService.kt$SphereStitchService$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SphereStore.kt$SphereStore$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SphereViewerActivity.kt$SphereViewerActivity$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SphereViewerActivity.kt$SphereViewerActivity$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SphereViewerLoader.kt$SphereViewerLoader$e: Throwable</ID>
+    <ID>TooManyFunctions:SphereCaptureActivity.kt$SphereCaptureActivity : SimpleActivity</ID>
+    <ID>TooManyFunctions:SphereGuideView.kt$SphereGuideView : View</ID>
+    <ID>TooManyFunctions:SphereRenderer.kt$SphereRenderer : Renderer</ID>
+    <ID>TooManyFunctions:SphereStitchService.kt$SphereStitchService : Service</ID>
+    <ID>TooManyFunctions:SphereStore.kt$SphereStore</ID>
+    <ID>TooManyFunctions:SphereViewerActivity.kt$SphereViewerActivity : SimpleActivityListenerSensorEventListener</ID>
   </CurrentIssues>
 </SmellBaseline>

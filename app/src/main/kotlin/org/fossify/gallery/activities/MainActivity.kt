@@ -153,6 +153,7 @@ import org.fossify.gallery.helpers.PATH
 import org.fossify.gallery.helpers.PICKED_PATHS
 import org.fossify.gallery.helpers.PathTransfer
 import org.fossify.gallery.helpers.RECYCLE_BIN
+import org.fossify.gallery.helpers.RecentPaths
 import org.fossify.gallery.helpers.SET_WALLPAPER_INTENT
 import org.fossify.gallery.helpers.SMART_ALBUM_PATHS
 import org.fossify.gallery.helpers.getSmartAlbumName
@@ -164,6 +165,7 @@ import org.fossify.gallery.helpers.TYPE_IMAGES
 import org.fossify.gallery.helpers.TYPE_RAWS
 import org.fossify.gallery.helpers.TYPE_SVGS
 import org.fossify.gallery.helpers.TYPE_VIDEOS
+import org.fossify.gallery.helpers.Visibility
 import org.fossify.gallery.helpers.getDefaultFileFilter
 import org.fossify.gallery.helpers.getPermissionToRequest
 import org.fossify.gallery.helpers.getPermissionsToRequest
@@ -399,8 +401,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
         // just request the permission, tryLoadGallery will then trigger in onResume;
         // uvítanie sa ponúkne až PO udelení oprávnení — inak by ho prekryl systémový dialóg
-        // a spustené indexovanie by bežalo bez prístupu k médiám
-        handleMediaPermissions { maybeShowIntro() }
+        // a spustené indexovanie by bežalo bez prístupu k médiám; skúšobná kópia ukáže namiesto neho
+        // svoje upozornenie
+        handleMediaPermissions { org.fossify.gallery.safety.TestCopyNotice.showThen(this) { maybeShowIntro() } }
     }
 
     // stránkovač hlavnej obrazovky: Domov · Priečinky · Posledné · Preskúmať
@@ -699,9 +702,14 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             itemClicked(FAVORITES)
         }
         page.homeStatus.setOnClickListener {
-            org.fossify.gallery.services.IndexingService.start(
-                this, org.fossify.gallery.services.IndexingService.TASK_ALL,
-            )
+            if (homeClipModelMissing) {
+                // všetko spracované, chýba len model hľadania predmetov: stiahni ho (na mobilných dátach s otázkou)
+                SearchScreen.downloadClip(this)
+            } else {
+                org.fossify.gallery.services.IndexingService.start(
+                    this, org.fossify.gallery.services.IndexingService.TASK_ALL,
+                )
+            }
             refreshHomeStatus()
         }
         page.homeFoldersHeader.setOnClickListener {
@@ -868,30 +876,44 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         }
     }
 
+    // Domov ukazuje „spracované, chýba model" — ťuk vtedy stiahne model, nie celé spracovanie
+    @Volatile
+    private var homeClipModelMissing = false
+
     // rovnaký údaj ako prehľad spracovania v Nastaveniach, len v jednom riadku
     private fun refreshHomeStatus() {
         ensureBackgroundThread {
             // dopyty do indexov sa opakujú každé ~2 s počas behu spracovania, pád na vlákne na pozadí
             // by zhodil celú appku — pri zlyhaní (-1) sa zobrazí chyba namiesto percent
+            // „Hotovo" len keď má aj hľadanie predmetov model (bez neho sa CLIP do percenta nepočíta)
+            var summary = IndexStatus.Summary.PARTIAL
             val percent = try {
                 val total = IndexStatus.photoCount(this)
                 val items = IndexStatus.all(this, total)
+                summary = IndexStatus.summary(items)
                 IndexStatus.overallPercent(items)
             } catch (e: Throwable) {
                 -1
             }
             val live = org.fossify.gallery.services.IndexingService.liveProgress
             val error = org.fossify.gallery.services.IndexingService.lastError
+            val paused = org.fossify.gallery.services.IndexingService.pausedByLimit(this)
             runOnUiThread {
                 if (isDestroyed || isFinishing) {
                     return@runOnUiThread
                 }
 
+                homeClipModelMissing = summary == IndexStatus.Summary.DONE_WITHOUT_CLIP_MODEL
                 binding.pageHome.homeStatus.text = when {
                     live.isNotEmpty() -> live
+                    // denný limit Androidu nie je chyba — pokojný stav, pokračuje sa po otvorení appky
+                    paused -> getString(R.string.c1_indexing_timeout)
                     error != null -> getString(R.string.index_overview_error, error)
                     percent < 0 -> getString(R.string.c4_home_status_failed)
-                    percent >= 100 -> getString(R.string.index_overview_done)
+                    summary == IndexStatus.Summary.DONE_WITHOUT_CLIP_MODEL ->
+                        getString(R.string.hladanie_home_clip_missing)
+
+                    summary == IndexStatus.Summary.DONE -> getString(R.string.index_overview_done)
                     else -> getString(R.string.index_overview_summary, percent)
                 }
             }
@@ -1106,39 +1128,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
         rows.sortByDescending { it.second }
 
-        // vylúčené / skryté / zamknuté priečinky sa na Posledných nesmú objaviť
-        val excluded = if (config.temporarilyShowExcluded) emptySet() else config.excludedFolders
-        val showHidden = config.shouldShowHidden
-        val noMediaFolders = if (showHidden) {
-            emptyList<String>()
-        } else {
-            try {
-                getNoMediaFoldersSync()
-            } catch (ignored: Throwable) {
-                emptyList<String>()
-            }
-        }
-
-        // rozhodnutie per PRIEČINOK sa cachuje — v jednom priečinku bývajú stovky fotiek
-        val allowedParents = HashMap<String, Boolean>()
-        val list = ArrayList<String>()
-        for ((path, _) in rows) {
-            // pri veľkých knižniciach stačí najnovších 3000 položiek
-            if (list.size >= 3000) {
-                break
-            }
-
-            val parent = path.getParentPath()
-            val allowed = allowedParents.getOrPut(parent) {
-                excluded.none { parent.startsWith(it) }
-                        && (showHidden || (!parent.contains("/.") && noMediaFolders.none { parent.startsWith(it) }))
-                        && !config.isFolderProtected(parent)
-            }
-            if (allowed) {
-                list.add(path)
-            }
-        }
-        return list
+        // spoločný filter viditeľnosti: zamknuté (aj podpriečinky), vylúčené a skryté sa na Posledných nesmú objaviť
+        val visibility = Visibility(this)
+        return RecentPaths.visible(rows.map { it.first }, visibility::isVisible)
     }
 
     // Zneplatnenie cache Posledných — volá sa pri zmene knižnice (nové/zmazané médiá).
@@ -1497,7 +1489,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 R.id.sort -> showSortingDialog()
                 R.id.filter -> showFilterMediaDialog()
                 R.id.open_camera -> launchCamera()
-                R.id.sphere_capture -> startActivity(Intent(this, org.fossify.gallery.sphere.SphereCaptureActivity::class.java))
+                R.id.sphere_capture -> startActivity(
+                    Intent(this, org.fossify.gallery.sphere.SphereCaptureActivity::class.java)
+                )
                 R.id.show_all -> showAllMedia()
                 R.id.change_view_type -> changeViewType()
                 R.id.temporarily_show_hidden -> tryToggleTemporarilyShowHidden()

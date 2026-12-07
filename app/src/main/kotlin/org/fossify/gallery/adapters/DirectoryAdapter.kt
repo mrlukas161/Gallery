@@ -672,7 +672,7 @@ class DirectoryAdapter(
 
                 val items = if (itemsCnt == 1) {
                     val folder = getSelectedPaths().first().getFilenameFromPath()
-                    "\"$folder\""
+                    "„$folder“"
                 } else {
                     resources.getQuantityString(org.fossify.commons.R.plurals.delete_items, itemsCnt, itemsCnt)
                 }

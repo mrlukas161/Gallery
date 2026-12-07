@@ -6,6 +6,7 @@ import java.util.Locale
 
 internal object XmpGPanoImpl {
     private const val NS = "http://ns.google.com/photos/1.0/panorama/"
+    private const val DIAG = "GSfera"
     private val XMP_HEADER = "http://ns.adobe.com/xap/1.0/\u0000".toByteArray(Charsets.ISO_8859_1) // 29 bajtov
     private val EXIF_HEADER = "Exif\u0000\u0000".toByteArray(Charsets.ISO_8859_1)
 
@@ -46,8 +47,35 @@ internal object XmpGPanoImpl {
         sb.append("<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">")
         sb.append("<rdf:Description rdf:about=\"\" xmlns:GPano=\"$NS\"")
         for ((k, v) in a) sb.append("\n GPano:").append(k).append("=\"").append(esc(v)).append('"')
-        sb.append("/></rdf:RDF></x:xmpmeta>\n<?xpacket end=\"w\"?>")
+        sb.append("/>")
+        info.diagnostics?.let { d ->
+            sb.append("\n<rdf:Description rdf:about=\"\" xmlns:$DIAG=\"${XmpGPano.DIAG_NS}\"")
+            for ((k, v) in diagAttrs(d)) sb.append("\n $DIAG:").append(k).append("=\"").append(esc(v)).append('"')
+            sb.append("/>")
+        }
+        sb.append("</rdf:RDF></x:xmpmeta>\n<?xpacket end=\"w\"?>")
         return sb.toString()
+    }
+
+    private fun diagAttrs(d: StitchDiagnostics): List<Pair<String, String>> {
+        val a = ArrayList<Pair<String, String>>()
+        if (d.appVersion.isNotEmpty()) a += "AppVersion" to d.appVersion
+        a += "ZoomRatio" to num(d.zoomRatio)
+        if (d.fovSource.isNotEmpty()) a += "FovSource" to d.fovSource
+        a += "HFovDegrees" to num(d.hFovDeg)
+        a += "VFovDegrees" to num(d.vFovDeg)
+        a += "RefinedHFovDegrees" to num(d.refinedHFovDeg)
+        a += "RefinedVFovDegrees" to num(d.refinedVFovDeg)
+        a += "DistortionK1" to String.format(Locale.ROOT, "%.6f", d.k1)
+        a += "DistortionCornerPercent" to num(d.distortionCornerPct)
+        a += "FramesTotal" to d.framesTotal.toString()
+        a += "FramesUsed" to d.framesUsed.toString()
+        a += "FramesSensorOnly" to d.framesSensorOnly.toString()
+        if (!d.rmsDeg.isNaN()) a += "RmsErrorDegrees" to num(d.rmsDeg)
+        a += "MatchedPairs" to d.pairs.toString()
+        a += "OutputWidth" to d.outWidth.toString()
+        if (d.phaseSeconds.isNotEmpty()) a += "PhaseSeconds" to d.phaseText()
+        return a
     }
 
     // ---- JPEG segmenty ----
@@ -169,11 +197,37 @@ internal object XmpGPanoImpl {
         return parse(text)
     }
 
-    private fun value(t: String, name: String): String? {
-        val attr = Regex("GPano:" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')", RegexOption.IGNORE_CASE).find(t)
+    private fun value(t: String, name: String, prefix: String = "GPano"): String? {
+        val attr = Regex(prefix + ":" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')", RegexOption.IGNORE_CASE).find(t)
         if (attr != null) return unesc(attr.groupValues[1].ifEmpty { attr.groupValues[2] })
-        val el = Regex("<GPano:" + name + "\\s*>([^<]*)</GPano:" + name + "\\s*>", RegexOption.IGNORE_CASE).find(t)
+        val el = Regex("<" + prefix + ":" + name + "\\s*>([^<]*)</" + prefix + ":" + name + "\\s*>", RegexOption.IGNORE_CASE).find(t)
         return el?.let { unesc(it.groupValues[1].trim()) }
+    }
+
+    /** Zhrnutie skladania Galérie+; null, ak v pakete nie je náš menný priestor. */
+    private fun parseDiagnostics(t: String): StitchDiagnostics? {
+        if (!t.contains(XmpGPano.DIAG_NS)) return null
+        fun s(n: String) = value(t, n, DIAG)
+        fun d(n: String) = s(n)?.trim()?.toDoubleOrNull()
+        fun i(n: String) = d(n)?.let { Math.round(it).toInt() }
+        return StitchDiagnostics(
+            appVersion = s("AppVersion") ?: "",
+            zoomRatio = d("ZoomRatio") ?: 1.0,
+            fovSource = s("FovSource") ?: "",
+            hFovDeg = d("HFovDegrees") ?: 0.0,
+            vFovDeg = d("VFovDegrees") ?: 0.0,
+            refinedHFovDeg = d("RefinedHFovDegrees") ?: 0.0,
+            refinedVFovDeg = d("RefinedVFovDegrees") ?: 0.0,
+            k1 = d("DistortionK1") ?: 0.0,
+            distortionCornerPct = d("DistortionCornerPercent") ?: 0.0,
+            framesTotal = i("FramesTotal") ?: 0,
+            framesUsed = i("FramesUsed") ?: 0,
+            framesSensorOnly = i("FramesSensorOnly") ?: 0,
+            rmsDeg = d("RmsErrorDegrees") ?: Double.NaN,
+            pairs = i("MatchedPairs") ?: 0,
+            outWidth = i("OutputWidth") ?: 0,
+            phaseSeconds = s("PhaseSeconds")?.let { StitchDiagnostics.parsePhases(it) } ?: emptyMap(),
+        )
     }
 
     private fun unesc(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
@@ -216,6 +270,7 @@ internal object XmpGPanoImpl {
             firstPhotoDate = value(t, "FirstPhotoDate") ?: "",
             lastPhotoDate = value(t, "LastPhotoDate") ?: "",
             software = value(t, "StitchingSoftware") ?: value(t, "CaptureSoftware") ?: "",
+            diagnostics = parseDiagnostics(t),
         )
     }
 }

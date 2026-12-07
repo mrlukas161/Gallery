@@ -1,159 +1,194 @@
 package org.fossify.gallery.clip
 
-import java.text.Normalizer
+import android.content.Context
+import org.fossify.gallery.helpers.SearchTerms
+import org.fossify.gallery.helpers.TextNormalizer
+import java.io.BufferedReader
+import java.io.InputStreamReader
 
-// SK->EN preklad dopytu pre CLIP (model je anglický). Greedy najdlhšia zhoda: skúsi frázy dĺžky 3, 2,
-// potom jedno slovo; neznáme slová nechá tak (CLIP niekedy chytí aj medzinárodné slová).
-// Kľúče sú VŽDY bez diakritiky a malými písmenami (vstup sa rovnako normalizuje cez strip()).
+// SK -> EN preklad dopytu pre anglický CLIP. Slovník (vyše 3 000 hesiel) je v assets/clip/sk_en.tsv,
+// načíta sa lenivo pri prvom hľadaní podľa popisu a ostane v pamäti (~0,3 MB).
 object SkEnDict {
-    fun translate(query: String): String {
-        val words = query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-        if (words.isEmpty()) return query
-        val keys = words.map { strip(it) }
-        val out = StringBuilder()
+    private const val ASSET = "clip/sk_en.tsv"
+
+    @Volatile
+    private var dict: SkEnDictionary? = null
+
+    fun get(context: Context): SkEnDictionary {
+        dict?.let { return it }
+        return synchronized(this) {
+            dict ?: load(context).also { dict = it }
+        }
+    }
+
+    private fun load(context: Context): SkEnDictionary = try {
+        context.applicationContext.assets.open(ASSET).use { ins ->
+            BufferedReader(InputStreamReader(ins, Charsets.UTF_8)).useLines { SkEnDictionary(SkEnDictionary.parse(it)) }
+        }
+    } catch (ignored: java.io.IOException) {
+        SkEnDictionary(emptyMap()) // bez slovníka: všetko ako nepreložené (rozhodne viacjazyčný model)
+    }
+}
+
+// Čistá logika prekladu (SkEnDictTest). Greedy najdlhšia zhoda: frázy 3 a 2 slová, potom jedno slovo; každé
+// slovo sa skúša presne a potom cez SkStemmer („s mikroskopom" -> with microscope). Predložky a spojky sú
+// v slovníku (na -> on, pri -> near …). Neznáme slovo ostane v texte a vráti sa v `unknown` — podľa toho sa
+// volí textový model (ClipSearch). Slovo, ktoré je celé v anglickom slovníku CLIP (isEnglish), neznáme nie je.
+// Kľúče sú bez diakritiky; kľúč s diakritikou (šteňa, laň, pás) rozlišuje slovo, ktoré by bez nej splynulo
+// s iným heslom (stena, lano, pas) — skúša sa len pre slovo dopytu napísané s diakritikou, a to ako prvý.
+// Preklad „-" (NOT_A_FORM) = slovo nie je tvarom iného hesla (meno: lukas, lucia) — ostane nepreložené ako
+// neznáme slovo, stemmer ho nezvedie na luk/lukach (bow, meadow).
+class SkEnDictionary(private val map: Map<String, String>) {
+    data class Translation(val text: String, val unknown: List<String>)
+
+    // slová, z ktorých sa skladajú frázy — kandidáti stemmera sa pre frázy skúšajú len medzi nimi
+    private val phraseWords: Set<String> =
+        map.keys.filter { it.contains(' ') }.flatMap { it.split(' ') }.toHashSet()
+
+    // kľúče s diakritikou (len jednotlivé slová)
+    private val accented: Map<String, String> = map.filterKeys { key -> !isAscii(key) }
+
+    val size: Int get() = map.size
+
+    // preklad jedného (normalizovaného) slova cez stemmer, alebo null
+    fun lookup(key: String): String? =
+        SkStemmer.candidates(key).firstNotNullOfOrNull { map[it] }?.takeIf { it != NOT_A_FORM }
+
+    // slovo s diakritikou: najprv kľúč s diakritikou (aj cez stemmer), až potom bez nej
+    private fun lookupWord(word: String, key: String): String? {
+        val lower = word.lowercase()
+        if (accented.isNotEmpty() && lower != key) {
+            SkStemmer.candidates(lower).firstNotNullOfOrNull { accented[it] }?.let { return it }
+        }
+        return lookup(key)
+    }
+
+    fun translate(query: String, isEnglish: (String) -> Boolean = { false }): Translation {
+        val words = SPLIT.split(query).filter { it.isNotEmpty() }
+        val keys = words.map { TextNormalizer.normalize(it, true) }
+        if (keepsEnglish(words, keys, isEnglish)) return Translation(words.joinToString(" "), emptyList())
+        val out = ArrayList<String>()
+        val unknown = ArrayList<String>()
         var i = 0
         while (i < words.size) {
-            var matched = false
-            // frázy: najprv 3-slovné, potom 2-slovné (greedy longest)
-            var span = minOf(3, words.size - i)
-            while (span >= 2) {
-                val phrase = keys.subList(i, i + span).joinToString(" ")
-                val tr = MAP[phrase]
-                if (tr != null) {
-                    out.append(tr).append(' ')
-                    i += span
-                    matched = true
-                    break
-                }
-                span--
+            val phrase = longestPhrase(keys, i)
+            if (phrase != null) {
+                out.add(phrase.second)
+                i += phrase.first
+                continue
             }
-            if (matched) continue
-            // jedno slovo (preklad alebo pôvodné slovo)
-            out.append(MAP[keys[i]] ?: words[i]).append(' ')
+            val tr = lookupWord(words[i], keys[i])
+            if (tr != null) {
+                out.add(tr)
+            } else {
+                out.add(words[i])
+                if (isUnknown(words[i], keys[i], isEnglish)) unknown.add(words[i].lowercase())
+            }
             i++
         }
-        return out.toString().trim()
+        return Translation(out.joinToString(" "), unknown.distinct())
     }
 
-    private fun strip(s: String): String {
-        val lower = s.lowercase().trim()
-        return MARKS.replace(Normalizer.normalize(lower, Normalizer.Form.NFD), "")
+    // (počet slov, preklad) najdlhšej frázy od pozície i
+    private fun longestPhrase(keys: List<String>, i: Int): Pair<Int, String>? {
+        var span = minOf(MAX_PHRASE, keys.size - i)
+        while (span >= 2) {
+            val options = (i until i + span).map { idx ->
+                SkStemmer.candidates(keys[idx]).filter { it in phraseWords }.take(PHRASE_OPTIONS)
+            }
+            if (options.none { it.isEmpty() }) {
+                combine(options).firstNotNullOfOrNull { map[it] }?.let { return span to it }
+            }
+            span--
+        }
+        return null
     }
 
-    private val MARKS = Regex("\\p{Mn}+")
+    private fun combine(options: List<List<String>>): Sequence<String> =
+        options.fold(sequenceOf("")) { acc, list ->
+            acc.flatMap { prefix -> list.asSequence().map { if (prefix.isEmpty()) it else "$prefix $it" } }
+        }
 
-    // Kľúče bez diakritiky, malé písmená. Viacslovné kľúče = frázy (matchujú sa pred jednotlivými slovami).
-    private val MAP: Map<String, String> = mapOf(
-        // --- FRÁZY (viacslovné, majú prednosť) ---
-        "zapad slnka" to "sunset", "zapad slnko" to "sunset", "vychod slnka" to "sunrise",
-        "nocna obloha" to "night sky", "hviezdna obloha" to "starry sky", "modra obloha" to "blue sky",
-        "morske pobrezie" to "beach coast", "piesocna plaz" to "sandy beach", "morska hladina" to "sea",
-        "zasnezene hory" to "snowy mountains", "stary dom" to "old house", "stara budova" to "old building",
-        "male dieta" to "baby", "novorodenec" to "newborn baby", "rodinna fotka" to "family photo",
-        "skupina ludi" to "group of people", "skupinova fotka" to "group photo", "portret cloveka" to "portrait of a person",
-        "svadobna fotka" to "wedding photo", "vianocny stromcek" to "christmas tree",
-        "vianocne trhy" to "christmas market", "ohnostroj" to "fireworks", "ohnova show" to "fireworks",
-        "sportove auto" to "sports car", "stare auto" to "vintage car", "horsky bicykel" to "mountain bike",
-        "kvitnuce kvety" to "blooming flowers", "jesenne listie" to "autumn leaves", "padajuci sneh" to "falling snow",
-        "obcianski preukaz" to "id card document", "vodicsky preukaz" to "driver license card",
-        "rodny list" to "birth certificate document", "ucet blocek" to "receipt", "listok listok" to "ticket",
-        "menu jedalny listok" to "restaurant menu", "obrazovka pocitaca" to "computer screen",
-        "kod ciarovy" to "barcode", "qr kod" to "qr code", "spz auta" to "license plate",
-        "hracie ihrisko" to "playground", "detske ihrisko" to "playground",
-        "plavecky bazen" to "swimming pool", "lyziarske stredisko" to "ski resort",
+    // významové slovo, ktoré slovník nepozná: nie spojka/predložka, nie číslo, nie anglické slovo
+    private fun isUnknown(word: String, key: String, isEnglish: (String) -> Boolean): Boolean {
+        if (SearchTerms.isStopWord(key) || key.all { it.isDigit() }) return false
+        return !(isAscii(word) && isEnglish(key))
+    }
 
-        // --- zvieratá ---
-        "pes" to "dog", "psy" to "dogs", "psa" to "dog", "psik" to "puppy", "stena" to "puppy",
-        "macka" to "cat", "kocka" to "cat", "macatko" to "kitten", "kon" to "horse", "kone" to "horses",
-        "krava" to "cow", "ovca" to "sheep", "prasa" to "pig", "koza" to "goat",
-        "vtak" to "bird", "vtaky" to "birds", "ryba" to "fish", "ryby" to "fish", "medved" to "bear",
-        "srna" to "deer", "jelen" to "deer", "liska" to "fox", "zajac" to "rabbit", "veverica" to "squirrel",
-        "motyl" to "butterfly", "vcela" to "bee", "pavuk" to "spider", "mravec" to "ant",
-        "had" to "snake", "jaster" to "lizard", "korytnacka" to "turtle", "zaba" to "frog",
-        "slon" to "elephant", "lev" to "lion", "tiger" to "tiger", "zirafa" to "giraffe", "zebra" to "zebra",
-        "opica" to "monkey", "kura" to "chicken", "sliepka" to "hen", "kohut" to "rooster",
-        "kacica" to "duck", "hus" to "goose", "delfin" to "dolphin", "velryba" to "whale", "zralok" to "shark",
+    // Dopyt z aspoň dvoch slov napísaný po anglicky („red box", „old plane", „wine list") sa neprekladá:
+    // má aspoň jedno jasne anglické slovo a žiadne jasne slovenské. Jedno slovo sa nerozlíši („plane" je aj
+    // tvar slova plán) — tam má slovenčina prednosť ako doteraz.
+    internal fun keepsEnglish(words: List<String>, keys: List<String>, isEnglish: (String) -> Boolean): Boolean {
+        if (words.size < 2) return false
+        var english = false
+        for (i in words.indices) {
+            val known = lookupWord(words[i], keys[i]) != null
+            if (known && clearlySlovak(words[i], keys[i], isEnglish)) return false
+            if (!known && clearlyEnglish(words[i], keys[i], isEnglish)) english = true
+        }
+        return english
+    }
 
-        // --- príroda / krajina ---
-        "plaz" to "beach", "more" to "sea", "ocean" to "ocean", "jazero" to "lake", "voda" to "water",
-        "rieka" to "river", "potok" to "stream", "hory" to "mountains", "hora" to "mountain", "vrch" to "hill",
-        "kopec" to "hill", "les" to "forest", "hora les" to "forest", "strom" to "tree", "stromy" to "trees",
-        "kvet" to "flower", "kvety" to "flowers", "ruza" to "rose", "tulipan" to "tulip",
-        "trava" to "grass", "pole" to "field", "luka" to "meadow", "krajina" to "landscape", "priroda" to "nature",
-        "sneh" to "snow", "lad" to "ice", "dazd" to "rain", "hmla" to "fog", "duha" to "rainbow", "blesk" to "lightning",
-        "obloha" to "sky", "oblaky" to "clouds", "mrak" to "cloud", "slnko" to "sun", "mesiac" to "moon",
-        "hviezdy" to "stars", "hviezda" to "star", "zapad" to "sunset", "vychod" to "sunrise",
-        "vodopad" to "waterfall", "jaskyna" to "cave", "pust" to "desert", "sopka" to "volcano",
-        "zahrada" to "garden", "park" to "park", "cesta" to "road", "chodnik" to "path", "most" to "bridge",
-        "skala" to "rock", "utes" to "cliff", "ostrov" to "island", "dolina" to "valley",
+    // slovo, ktoré slovník nevie preložiť a je celým tokenom CLIP (nie číslo)
+    private fun clearlyEnglish(word: String, key: String, isEnglish: (String) -> Boolean): Boolean =
+        isAscii(word) && key.any { it.isLetter() } && isEnglish(key)
 
-        // --- ročné obdobia / počasie ---
-        "jar" to "spring", "leto" to "summer", "jesen" to "autumn", "zima" to "winter",
-        "vecer" to "evening", "noc" to "night", "rano" to "morning", "den" to "day", "sumrak" to "dusk",
+    // slovo, ktoré slovník vie preložiť a anglické byť nemôže (diakritika, nie je celým tokenom CLIP,
+    // slovenská predložka/spojka), alebo heslo slovníka s iným prekladom, ktoré nie je bežným anglickým
+    // slovom („pes max", „auto tesla", „dom ikea" sú slovenské dopyty, hoci pes/auto/dom sú tokeny CLIP)
+    private fun clearlySlovak(word: String, key: String, isEnglish: (String) -> Boolean): Boolean =
+        !isAscii(word) || !isEnglish(key) || key in FUNCTION_WORDS || slovakHeadword(key)
 
-        // --- mesto / budovy ---
-        "mesto" to "city", "dedina" to "village", "dom" to "house", "budova" to "building", "byt" to "apartment",
-        "chata" to "cabin", "kostol" to "church", "hrad" to "castle", "zamok" to "castle", "veza" to "tower",
-        "ulica" to "street", "namestie" to "square", "obchod" to "shop", "trh" to "market", "nakupne centrum" to "shopping mall",
-        "kancelaria" to "office", "skola" to "school", "nemocnica" to "hospital", "hotel" to "hotel",
-        "restauracia" to "restaurant", "kaviaren" to "cafe", "letisko" to "airport", "stanica" to "station",
-        "muzeum" to "museum", "kniznica" to "library", "kupalisko" to "swimming pool", "stadion" to "stadium",
-        "fontana" to "fountain", "socha" to "statue", "pamiatka" to "monument",
+    // presné heslo (nie tvar cez stemmer — „plane" ostáva nerozhodné) s prekladom iným než ono samo
+    private fun slovakHeadword(key: String): Boolean {
+        val tr = map[key] ?: return false
+        return tr != key && tr != NOT_A_FORM && key !in ENGLISH_HOMOGRAPHS
+    }
 
-        // --- doprava ---
-        "auto" to "car", "auta" to "cars", "vlak" to "train", "lietadlo" to "airplane", "lod" to "boat",
-        "clnok" to "boat", "bicykel" to "bicycle", "motorka" to "motorcycle", "autobus" to "bus",
-        "kamion" to "truck", "nakladiak" to "truck", "traktor" to "tractor", "helikoptera" to "helicopter",
-        "vrtulnik" to "helicopter", "elektricka" to "tram", "metro" to "subway", "taxi" to "taxi",
+    companion object {
+        private val SPLIT = Regex("[^\\p{L}\\p{N}]+")
+        private const val MAX_PHRASE = 3
+        private const val PHRASE_OPTIONS = 3
+        private const val ASCII_LIMIT = 128
 
-        // --- ľudia / telo / udalosti ---
-        "clovek" to "person", "ludia" to "people", "dieta" to "child", "deti" to "children",
-        "babatko" to "baby", "chlapec" to "boy", "dievca" to "girl", "muz" to "man", "chlap" to "man",
-        "zena" to "woman", "babka" to "grandmother", "dedko" to "grandfather", "rodina" to "family",
-        "tvar" to "face", "usmev" to "smile", "ruka" to "hand", "oko" to "eye", "vlasy" to "hair",
-        "svadba" to "wedding", "oslava" to "party", "narodeniny" to "birthday", "vianoce" to "christmas",
-        "velka noc" to "easter", "silvester" to "new year party", "promocia" to "graduation",
-        "koncert" to "concert", "festival" to "festival", "pohreb" to "funeral",
+        // slovenské predložky a spojky, ktoré slovník prekladá — v dopyte znamenajú slovenčinu, aj keď sú
+        // zároveň tokenom CLIP („a", „do", „so")
+        private val FUNCTION_WORDS = setOf(
+            "a", "i", "aj", "na", "pri", "v", "vo", "s", "so", "pod", "nad", "za", "pred", "do", "od", "z", "zo",
+            "k", "ku", "po", "o", "u", "bez", "medzi", "cez", "ani", "alebo", "ale", "ci", "pre", "okolo", "vedla",
+            "oproti", "ze", "ako",
+        )
 
-        // --- jedlo / nápoje ---
-        "jedlo" to "food", "chlieb" to "bread", "pizza" to "pizza", "hamburger" to "burger",
-        "kava" to "coffee", "caj" to "tea", "pivo" to "beer", "vino" to "wine", "voda napoj" to "water drink",
-        "ovocie" to "fruit", "jablko" to "apple", "banan" to "banana", "pomaranc" to "orange",
-        "zelenina" to "vegetables", "torta" to "cake", "kolac" to "cake", "zakusok" to "dessert",
-        "zmrzlina" to "ice cream", "polievka" to "soup", "salat" to "salad", "maso" to "meat",
-        "syr" to "cheese", "vajce" to "egg", "cestoviny" to "pasta", "ryza" to "rice", "cokolada" to "chocolate",
+        // heslá slovníka, ktoré sú zároveň bežným anglickým slovom alebo menom — v dopyte nič neprezrádzajú
+        // („red box", „wine list", „red pen", „most beautiful"); ostatné heslá, ktoré sú tokenom CLIP
+        // (pes, psa, auto, dom, more, les, mama, strom, kino…), znamenajú slovenský dopyt
+        internal val ENGLISH_HOMOGRAPHS = setOf(
+            "album", "armada", "box", "cop", "copy", "cyprus", "daniel", "den", "drink", "formula", "had",
+            "host", "index", "jar", "kurt", "lad", "lama", "list", "los", "luke", "mast", "meter", "metro",
+            "mince", "mixer", "monitor", "most", "motor", "notebook", "opera", "pan", "paprika", "pen", "plot",
+            "podium", "pole", "puzzle", "ram", "regal", "rifle", "rosa", "sad", "sam", "santa", "sane", "senior",
+            "sip", "smoking", "sob", "stan", "start", "step", "sup", "surf", "tandem", "text", "tram",
+            "transparent", "veteran", "wellness",
+        )
 
-        // --- dokumenty / práca ---
-        "dokument" to "document", "faktura" to "invoice document", "papier" to "paper document",
-        "text" to "text document", "tabulka" to "table spreadsheet", "graf" to "chart",
-        "podpis" to "signature", "peciatka" to "stamp", "zmluva" to "contract document",
-        "ucet" to "receipt", "blocek" to "receipt", "listok" to "ticket", "kniha" to "book",
-        "noviny" to "newspaper", "casopis" to "magazine", "mapa" to "map", "obrazovka" to "screen",
-        "pocitac" to "computer", "notebook" to "laptop", "telefon" to "phone", "tablet" to "tablet",
-        "klavesnica" to "keyboard", "formular" to "form document", "certifikat" to "certificate document",
-        "diplom" to "diploma document", "vysvedcenie" to "school report document",
+        // preklad „-" v TSV: slovo nie je tvarom iného hesla, nepreloží sa
+        private const val NOT_A_FORM = "-"
 
-        // --- predmety ---
-        "hodinky" to "watch", "okuliare" to "glasses", "topanky" to "shoes", "oblecenie" to "clothes",
-        "taska" to "bag", "kufor" to "suitcase", "stol" to "table", "stolicka" to "chair",
-        "postel" to "bed", "gauc" to "sofa", "lampa" to "lamp", "zrkadlo" to "mirror",
-        "dvere" to "door", "okno" to "window", "kluc" to "key", "hracka" to "toy", "lopta" to "ball",
-        "kytica" to "bouquet", "svieca" to "candle", "darcek" to "gift", "balon" to "balloon",
-        "foto" to "photo", "obraz" to "painting", "socha predmet" to "sculpture", "gitara" to "guitar",
-        "klavir" to "piano", "husle" to "violin", "kamera" to "camera", "fotoaparat" to "camera",
+        private fun isAscii(s: String) = s.all { it.code < ASCII_LIMIT }
 
-        // --- aktivity / šport ---
-        "futbal" to "football", "hokej" to "hockey", "basketbal" to "basketball", "tenis" to "tennis",
-        "beh" to "running", "turistika" to "hiking", "lyzovanie" to "skiing", "snowboard" to "snowboarding",
-        "korculovanie" to "skating", "plavanie" to "swimming", "tanec" to "dancing", "joga" to "yoga",
-        "bicyklovanie" to "cycling", "rybarcenie" to "fishing", "kempovanie" to "camping",
-        "dovolenka" to "vacation", "vylet" to "trip", "cestovanie" to "travel", "grilovacka" to "barbecue",
-
-        // --- farby (užitočné pre CLIP: „cerveny dom") ---
-        "cerveny" to "red", "cervena" to "red", "modry" to "blue", "modra" to "blue",
-        "zeleny" to "green", "zelena" to "green", "zlty" to "yellow", "zlta" to "yellow",
-        "biely" to "white", "biela" to "white", "cierny" to "black", "cierna" to "black",
-        "oranzovy" to "orange", "ruzovy" to "pink", "ruzova" to "pink", "fialovy" to "purple",
-        "hnedy" to "brown", "sedy" to "gray", "zlaty" to "golden", "strieborny" to "silver",
-    )
+        // riadky „kľúč TAB preklad"; # = komentár. Kľúč sa pre istotu zmenší a zbaví nadbytočných medzier
+        // (diakritika ostáva — kľúč s ňou je zámerný), pri duplicite platí prvý.
+        fun parse(lines: Sequence<String>): Map<String, String> {
+            val map = HashMap<String, String>()
+            for (line in lines) {
+                val tab = if (line.isBlank() || line.startsWith("#")) -1 else line.indexOf('\t')
+                if (tab <= 0) continue
+                val key = TextNormalizer.normalize(line.substring(0, tab), false).split(' ')
+                    .filter { it.isNotEmpty() }.joinToString(" ")
+                val value = line.substring(tab + 1).trim()
+                if (key.isNotEmpty() && value.isNotEmpty()) map.putIfAbsent(key, value)
+            }
+            return map
+        }
+    }
 }
