@@ -8,16 +8,19 @@ import java.net.URL
 // Správa CLIP ONNX modelov: sťahovanie pri prvom použití do filesDir/clip/ (nie v APK).
 // Model = Immich ViT-B/32 (OpenAI) — vizuál + text enkodér, 512-dim, opset 19.
 object ClipModels {
-    // Najprv skúsi KVANTOVANÉ modely (~88 MB vizuál + ~64 MB text namiesto 335+242 MB) — rovnaký
-    // ViT-B/32 priestor, takže existujúci index fotiek ostáva platný. Ak sa nestiahnu (iná cesta v
-    // repozitári), automaticky sa použijú pôvodné overené modely. Poradie = prvý fungujúci vyhráva.
+    // Adresa = zdroj pripnutý na konkrétny commit (obsah sa pod ňou nezmení) + SHA-256 súboru (ModelChecksum).
+    // Overené 12/2026: pôvodná prvá adresa s kvantovanými modelmi (IacobIonut01/Gallery) vracia 401 — vyradená.
+    // Ostáva Immich ViT-B/32 (OpenAI). Vizuál a text sú z toho istého páru ako vektory fotiek v clip.db, takže
+    // index ostáva platný; už stiahnuté modely (aj kvantované zo starej adresy) sa nezahadzujú ani nesťahujú znova.
+    private class Source(val url: String, val sha256: String)
+
+    private const val IMMICH = "https://huggingface.co/immich-app/ViT-B-32__openai/resolve/" +
+        "a857c8de2c07bbcfa6646adfcf31b798845afa1e"
     private val VISUAL_URLS = listOf(
-        "https://huggingface.co/IacobIonut01/Gallery/resolve/main/clip/visual_quant.onnx",
-        "https://huggingface.co/immich-app/ViT-B-32__openai/resolve/main/visual/model.onnx",
+        Source("$IMMICH/visual/model.onnx", "33a3df41ceef21acdf371af00f6dd0456ec1f9eba24d03a7720f9c3734e40859"),
     )
     private val TEXTUAL_URLS = listOf(
-        "https://huggingface.co/IacobIonut01/Gallery/resolve/main/clip/textual_quant.onnx",
-        "https://huggingface.co/immich-app/ViT-B-32__openai/resolve/main/textual/model.onnx",
+        Source("$IMMICH/textual/model.onnx", "b80cf0af751533a6712d92247f0ddc0c95208748bc59a1a27f33e67be6864e3b"),
     )
     private const val VISUAL_MIN = 60_000_000L
     private const val TEXTUAL_MIN = 40_000_000L
@@ -52,14 +55,14 @@ object ClipModels {
         return bothPresent(context)
     }
 
-    // vyskúša adresy po poradí; berie prvú, ktorá sa stiahne a má rozumnú veľkosť
+    // vyskúša adresy po poradí; berie prvú, ktorá sa stiahne, má rozumnú veľkosť a sedí jej SHA-256
     private fun downloadAny(
-        urls: List<String>, dest: File, minSize: Long,
+        urls: List<Source>, dest: File, minSize: Long,
         running: () -> Boolean, onProgress: (Int) -> Unit,
     ): Boolean {
         for (u in urls) {
             if (!running()) return false
-            if (download(u, dest, running, onProgress) && dest.length() >= minSize) return true
+            if (download(u.url, u.sha256, dest, running, onProgress) && dest.length() >= minSize) return true
             try {
                 if (dest.exists() && dest.length() < minSize) dest.delete()
             } catch (ignored: Throwable) {
@@ -68,8 +71,11 @@ object ClipModels {
         return false
     }
 
-    private fun download(urlStr: String, dest: File, running: () -> Boolean, onProgress: (Int) -> Unit): Boolean {
+    private fun download(
+        urlStr: String, sha256: String, dest: File, running: () -> Boolean, onProgress: (Int) -> Unit,
+    ): Boolean {
         var url = urlStr
+        val digest = ModelChecksum.newDigest()
         var redirects = 0
         val tmp = File(dest.parentFile, dest.name + ".part")
         try {
@@ -105,6 +111,7 @@ object ClipModels {
                                 val n = input.read(buf)
                                 if (n < 0) break
                                 out.write(buf, 0, n)
+                                digest.update(buf, 0, n)
                                 read += n
                                 if (total > 0) {
                                     val pct = (read * 100 / total).toInt()
@@ -118,6 +125,11 @@ object ClipModels {
                     }
                 } finally {
                     conn.disconnect()
+                }
+                // iný obsah než pripnutý model (useknutý, podvrhnutý) sa nepoužije
+                if (!ModelChecksum.matches(sha256, digest.digest())) {
+                    tmp.delete()
+                    return false
                 }
                 if (dest.exists()) dest.delete()
                 if (!tmp.renameTo(dest)) {
