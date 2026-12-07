@@ -17,7 +17,8 @@
 - Ešte sa zlúči: línia „brana1" (vetva fix068b-brana1; opravy nálezov sfera-1, sfera-2, sfera-3 a rodina-1 z prvej časti
   záverečnej kontroly, zoznam v zadania/nalezy-brana1.json).
 
-- f034c5723 (lokálne, overuje sa): zlúčená línia „brana1" (Sféra len 0,6× a 1×, ochrana skladanej relácie, pravdivá
+- f034c5723 (pushnuté; overené: 1000 testov appky + 61 testov skladača, detekt, lint, 111 dymových -Pui, 0 zlyhaní):
+  zlúčená línia „brana1" (Sféra len 0,6× a 1×, ochrana skladanej relácie, pravdivá
   hláška o pamäti, skladač: príznaky v bajtoch + rozpočet + poistka pri prelínaní, skúšobná kópia bez siete rodinného
   prepojenia). Kontrola línie bez nálezov.
 - Beží línia „brana2" (wf_070f0730-38a): 5 nálezov časti A krížovej kontroly (vysledok-brana-a.json) –

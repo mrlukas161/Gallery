@@ -327,7 +327,7 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
     <li><b>Skúšobná kópia sa neprepája s iným telefónom.</b> Zmeny osôb zo skúšania by sa natrvalo zapísali do ostrej Galérie+ na manželkinom telefóne.</li>
     <li><b>Väčší model hľadania až v 0.69.</b> Slovník vyriešil to, čo ti vadilo. Výmena modelu znamená prepočítať celú knižnicu a patrí k veľkej verzii.</li>
     <li><b>Prestavba navigácie až v 0.69.</b> Plán je hotový a rozdelený na kroky, ale do opravnej verzie je priveľký zásah.</li>
-    <li><b>Poistka pred každým ďalším vydaním.</b> Testy, ktoré spustia každú obrazovku, odteraz bežia pri každej zmene.</li>
+    <li><b>Poistka pred každým ďalším vydaním.</b> Testy, ktoré otvárajú obrazovky a preklikajú ponuky, púšťam pred každým zlúčením a pred vydaním.</li>
   </ul>
 </section>
 
@@ -451,13 +451,15 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
       "Nad výsledkami sa dozvieš, prečo hľadanie podľa popisu nič nenašlo, a jedným ťuknutím to napravíš.",
       "Hľadanie v priečinku hľadá len v ňom a prehliadač potom listuje len vo výsledkoch.",
       "V prehliadači fotky pribudlo „Nájsť podobné fotky“.",
-      "Domov a Nastavenia už nehlásia „Hotovo“, keď chýba model na hľadanie."
+      "Domov a Nastavenia už nehlásia „Hotovo“, keď chýba model na hľadanie.",
+      "Hlásenie „Slovo … nepoznám“ sa už neukáže nad fotkami, na ktorých sa to slovo našlo v texte."
     ]],
     ["Spracovanie knižnice", [
       "Začína od najnovších fotiek a hľadanie predmetov ide hneď po tvárach.",
       "Denný limit Androidu už nie je chyba: pokojné oznámenie a pokračovanie po otvorení appky.",
       "Na nabíjačke sa spracúva aj so zhasnutou obrazovkou. Na batérii nie.",
-      "„Zastaviť“ v oznámení zastaví celé spracovanie.",
+      "„Zastaviť“ v oznámení zastaví celé spracovanie a nenechá po sebe hlásenie o chybe.",
+      "Vypnutie automatického spracovania zastaví aj automatický beh, ktorý práve ide. Zapnutie ho znova rozbehne.",
       "Model sa bez tvojho potvrdenia nikdy nesťahuje cez mobilné dáta.",
       "Rozpoznávanie textu menej zaťažuje procesor."
     ]],
