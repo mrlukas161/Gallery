@@ -2,6 +2,18 @@
 Kľúč línie: `hladanie` · vetva: `fix068b-hladanie` · pracovná kópia: /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/wt/hladanie (existuje z krokov 1 a 2; najprv si
 pozri `git log origin/rel-0.68..HEAD` a diff predošlých krokov vrátane dopracovania po kontrole).
 
+## Stav vetvy pred týmto krokom (prečítaj najprv)
+- Kroky 1 a 2 aj dopracovanie po nezávislej kontrole sú hotové (commit cf7a3c9dd, 812 testov, detekt, lint).
+- Vedúci potom do vetvy zlúčil aktuálne `origin/rel-0.68` (commit 62b5f3e28 – línie server, dáta, spracovanie,
+  rodina, Sféra – snímanie, skúšobná kópia). Zlúčenie prebehlo bez textových konfliktov, ale NEBOLO skompilované.
+  **Tvoj prvý krok:** `:app:compileFossDebugKotlin :app:testFossDebugUnitTest` nad stavom, ako je. Ak zlúčenie
+  niečo rozbilo (kompilácia, test), oprav to ako samostatný commit „Hľadanie: oprava po zlúčení rel-0.68" a napíš
+  vo výsledku, čo to bolo. V `MainActivity.refreshHomeStatus` musia ostať OBE veci: stav „pozastavené denným
+  limitom" (`paused`, z línie spracovanie) aj `DONE_WITHOUT_CLIP_MODEL` + `homeClipModelMissing` (z tejto línie).
+- Nezávislý recenzent bude po tebe čítať `git diff 62b5f3e28...HEAD` (len tento krok).
+- Z dopracovania po kontrole ostalo vedome nedokončené (rieš v bodoch 7 a 8): text v Nastaveniach
+  `a3_index_overview_done_no_clip` a anglické slová, ktoré stemmer preloží ako slovenské.
+
 Podklad (prečítaj celý): /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/diag/benchmark/slovnik068/sprava.md — meranie tvojho slovníka z kroku 1
 (predmety 0,149 → 0,838, skloňované tvary 0,027 → 0,826) a pravidla zobrazenia. Doplnky: `sk_en_doplnky.tsv` tamže.
 Rozhodnutia vedúceho sú nižšie; kde sa líšia od správy, platí toto zadanie.
@@ -48,7 +60,32 @@ Rozhodnutia vedúceho sú nižšie; kde sa líšia od správy, platí toto zadan
    Otočenie obrazovky nesmie zahodiť už rozbalené dávky (alebo sa hľadanie zopakuje a rozbalí rovnako — nesmie
    to blikať ani skákať). Ak sa riadok „Zobraziť ďalšie" do dnešného adaptéra nedá dať bez veľkého zásahu,
    daj ho ako ťukateľný odkaz do riadku stavu nad výsledkami („…Zobraziť ďalšie (N)") a napíš to do výsledku.
-7. Texty do `strings_hladanie.xml`, tykanie. Nič iné nemeň (žiadne zmeny modelov, indexu ani šablóny vety).
+7. **Nastavenia – prehľad spracovania bez modelu.** `SettingsActivity` (riadok s `a3_index_overview_done_no_clip`)
+   dnes píše „Hotovo ✓ — model na hľadanie predmetov nie je stiahnutý (ťuknutím ho stiahneš)". Zjednoť to s Domovom
+   (`hladanie_home_clip_missing`): bez modelu nikde nesmie stáť „Hotovo ✓". Over, čo ťuknutie na ten riadok
+   v Nastaveniach naozaj spraví pri každom profile spracovania (plný / šetrný-ľahký) a na mobilných dátach; text
+   musí byť pravdivý (ak ťuknutie pri ľahkom profile model nestiahne, buď nech ho stiahne rovnakou cestou ako Domov
+   – `SearchScreen.downloadClip` – alebo text nesľubuje ťuknutie). Nový text daj do `strings_hladanie.xml`,
+   starý reťazec, ak ostane nepoužitý, zmaž (lint).
+8. **Anglický dopyt z viacerých slov** (nález kontroly: „red box" → „red boxing", „old plane" → „old plan",
+   „wine list" → „wine leaf"; riadok stavu pritom sám radí „napíš ho po anglicky"). Jedno slovo nerozlíšiš
+   („plane" je aj tvar slova plán) – tam nechaj dnešné správanie (slovenčina má prednosť). Pre dopyt s aspoň
+   dvoma slovami pridaj čisté pravidlo na úrovni CELÉHO dopytu, pred prekladom:
+   - *jasne anglické slovo* = ASCII slovo, ktoré je celým tokenom CLIP (`ClipEncoder.knowsWord`) a slovník ho
+     NEVIE preložiť (ani presne, ani cez stemmer);
+   - *jasne slovenské slovo* = slovo, ktoré slovník preložiť VIE a zároveň (má diakritiku, ALEBO nie je celým
+     tokenom CLIP, ALEBO je to slovenská predložka/spojka – zoznam funkčných slov, ktoré slovník prekladá:
+     a, i, aj, na, pri, v, vo, s, so, pod, nad, za, pred, do, od, z, zo, k, ku, po, o, u, bez, medzi, cez…);
+   - ak má dopyt aspoň jedno jasne anglické slovo a ŽIADNE jasne slovenské, neprekladaj ho vôbec (ostane
+     po anglicky, `unknown` prázdne). Inak všetko ako doteraz.
+   Príklady do testu: „red box" → „red box"; „old plane" → „old plane"; „wine list" → „wine list";
+   „plane" → „plan" (bez zmeny); „pizza na stole" → preloží sa ako doteraz (má predložku „na");
+   „a dog" → ako doteraz; „pes na stole", „dom pri mori", „v lete" → bez zmeny.
+   **Poistka:** test nad všetkými 140 dopytmi benchmarku a nad celým zoznamom skloňovaných tvarov
+   (`SkEnDictTest`) musí dať rovnaké preklady ako pred touto zmenou. Ak sa čo i len jeden zmení a nevieš
+   pravidlo bezpečne zúžiť, pravidlo NEPRIDÁVAJ a napíš dôkaz do not_done.
+9. Texty do `strings_hladanie.xml`, tykanie. Nič iné nemeň (žiadne zmeny modelov, indexu ani šablóny vety).
+    Riadok „spracovaných X z N" s toleranciou a ťuknutím „Spracovať ostatné" (z dopracovania) nechaj, ako je.
 
 ## Overenie na konci (posledný krok línie)
 Celé `:app:testFossDebugUnitTest :app:detekt :app:lintFossDebug` — exit=0; `git status --short app/schemas` prázdny.
