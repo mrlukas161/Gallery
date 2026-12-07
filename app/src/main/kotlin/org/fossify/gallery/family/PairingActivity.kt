@@ -6,7 +6,11 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.TextView
+import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getProperPrimaryColor
+import org.fossify.commons.extensions.getProperTextColor
+import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.updateTextColors
 import org.fossify.commons.extensions.viewBinding
@@ -34,6 +38,9 @@ class PairingActivity : SimpleActivity() {
     private val options by lazy { PairingOptionsSection(this, binding) { qr.refresh() } }
     private val scanFile by lazy { File(cacheDir, SCAN_FILE) }
 
+    // skúšobná kópia sa neprepája (FamilyNet): len vysvetlenie, bez servera, QR a odkazu
+    private val familyAllowed by lazy { FamilyNet.allowed(this) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
@@ -42,6 +49,10 @@ class PairingActivity : SimpleActivity() {
             padBottomSystem = listOf(binding.pairingNestedScrollview),
         )
         setupMaterialScrollListener(binding.pairingNestedScrollview, binding.pairingAppbar)
+        if (!familyAllowed) {
+            explainTestCopy()
+            return
+        }
         options.bind()
         binding.pairingScanHolder.setOnClickListener {
             // appka deklaruje CAMERA (Sféra, Fotoaparát pre PC) – systém potom ACTION_IMAGE_CAPTURE bez
@@ -60,7 +71,7 @@ class PairingActivity : SimpleActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleLink(intent)
+        if (familyAllowed) handleLink(intent)
     }
 
     override fun onResume() {
@@ -69,6 +80,7 @@ class PairingActivity : SimpleActivity() {
         updateTextColors(binding.pairingHolder)
         binding.pairingThisPhoneLabel.setTextColor(getProperPrimaryColor())
         binding.pairingPeersLabel.setTextColor(getProperPrimaryColor())
+        if (!familyAllowed) return // server sa nespúšťa (a v onPause ani neuvoľňuje)
         options.updateManualSummary()
         FamilyServer.onPaired = { peerId, name, code -> runOnUiThread { onPairedHere(peerId, name, code) } }
         serverThread.execute { FamilyServer.acquire(applicationContext, FamilyServer.OWNER_PAIRING) }
@@ -80,6 +92,7 @@ class PairingActivity : SimpleActivity() {
 
     override fun onPause() {
         super.onPause()
+        if (!familyAllowed) return
         qr.stop()
         peers.stopProgress()
         FamilyServer.onPaired = null
@@ -107,6 +120,20 @@ class PairingActivity : SimpleActivity() {
                 }
             }
         }
+    }
+
+    // Skúšobná kópia: nezrušiteľné vysvetlenie, po potvrdení sa obrazovka zavrie (aj pri odkaze zo skenera)
+    private fun explainTestCopy() {
+        val padding = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.activity_margin)
+        val view = TextView(this).apply {
+            text = getString(R.string.skuska_family_message)
+            setTextColor(getProperTextColor())
+            setPadding(padding, padding, padding, 0)
+        }
+        getAlertDialogBuilder()
+            .setCancelable(false)
+            .setPositiveButton(R.string.skuska_notice_ok) { _, _ -> finish() }
+            .apply { setupDialogStuff(view, this, R.string.skuska_notice_title, cancelOnTouchOutside = false) }
     }
 
     // Povolenie fotoaparátu odmietnuté (aj natrvalo, vtedy systém dialóg neukáže): povedať prečo a kam ísť

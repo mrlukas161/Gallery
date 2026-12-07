@@ -13,8 +13,13 @@ import kotlin.math.cos
 import kotlin.math.sqrt
 import kotlin.math.tan
 
-/** Príznaky jedného záberu; súradnice sú spojité v pixeloch PLNÉHO záberu (stred pixela = +0,5). */
-internal class FrameFeat(val n: Int, val u: FloatArray, val v: FloatArray, val desc: FloatArray)
+/**
+ * Príznaky jedného záberu; súradnice sú spojité v pixeloch PLNÉHO záberu (stred pixela = +0,5).
+ * Deskriptory SIFT sú celé čísla 0..255 (OpenCV ich aj pri CV_32F ukladá cez saturate_cast<uchar>), preto
+ * [desc] drží po 128 bajtov na príznak (bez znamienka, čítať `toInt() and 0xFF`): 4× menej Java haldy ako
+ * FloatArray pri bitovo rovnakých zhodách (pozri [Matching.descMat]).
+ */
+internal class FrameFeat(val n: Int, val u: FloatArray, val v: FloatArray, val desc: ByteArray)
 
 /** Rozmery a ohnisko záberu v pixeloch plného záberu; k1 = radiálne skreslenie (pozri [Distortion]). */
 internal class FrameGeom(val w: Int, val h: Int, val f: Double, val k1: Double = 0.0) {
@@ -32,30 +37,71 @@ internal object Matching {
     const val MIN_INLIERS = 12
     const val MAX_KEPT = 150
 
-    fun detect(gray: Mat, wFull: Int, hFull: Int, maxFeatures: Int = 3000): FrameFeat {
+    /** Strop príznakov na záber pri bežnom počte záberov. */
+    const val MAX_FEATURES = 3000
+
+    /** Najmenší strop príznakov na záber aj pri veľmi veľa záberoch (menej by ohrozilo párovanie). */
+    const val MIN_FEATURES = 1000
+
+    /** Do toľkých záberov ostáva plný strop [MAX_FEATURES] (0,6× a 1× v 0.68 sníma najviac 53 záberov). */
+    const val FULL_FEATURES_FRAMES = 60
+
+    /**
+     * Rozpočet príznakov všetkých záberov spolu (= 60 × 3000). Pri 136 B na príznak (128 B deskriptor + u, v)
+     * je to ≈ 24 MB Java haldy; pri dolnej hranici [MIN_FEATURES] a 238 záberoch (tele, Detailná) ≈ 32 MB.
+     */
+    const val FEATURE_BUDGET = FULL_FEATURES_FRAMES * MAX_FEATURES
+
+    /**
+     * Strop príznakov na záber pre reláciu s [frames] zábermi: do [FULL_FEATURES_FRAMES] záberov plných
+     * [MAX_FEATURES], potom plynulo menej, aby príznaky všetkých záberov spolu nepresiahli [FEATURE_BUDGET];
+     * nikdy menej ako [MIN_FEATURES]. S rastúcim počtom záberov nikdy nerastie.
+     */
+    fun maxFeaturesFor(frames: Int): Int {
+        if (frames <= FULL_FEATURES_FRAMES) return MAX_FEATURES
+        return (FEATURE_BUDGET / frames).coerceIn(MIN_FEATURES, MAX_FEATURES)
+    }
+
+    /** Detektor SIFT so skladačovými parametrami (spoločný pre [detect] a testy). */
+    fun createSift(maxFeatures: Int): SIFT = SIFT.create(maxFeatures, 3, 0.04, 10.0, 1.6)
+
+    fun detect(gray: Mat, wFull: Int, hFull: Int, maxFeatures: Int = MAX_FEATURES): FrameFeat {
         // SIFT aj maska musia žiť až za natívnym volaním (inak ich finalizér zmaže počas behu – pád v natívnom kóde)
-        val sift = SIFT.create(maxFeatures, 3, 0.04, 10.0, 1.6)
+        val sift = createSift(maxFeatures)
         val mask = Mat()
         val kp = MatOfKeyPoint()
         val desc = Mat()
         try {
             sift.detectAndCompute(gray, mask, kp, desc)
-            val pts = kp.toArray()
-            val n = pts.size
-            if (n == 0 || desc.empty()) return FrameFeat(0, FloatArray(0), FloatArray(0), FloatArray(0))
-            val sx = wFull.toDouble() / gray.cols()
-            val sy = hFull.toDouble() / gray.rows()
-            val u = FloatArray(n) { ((pts[it].pt.x + 0.5) * sx).toFloat() }
-            val v = FloatArray(n) { ((pts[it].pt.y + 0.5) * sy).toFloat() }
-            val d = FloatArray(n * 128)
-            desc.get(0, 0, d)
-            return FrameFeat(n, u, v, d)
+            return toFeat(kp, desc, wFull.toDouble() / gray.cols(), hFull.toDouble() / gray.rows())
         } finally {
             desc.release()
             kp.release()
             mask.release()
             Native.keepAlive(sift)
             Native.keepAlive(gray)
+        }
+    }
+
+    /**
+     * Výstup SIFT (body [kp], deskriptory CV_32F [desc]) ako [FrameFeat]; [sx], [sy] = mierka pracovnej kópie
+     * k plnému záberu. Deskriptory sa uložia do bajtov.
+     */
+    fun toFeat(kp: MatOfKeyPoint, desc: Mat, sx: Double, sy: Double): FrameFeat {
+        val pts = kp.toArray()
+        val n = pts.size
+        if (n == 0 || desc.empty()) return FrameFeat(0, FloatArray(0), FloatArray(0), ByteArray(0))
+        val u = FloatArray(n) { ((pts[it].pt.x + 0.5) * sx).toFloat() }
+        val v = FloatArray(n) { ((pts[it].pt.y + 0.5) * sy).toFloat() }
+        // hodnoty sú celé 0..255: prevod na CV_8U je bezstratový (zaokrúhlenie aj saturácia nič nemenia)
+        val desc8 = Mat()
+        try {
+            desc.convertTo(desc8, CvType.CV_8U)
+            val d = ByteArray(n * 128)
+            desc8.get(0, 0, d)
+            return FrameFeat(n, u, v, d)
+        } finally {
+            desc8.release()
         }
     }
 
@@ -141,9 +187,14 @@ internal object Matching {
         return out.copyOf(c)
     }
 
-    private fun descMat(f: FrameFeat, idx: IntArray): Mat {
+    /** Deskriptory príznakov [idx] ako CV_32F (BFMatcher s NORM_L2 ich dostane rovnaké ako pred uložením do bajtov). */
+    fun descMat(f: FrameFeat, idx: IntArray): Mat {
         val d = FloatArray(idx.size * 128)
-        for ((r, k) in idx.withIndex()) System.arraycopy(f.desc, k * 128, d, r * 128, 128)
+        for ((r, k) in idx.withIndex()) {
+            val s = k * 128
+            val o = r * 128
+            for (t in 0 until 128) d[o + t] = (f.desc[s + t].toInt() and 0xFF).toFloat()
+        }
         val m = Mat(idx.size, 128, CvType.CV_32F)
         m.put(0, 0, d)
         return m

@@ -233,8 +233,9 @@ class SphereCaptureActivity : SimpleActivity() {
             override fun handleOnBackPressed() = onClosePressed()
         })
 
-        val running = SphereStitchService.state
-        if (intent.getBooleanExtra(EXTRA_SHOW_RESULT, false) && running !is SphereStitchService.State.Idle) {
+        // počas skladania sa fotoaparát neotvára, ani keď sa Sféra otvorí z menu (bez EXTRA_SHOW_RESULT)
+        val showResultExtra = intent.getBooleanExtra(EXTRA_SHOW_RESULT, false)
+        if (SphereResume.showResultOnOpen(SphereStitchService.state, showResultExtra)) {
             showResult()
             return
         }
@@ -482,10 +483,13 @@ class SphereCaptureActivity : SimpleActivity() {
     private fun offerResume() {
         if (frames.isNotEmpty() || sessionDir != null) return
         worker.execute {
-            val found = SphereStore.findResumable(this)
+            // práve skladaná (aj práve zložená) relácia sa neponúka: „Zahodiť" by zmazalo zábery počas skladania
+            val found = SphereStore.findResumable(this, SphereResume.exclude(SphereStitchService.state))
             if (found != null) runOnUiThread {
                 if (isFinishing || isDestroyed || frames.isNotEmpty()) return@runOnUiThread
                 val (dir, session) = found
+                // skladanie mohlo medzitým začať
+                if (SphereResume.isBusy(SphereStitchService.state, dir)) return@runOnUiThread
                 val msg = getString(R.string.sfera_c_resume_message)
                 showSferaDialog(R.string.sfera_c_resume_title, msg, cancelable = false) {
                     setPositiveButton(getString(R.string.sfera_c_resume_stitch, session.frames.size)) { _, _ ->
@@ -498,7 +502,10 @@ class SphereCaptureActivity : SimpleActivity() {
                         }
                     }
                     setNegativeButton(R.string.sfera_c_resume_discard) { _, _ ->
-                        worker.execute { SphereStore.delete(dir) }
+                        worker.execute {
+                            // ak sa relácia medzitým skladá, zábery ostávajú
+                            if (!SphereResume.isBusy(SphereStitchService.state, dir)) SphereStore.delete(dir)
+                        }
                     }
                     setNeutralButton(R.string.sfera_c_resume_new, null)
                 }

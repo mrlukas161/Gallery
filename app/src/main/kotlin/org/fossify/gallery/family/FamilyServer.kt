@@ -231,8 +231,10 @@ class FamilyServer private constructor(
 
         // Spustí server (ak ešte nebeží) a zaregistruje vlastníka. Vráti port alebo null (napr. bez siete).
         // Blokuje (bind, DB), volať na pozadí.
+        // Skúšobná kópia server ani NSD nespúšťa (FamilyNet): vráti null ako bez siete a vlastníka si nezapíše.
         @Synchronized
         fun acquire(context: Context, owner: String): Int? {
+            if (!FamilyNet.allowed(context)) return null
             lingerGeneration++ // prípadný dobeh po predchádzajúcom release() sa ruší
             running?.let {
                 owners.add(owner)

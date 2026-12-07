@@ -17,6 +17,11 @@ object TestCopy {
     // aby neodporovalo jej upozorneniu. Ostrá appka ho ukazuje ako doteraz.
     fun showsIntro(packageId: String): Boolean = isLive(packageId)
 
+    // Rodinné prepojenie (server, NSD, klient, plánovač, „Poslať“) beží len v ostrej appke — tam vždy, ako doteraz.
+    // Skúšobná kópia by zmeny osôb zapísala do ostrej Galérie+ na druhom telefóne; po obnove zálohy ostrej appky
+    // by mala aj jej ID zariadenia a zoznam prepojení a ohlasovala by sa namiesto nej (family.FamilyNet).
+    fun allowsFamily(packageId: String): Boolean = isLive(packageId)
+
     // Automatické spracovanie knižnice je v skúšobnej kópii predvolene vypnuté (prázdne DB = celá knižnica
     // by bola „nová“). Zapíše sa len raz, keď ho používateľ ešte nenastavil — v Nastaveniach si ho môže zapnúť.
     // Ostrá appka sa na preferencie ani nepýta.

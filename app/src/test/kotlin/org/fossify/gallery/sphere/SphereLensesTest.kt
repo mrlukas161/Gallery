@@ -48,7 +48,7 @@ class SphereLensesTest {
 
     @Test
     fun chipsForFullPhone() {
-        val chips = SphereLenses.chips(0.6, 60.0, mainFov, cams)
+        val chips = SphereLenses.chips(0.6, 60.0, mainFov, cams, longLenses = true)
         assertEquals(listOf("uw", "1x", "2x", "tele"), chips.map { it.key })
         assertEquals(listOf("0,6×", "1×", "2×"), chips.take(3).map { it.label })
         val t = chips.last()
@@ -64,12 +64,14 @@ class SphereLensesTest {
     @Test
     fun chipsOnlyForWhatPhoneHas() {
         // bez ultraširokého a bez priblíženia: len 1×
-        assertEquals(listOf("1x"), SphereLenses.chips(1.0, 1.0, mainFov, cams).map { it.key })
+        assertEquals(listOf("1x"), SphereLenses.chips(1.0, 1.0, mainFov, cams, longLenses = true).map { it.key })
         // 2× výrezom, ale tele nie je (alebo maxZoom < 3)
-        assertEquals(listOf("1x", "2x"), SphereLenses.chips(1.0, 8.0, mainFov, listOf(logical, main)).map { it.key })
-        assertEquals(listOf("1x", "2x"), SphereLenses.chips(1.0, 2.5, mainFov, cams).map { it.key })
+        val noTele = SphereLenses.chips(1.0, 8.0, mainFov, listOf(logical, main), longLenses = true)
+        assertEquals(listOf("1x", "2x"), noTele.map { it.key })
+        assertEquals(listOf("1x", "2x"), SphereLenses.chips(1.0, 2.5, mainFov, cams, longLenses = true).map { it.key })
         // zoom 0,96 ešte nie je ultraširoký
-        assertFalse(SphereLenses.chips(0.96, 1.0, mainFov, cams).any { it.key == SphereLenses.KEY_UW })
+        val noUw = SphereLenses.chips(0.96, 1.0, mainFov, cams, longLenses = true)
+        assertFalse(noUw.any { it.key == SphereLenses.KEY_UW })
         // „tele" kratšie než 2,2× hlavného sa neponúkne
         val shortTele = CamSpec("5", 13.0, 9.8, 7.35)
         assertNull(SphereLenses.teleRatio(mainFov, listOf(main, shortTele)))
@@ -79,11 +81,24 @@ class SphereLensesTest {
 
     @Test
     fun pickDefaultsToMainLens() {
-        val chips = SphereLenses.chips(0.6, 10.0, mainFov, cams)
+        val chips = SphereLenses.chips(0.6, 10.0, mainFov, cams, longLenses = true)
         assertEquals("1x", SphereLenses.pick(chips, null).key)
         assertEquals("uw", SphereLenses.pick(chips, "uw").key)
-        val noUw = SphereLenses.chips(1.0, 1.0, mainFov, cams)
+        val noUw = SphereLenses.chips(1.0, 1.0, mainFov, cams, longLenses = true)
         assertEquals("1x", SphereLenses.pick(noUw, "uw").key) // zapamätaný objektív telefón nemá
+    }
+
+    @Test
+    fun longLensesHiddenByDefault() {
+        // 0.68: Sféra ponúka len 0,6× a 1×, aj keď telefón má 2× aj tele
+        assertFalse(SphereLenses.LONG_LENSES)
+        val chips = SphereLenses.chips(0.6, 60.0, mainFov, cams)
+        assertEquals(listOf("uw", "1x"), chips.map { it.key })
+        assertEquals(listOf("1x"), SphereLenses.chips(1.0, 60.0, mainFov, cams).map { it.key })
+        // zapamätaná voľba „2x"/„tele" z predchádzajúcej verzie → hlavný objektív, bez pádu
+        assertEquals("1x", SphereLenses.pick(chips, "2x").key)
+        assertEquals("1x", SphereLenses.pick(chips, "tele").key)
+        assertEquals(1.0, SphereLenses.pick(chips, SphereLenses.KEY_TELE).zoom, 0.0)
     }
 
     @Test

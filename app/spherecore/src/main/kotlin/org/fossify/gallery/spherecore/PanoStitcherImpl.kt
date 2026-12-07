@@ -184,6 +184,8 @@ internal class PanoStitcherImpl(
         // ---------- 2–4. príznaky, zhody, doladenie ----------
         if (opt.refine && n >= 2) {
             val feats = arrayOfNulls<FrameFeat>(n)
+            // pri veľa záberoch menej príznakov na záber: všetky sú v pamäti naraz až do konca doladenia
+            val maxFeatures = Matching.maxFeaturesFor(n)
             var done = 0
             val tf = System.nanoTime()
             val batch = maxOf(Par.threads, 1)
@@ -196,7 +198,7 @@ internal class PanoStitcherImpl(
                     val gray = Mat()
                     try {
                         Imgproc.cvtColor(used[i].work, gray, Imgproc.COLOR_BGR2GRAY)
-                        feats[i] = Matching.detect(gray, used[i].w, used[i].h)
+                        feats[i] = Matching.detect(gray, used[i].w, used[i].h, maxFeatures)
                     } finally {
                         gray.release()
                     }
@@ -205,7 +207,8 @@ internal class PanoStitcherImpl(
                 done = s0
                 progress(StitchStage.MATCH, 0.05f + 0.07f * done / n)
             }
-            note("SIFT: ${"%.1f".format((System.nanoTime() - tf) / 1e9)} s, príznakov na záber ~${feats.sumOf { it!!.n } / n}")
+            note("SIFT: ${"%.1f".format((System.nanoTime() - tf) / 1e9)} s, strop príznakov na záber $maxFeatures, " +
+                "príznakov na záber ~${feats.sumOf { it!!.n } / n}")
             phase("features")
 
             // kandidátne dvojice podľa senzorov
@@ -354,12 +357,18 @@ internal class PanoStitcherImpl(
         val blender = Blender(W, H, bands, margin)
         this.blender = blender
         val canvasPxPerRad = W / (2 * Math.PI)
+        var blended = 0
         for (i in 0 until n) {
             check()
             val cam = cams[i]
             val rois = Warp.findRois(cam, W, H, margin, blender.extW, blender.padH, Warp.STEP, blender.align)
             if (rois.isEmpty()) continue
-            val full = loadFull(frames[i]) ?: continue
+            // záber mohol z disku zmiznúť po načítaní (napr. zmazaná relácia): nahlásiť, nie ticho vynechať
+            val full = loadFull(frames[i])
+            if (full == null) {
+                warn(StitchWarning.Kind.FRAME_UNREADABLE, "záber ${frames[i].file} sa pri prelínaní nepodarilo načítať, vynechaný")
+                continue
+            }
             val s = minOf(1.0, canvasPxPerRad / cam.f)
             val src = if (s < 0.9) Mat().also { Imgproc.resize(full, it, Size(Math.round(full.cols() * s).toDouble(), Math.round(full.rows() * s).toDouble()), 0.0, 0.0, Imgproc.INTER_AREA); full.release() } else full
             try {
@@ -371,7 +380,13 @@ internal class PanoStitcherImpl(
             } finally {
                 src.release()
             }
+            blended++
             progress(StitchStage.BLEND, 0.45f + 0.45f * (i + 1) / n)
+        }
+        note("prelínaných záberov $blended z $n")
+        // bez jediného záberu by vzniklo čierne plátno označené ako hotové
+        if (blended == 0) {
+            throw StitchFailedException(StitchFailedException.Reason.NO_FRAMES, "pri prelínaní sa nepodarilo načítať ani jeden záber")
         }
         val out = blender.finish()
         this.blender = null

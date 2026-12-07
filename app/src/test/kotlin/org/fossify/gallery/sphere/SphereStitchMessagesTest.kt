@@ -70,4 +70,27 @@ class SphereStitchMessagesTest {
             SphereStitchMessages.failureOf(RuntimeException("OpenCV(4.12.0) error: (-215:Assertion failed)"))
         )
     }
+
+    @Test fun nativeOpenCvOutOfMemoryIsMemory() {
+        // CvException z väzieb OpenCV (cv::Error::StsNoMem) a std::bad_alloc z JNI (java.lang.Exception)
+        val cv = org.opencv.core.CvException(
+            "cv::Exception: OpenCV(4.12.0) /build/modules/core/src/alloc.cpp:73: error: (-4:Insufficient memory) " +
+                "Failed to allocate 3686400 bytes in function 'OutOfMemoryError'"
+        )
+        assertEquals(Failure.MEMORY, SphereStitchMessages.failureOf(cv))
+        assertEquals(Failure.MEMORY, SphereStitchMessages.failureOf(Exception("std::exception: std::bad_alloc")))
+        // zabalené do inej výnimky (napr. z vlákna fondu)
+        assertEquals(
+            Failure.MEMORY,
+            SphereStitchMessages.failureOf(IllegalStateException("skladanie", Exception("std::bad_alloc")))
+        )
+        assertEquals(
+            Failure.MEMORY,
+            SphereStitchMessages.failureOf(RuntimeException("x", OutOfMemoryError("Failed to allocate")))
+        )
+        // iná chyba OpenCV ostáva všeobecná, bez výnimky bez textu
+        assertEquals(Failure.GENERIC, SphereStitchMessages.failureOf(org.opencv.core.CvException("(-215:Assertion)")))
+        assertEquals(Failure.GENERIC, SphereStitchMessages.failureOf(RuntimeException()))
+        assertTrue(SphereStitchMessages.isNativeOutOfMemory(cv))
+    }
 }

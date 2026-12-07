@@ -44,6 +44,14 @@ object SphereLenses {
     const val ZOOM_2X = 2.0
     const val TELE_MIN_MAX_ZOOM = 3.0
 
+    /**
+     * Čipy 2× a tele sa v 0.68 neponúkajú: zložená guľa má najviac 8192 px na šírku
+     * (SphereStitchService.outWidthForDevice) a toľko detailu zachytí už hlavný objektív. 2× a tele (104–238
+     * záberov) by nepridali ostrosť, len čas snímania a skladania, a príznaky všetkých záberov by sa nemuseli
+     * zmestiť do pamäte appky. Vrátia sa s väčším výstupom („Sféra HD"); kód 2×/tele ostáva pripravený.
+     */
+    const val LONG_LENSES = false
+
     /** Tele: fyzická kamera s ohniskom aspoň toľkokrát dlhším než hlavný objektív. */
     const val TELE_MIN_RATIO = 2.2
 
@@ -81,13 +89,20 @@ object SphereLenses {
     /**
      * Čipy podľa toho, čo telefón naozaj má: „0,6×" (ak sa dá priblížiť pod [UW_MAX_ZOOM]), „1×" vždy,
      * „2×" (ak maxZoom ≥ 2), tele (ak maxZoom ≥ 3 a existuje fyzická kamera s ohniskom ≥ [TELE_MIN_RATIO]×
-     * hlavného; popisok podľa skutočného pomeru).
+     * hlavného; popisok podľa skutočného pomeru). 2× a tele len pri `longLenses` (predvolene [LONG_LENSES]).
      */
-    fun chips(minZoom: Double, maxZoom: Double, base: LensFov.Fov, cams: List<CamSpec>): List<LensChip> {
+    fun chips(
+        minZoom: Double,
+        maxZoom: Double,
+        base: LensFov.Fov,
+        cams: List<CamSpec>,
+        longLenses: Boolean = LONG_LENSES,
+    ): List<LensChip> {
         val out = ArrayList<LensChip>()
         fun add(key: String, zoom: Double) = out.add(LensChip(key, label(zoom), zoom, LensFov.withZoom(base, zoom)))
         if (minZoom > 0 && minZoom < UW_MAX_ZOOM) add(KEY_UW, minZoom)
         add(KEY_MAIN, 1.0)
+        if (!longLenses) return out
         if (maxZoom >= ZOOM_2X) add(KEY_2X, ZOOM_2X)
         val tele = teleRatio(base, cams)
         if (tele != null && maxZoom >= TELE_MIN_MAX_ZOOM) add(KEY_TELE, minOf(tele, maxZoom))
