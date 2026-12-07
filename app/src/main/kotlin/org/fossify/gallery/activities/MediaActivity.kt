@@ -529,7 +529,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         // presné zhody podľa dátumu, pod nimi oddiel „Podobné podľa popisu" podľa podobnosti
         val grid = SearchScreen.gridItems(applicationContext, result, media, text, mPath, extra)
         val grouped = grid.items
-        val notice = SearchScreen.notice(applicationContext, result)
+        val notice = SearchScreen.notice(applicationContext, result, grid)
         runOnUiThread {
             if (isDestroyed || generation != mSearchGeneration.get()) {
                 return@runOnUiThread

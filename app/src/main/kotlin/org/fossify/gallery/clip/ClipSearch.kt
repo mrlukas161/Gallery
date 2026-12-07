@@ -62,7 +62,7 @@ object ClipSearch {
         context.getSharedPreferences("galeria_faces", Context.MODE_PRIVATE).getBoolean("clip_ml", true) &&
             ClipMlModels.present(context)
 
-    // uvoľní multilingválny model z pamäte (~500 MB) — volať pri vypnutí režimu alebo po stiahnutí
+    // uvoľní multilingválny model z pamäte (~540 MB) — volať pri vypnutí režimu alebo po stiahnutí
     // nového modelu; zatvorí sa celé hľadanie (hneď, alebo keď dobehne prebiehajúce hľadanie)
     fun releaseMl() {
         release()

@@ -201,7 +201,7 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
             visibility.isVisible(it.path)
         }
         val grouped = grid.items
-        val notice = SearchScreen.notice(applicationContext, result)
+        val notice = SearchScreen.notice(applicationContext, result, grid)
         runOnUiThread {
             if (isDestroyed || generation != mSearchGeneration.get()) {
                 return@runOnUiThread

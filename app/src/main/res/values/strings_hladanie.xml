@@ -7,7 +7,7 @@
     <string name="hladanie_offer_process">Spracovať ostatné</string>
     <string name="hladanie_notice_unknown_one">Slovo %1$s nepoznám – skús iné slovo alebo ho napíš po anglicky.</string>
     <string name="hladanie_notice_unknown_more">Slová %1$s nepoznám – skús iné slová alebo ich napíš po anglicky.</string>
-    <string name="hladanie_offer_multilingual">Stiahnuť slovenské hľadanie (540 MB)</string>
+    <string name="hladanie_offer_multilingual">Stiahnuť slovenské hľadanie (~540 MB)</string>
     <!-- isté zhody podľa popisu, pod oddeľovačom slabšie; ďalšie dávky cez riadok stavu (DescribedPlan) -->
     <string name="hladanie_less_sure_header">Menej isté</string>
     <string name="hladanie_show_more">Zobraziť ďalšie (%1$d)</string>

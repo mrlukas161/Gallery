@@ -65,9 +65,10 @@ internal object SearchScreen {
         return Grid(items, page, exact.isNotEmpty())
     }
 
-    // čo povedať v riadku stavu (volať na pozadí — zisťuje, či je stiahnutý viacjazyčný model)
-    fun notice(context: Context, result: SmartSearchResult): DescriptionNotice? =
-        if (result.namedPerson) null else result.notice(ClipMlModels.present(context))
+    // čo povedať v riadku stavu (volať na pozadí — zisťuje, či je stiahnutý viacjazyčný model); grid = už
+    // vypočítaná mriežka (gridItems), jej presné zhody zahŕňajú aj zhodu v názve súboru
+    fun notice(context: Context, result: SmartSearchResult, grid: Grid): DescriptionNotice? =
+        if (result.namedPerson) null else result.notice(ClipMlModels.present(context), grid.hasExact)
 
     // Riadok stavu nad výsledkami; ťuk pri chýbajúcom modeli ho stiahne, pri neúplnom indexe spracuje zvyšok,
     // pri neznámom slove ponúkne slovenské hľadanie (sťahovanie cez mobilné dáta až po potvrdení). Na konci
