@@ -44,6 +44,8 @@ class FamilySync(context: Context) {
     // by klient prekročil časový limit; spustí sa na pozadí (FamilySnapshot) a jeho operácie odídu hneď potom.
     fun prepareOwnOps() {
         try {
+            // osoby spred 0.68 (LegacyPublish): raz, skôr než sa čokoľvek vyhodnotí alebo odošle
+            OpRecorder(app).use { it.legacyWithheld() }
             if (!isSnapshotDone() && family.peerDao().getPeers().isNotEmpty()) FamilySnapshot.start(app)
             if (FamilySnapshot.isRunning()) return // odtlačky odídu po snapshote (označí všetky osoby)
             // OpRecorder je Closeable (overovač priestoru tvárí drží modely) — zavrieť aj pri chybe

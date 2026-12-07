@@ -86,6 +86,7 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
     private val prefs = FamilyPrefs(app)
     private val scope by lazy { IndexScope(app) }
     private var verifier: FaceSpaceVerifier? = null
+    private var legacy: LegacyWithheld? = null
     private val faces by lazy {
         val v = FaceSpaceVerifier(app).also { verifier = it }
         FamilyFaces(app, faceDao, ContentKeyStore(family.contentKeyDao()), family.faceSpaceDao(), verifier = v)
@@ -145,12 +146,32 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
         return uuid
     }
 
-    // Pozná osobu druhý telefón? (vlastný alebo jeho PersonCreate v op-logu; zo zálohy osôb nie)
-    fun isPublished(uuid: String): Boolean {
-        if (meta.get(publishedKey(uuid)) != null) return true
-        val known = family.opDao().countPersonCreates("%$uuid%", PeopleBackupFormat.DEVICE_PREFIX + "%") > 0
-        if (known) meta.put(MetaEntity(publishedKey(uuid), "1"))
-        return known
+    // Pozná osobu druhý telefón? (vlastný alebo jeho PersonCreate v op-logu; zo zálohy osôb nie; zadržané osoby
+    // spred 0.68 nie, LegacyPublish)
+    fun isPublished(uuid: String): Boolean = LegacyPublish.isPublished(meta, uuid, legacyWithheld()) {
+        family.opDao().countPersonCreates("%$uuid%", PeopleBackupFormat.DEVICE_PREFIX + "%") > 0
+    }
+
+    // Zadržané osoby spred 0.68. Migrácia beží raz (pod FamilyLock) skôr, než sa prvýkrát vyhodnotí zverejnenie
+    // (isPublished) alebo odíde operácia (FamilySync.prepareOwnOps, OpExchange.ownOpsSince).
+    fun legacyWithheld(): LegacyWithheld = legacy ?: familyExclusive {
+        LegacyPublish.load(meta) ?: migrateLegacy()
+    }.also { legacy = it }
+
+    // Hranica = aktuálne lamport hodiny: všetky doterajšie vlastné operácie sú ≤, každá nová (append) je vyššia.
+    private fun migrateLegacy(): LegacyWithheld {
+        val cutoff = meta.get(MetaEntity.KEY_LAMPORT)?.toLongOrNull() ?: 0
+        val creates = family.opDao().getOpsOfType(meta.deviceId(), OpType.PERSON_CREATE)
+            .mapNotNull { (OpCodec.decode(it.type, it.payloadJson) as? PersonCreate)?.uuid }
+            .distinct()
+        // osoba aj cez vlastné zlúčenie (UUID zlúčenej osoby patrí cieľu); zaniknutá osoba sa nezverejní
+        val state = LocalFamilyState(app)
+        val withheld = LegacyPublish.withheld(creates, { meta.get(publishedKey(it)) }) { uuid ->
+            state.localPersonId(uuid)?.let { hasAllowedFace(it) } == true
+        }
+        val result = LegacyWithheld(withheld, cutoff)
+        family.runInTransaction(Runnable { LegacyPublish.save(meta, result) })
+        return result
     }
 
     // zverejnené UUID osoby, ktorá ho už má (bez zakladania)
