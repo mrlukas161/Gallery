@@ -102,16 +102,49 @@ class ServerPerfTest {
     fun koniecPoziadavkyRazSPoctomBajtov() {
         var calls = 0
         var sent = -1L
-        val s = FinishStream(ByteArrayInputStream(ByteArray(100))) {
-            calls++
-            sent = it
-        }
+        val s = FinishStream(
+            ByteArrayInputStream(ByteArray(100)),
+            onDone = {
+                calls++
+                sent = it
+            },
+        )
         val buf = ByteArray(64)
         while (s.read(buf, 0, buf.size) > 0) Unit
         s.close()
         s.close() // NanoHTTPD zatvára telo dvakrát
         assertEquals(1, calls)
         assertEquals(100L, sent)
+    }
+
+    @Test
+    fun prenosHlasiPrubehNajviacRazZaMinutu() {
+        var now = 0L
+        var progress = 0
+        val s = FinishStream(ByteArrayInputStream(ByteArray(1000)), {}, { progress++ }, { now })
+        val buf = ByteArray(10)
+        s.read(buf, 0, buf.size)
+        assertEquals(0, progress)
+        now += FinishStream.PROGRESS_EVERY_MS - 1
+        s.read(buf, 0, buf.size)
+        assertEquals(0, progress)
+        now += 1
+        s.read(buf, 0, buf.size)
+        s.read(buf, 0, buf.size)
+        assertEquals(1, progress)
+        now += FinishStream.PROGRESS_EVERY_MS
+        s.read()
+        assertEquals(2, progress)
+    }
+
+    @Test
+    fun koniecTokaBajtovPrubehNehlasi() {
+        var now = 0L
+        var progress = 0
+        val s = FinishStream(ByteArrayInputStream(ByteArray(0)), {}, { progress++ }, { now })
+        now += FinishStream.PROGRESS_EVERY_MS * 5
+        assertEquals(-1, s.read(ByteArray(8), 0, 8))
+        assertEquals(0, progress)
     }
 
     // ---------- debounce obnovy indexu ----------

@@ -98,13 +98,14 @@ class HttpSyncService : Service() {
             if (stopped || !isRunning) return
             val s = server
             if (s != null && s.idleMs() >= IdleClock.IDLE_STOP_MS) {
-                val minutes = (IdleClock.IDLE_STOP_MS / MINUTE_MS).toInt()
-                stopWithNotice(getString(R.string.web068_server_idle_stopped, minutes))
+                stopWithNotice(getString(R.string.web068_server_idle_stopped, idleMinutes()))
                 return
             }
             mainHandler.postDelayed(this, IDLE_CHECK_MS)
         }
     }
+
+    private fun idleMinutes(): Int = (IdleClock.IDLE_STOP_MS / MINUTE_MS).toInt()
 
     private fun unregisterMediaObserver() {
         mediaObserver?.let {
@@ -298,11 +299,13 @@ class HttpSyncService : Service() {
             getString(R.string.porovnavac_server_len_kabel, pin)
         }
         val longText = if (fullLink != null) {
-            getString(R.string.pc_server_notif_text, linksText(this, pin), pin)
+            getString(R.string.pc_server_notif_text, linksText(this, pin), pin, idleMinutes())
         } else {
             shortText
         }
-        // na zamknutej obrazovke verejná verzia bez PIN-u a bez odkazu s tokenom (PIN až po odomknutí)
+        // na zamknutej obrazovke nič citlivé: VISIBILITY_SECRET len na samotnom oznámení (kanál ho nenastavuje, inak
+        // by skryl aj upozornenia bez PIN-u) – PRIVATE by ukázalo plný text s PIN-om pri predvolenom nastavení
+        // systému; verejná verzia ostáva len ako záloha (bez PIN-u a odkazu)
         val publicText = getString(R.string.web068_notif_public)
         val publicVersion = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
@@ -317,7 +320,7 @@ class HttpSyncService : Service() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(longText))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setPublicVersion(publicVersion)
             .addAction(0, getString(R.string.pc_server_stop), stopIntent)
             .apply { if (cameraIntent != null) addAction(0, getString(R.string.kamera_notif_action), cameraIntent) }
@@ -350,9 +353,10 @@ class HttpSyncService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java) ?: return
             // vždy (aj keď kanál existuje) — systém tak premenuje kanál vytvorený staršou verziou
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, getString(R.string.q1_channel_pc_server), NotificationManager.IMPORTANCE_LOW)
+            val channel = NotificationChannel(
+                CHANNEL_ID, getString(R.string.q1_channel_pc_server), NotificationManager.IMPORTANCE_LOW
             )
+            nm.createNotificationChannel(channel)
         }
     }
 

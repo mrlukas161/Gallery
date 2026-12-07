@@ -85,6 +85,11 @@ class PcCameraActivity : SimpleActivity() {
     private var askedHere = false
     private var sound: ShutterSound? = null
 
+    // nečinnosť: po PcCameraIdle.IDLE_MS bez záberu, pohľadu z PC a ťuknutia sa kamera uvoľní
+    // (vysvetlenie + „Pokračovať“)
+    private val idleTimer = PcCameraIdle()
+    private var idleDialog: androidx.appcompat.app.AlertDialog? = null
+
     @Volatile
     private var info = PcCameraHub.Info()
 
@@ -111,6 +116,10 @@ class PcCameraActivity : SimpleActivity() {
     private val ticker = object : Runnable {
         override fun run() {
             updateStatus()
+            if (idleTimer.expired(hub.wantsFrames(), hub.shots)) {
+                sleepIdle()
+                return
+            }
             main.postDelayed(this, STATUS_EVERY_MS)
         }
     }
@@ -142,6 +151,13 @@ class PcCameraActivity : SimpleActivity() {
         setupTopAppBar(binding.pcCameraAppbar, NavigationIcon.Arrow)
         updateTextColors(binding.pcCameraHolder)
         resumed = true
+        // uspatá pre nečinnosť: vysvetlenie ostáva, kamera aj displej sa zapnú až po „Pokračovať“
+        if (idleTimer.sleeping) return
+        // po návrate do obrazovky odpočet nečinnosti odznova a displej zasa drží
+        idleDialog?.dismiss()
+        idleDialog = null
+        idleTimer.restart(hub.shots)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         when {
             hasPermission() -> startCamera()
             !askedHere -> {
@@ -158,6 +174,41 @@ class PcCameraActivity : SimpleActivity() {
         main.removeCallbacks(ticker)
         stopCamera()
         super.onPause()
+    }
+
+    // každé ťuknutie na displej = používateľ je pri mobile
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        idleTimer.touch()
+    }
+
+    // zabudnutá obrazovka: uvoľniť kameru, nechať displej zhasnúť (FLAG_KEEP_SCREEN_ON preč) a vysvetliť
+    private fun sleepIdle() {
+        idleTimer.sleep()
+        stopCamera()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val minutes = (PcCameraIdle.IDLE_MS / MINUTE_MS).toInt()
+        val view = android.widget.TextView(this).apply {
+            val pad = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.activity_margin)
+            setPadding(pad, pad, pad, 0)
+            text = getString(R.string.server_kamera_idle_message, minutes)
+            setTextColor(getProperTextColor())
+        }
+        val builder = getAlertDialogBuilder()
+            .setPositiveButton(R.string.server_kamera_idle_continue) { _, _ -> resumeAfterIdle() }
+            .setNegativeButton(org.fossify.commons.R.string.close) { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+        setupDialogStuff(view, builder, R.string.server_kamera_idle_title) { idleDialog = it }
+    }
+
+    private fun resumeAfterIdle() {
+        idleDialog = null
+        idleTimer.restart(hub.shots)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (resumed) {
+            if (provider == null) startCamera() else bindCamera()
+        }
+        main.post(ticker)
     }
 
     override fun onDestroy() {
@@ -422,6 +473,7 @@ class PcCameraActivity : SimpleActivity() {
         private const val PREFS = "galeria_pc_camera"
         private const val KEY_ASKED = "perm_asked"
         private const val STATUS_EVERY_MS = 1_000L
+        private const val MINUTE_MS = 60_000L
         private const val SERVER_START_MS = 1_200L
         private const val FLASH_MS = 250L
         private const val FLASH_ALPHA = 0.7f
