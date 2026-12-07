@@ -98,7 +98,8 @@ class SphereStitchMessagesTest {
 
     @Test fun backgroundFailureIsNotifiedButCancelIsNot() {
         val dir = "/sdcard/Android/data/sk.havrila.galeria/files/sfera/20261207_101500"
-        assertTrue("pamäť, časový limit, iná chyba", SphereStitchMessages.notifyOnFailure(State.Failed(dir, "x", false)))
+        val failed = State.Failed(dir, "x", false)
+        assertTrue("pamäť, časový limit, iná chyba", SphereStitchMessages.notifyOnFailure(failed))
         assertFalse("zrušenie používateľom", SphereStitchMessages.notifyOnFailure(State.Failed(dir, "x", true)))
         val done = State.Done(dir, "/sdcard/Pictures/Sfera/x.jpg", "content://x", 8192, 4096, emptyList())
         assertFalse("úspech (má vlastné oznámenie)", SphereStitchMessages.notifyOnFailure(done))
