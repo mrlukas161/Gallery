@@ -126,12 +126,21 @@ android {
     testOptions {
         unitTests {
             val ui = providers.gradleProperty("ui").isPresent
+            // snímky obrazoviek pre vedúceho (ScreenshotsTest): len s -Pui -Psnimky, PNG do build/snimky (nie do gitu)
+            val snimky = ui && providers.gradleProperty("snimky").isPresent
+            val snimkyDir = project.layout.buildDirectory.dir("snimky").get().asFile.absolutePath
             isIncludeAndroidResources = ui
             all {
                 if (ui) {
                     it.maxHeapSize = "3g"
                 } else {
                     it.exclude("org/fossify/gallery/ui/**")
+                }
+                if (snimky) {
+                    it.systemProperty("snimky.dir", snimkyDir)
+                    it.outputs.upToDateWhen { false }
+                } else {
+                    it.exclude("org/fossify/gallery/ui/ScreenshotsTest*")
                 }
             }
         }

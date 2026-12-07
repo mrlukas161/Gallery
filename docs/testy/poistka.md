@@ -79,6 +79,42 @@ sama zavrie, je v poriadku (vo výstupe `SAMA SA ZAVRELA`).
   príprava dát) alebo záznamom v `LaunchTable` so `skip` a dôvodom.
 - **`zoznamSediSPackageManagerom`**: zlúčený manifest a systém vidia iné aktivity – zlá konfigurácia testov.
 
+## C. Snímky obrazoviek pre vedúceho (`-Pui -Psnimky`, nie brána)
+
+```
+./gradlew :app:testFossDebugUnitTest -Pui -Psnimky --tests 'org.fossify.gallery.ui.ScreenshotsTest'
+```
+
+`ScreenshotsTest` (balík `ui`) vykreslí kľúčové obrazovky v Robolectricu s natívnou grafikou
+(`@GraphicsMode(NATIVE)`) na displeji približne ako Xiaomi 15 v slovenčine (`sk-rSK-w411dp-h915dp-xxhdpi`), každú vo
+svetlej aj tmavej téme systému. PNG sú v `app/build/snimky/<nn>-<obrazovka>-<svetla|tmava>.png` – priečinok `build/`
+je v `.gitignore`, **snímky sa necommitujú**. Nie sú brána: pixely sa medzi strojmi líšia, slúžia len na
+posúdenie jednotnosti UI a na ukážku zmien.
+
+- Bez `-Psnimky` je `ScreenshotsTest` vylúčený (aj z `--tests 'org.fossify.gallery.ui.*'`), bez `-Pui` celý balík.
+- Zachytenie je vlastné (`ScreenCapture`): všetky okná appky (aktivita, dialóg, rozbalené ⋮ menu) sa nakreslia
+  cez `View.draw` do jedného obrázka a pod dialógom sa stmaví pozadie ako na telefóne. Bez novej knižnice.
+- Systémové lišty (stavový riadok, navigácia) na snímkach nie sú – Robolectric ich nekreslí. Obsah kreslený
+  cez OpenGL (prehliadač Sféry) alebo kameru ostane prázdny.
+- Obrazovky: hlavná (Domov, Priečinky, Posledné, Preskúmať, ⋮ menu), Uvítanie, Nastavenia (vrch + sekcia
+  Galéria+), Hľadať (prázdne a „pes"), Ľudia, Dokumenty, Spomienky, Podobné a duplikáty, Sféra (snímanie,
+  prehliadač), Server pre PC (kamera), párovanie, priečinok s fotkami, prehliadač s fotkou, potvrdenie mazania.
+  Novú obrazovku pridáš riadkom do príslušného testu (`shoot(intent) { save(it, "nn-nazov") }`).
+
+## Brána vedúceho (`scratchpad/tools/gate.sh`)
+
+Brána beží mimo repozitára po krokoch (medzi krokmi sa uvoľní spoločný zámok Gradle), výstup je v
+`scratchpad/tools/gate-<pracovná kópia>.out`:
+
+```
+scratchpad/tools/gate.sh <pracovná kópia>     # bez argumentu /home/user/gallery
+```
+
+Kroky: `compile` → `unit` (`:app:testFossDebugUnitTest`, statické pravidlá A) → `ui`
+(`:app:testFossDebugUnitTest -Pui --tests 'org.fossify.gallery.ui.*'`, dymové testy B) → `sphere` → kontrola
+`git status --short app/schemas` (musí byť prázdna) → `detekt` → `lint`. Každý krok musí skončiť `exit=0`.
+Snímky (C) v bráne nie sú – spúšťajú sa ručne, keď ich vedúci chce vidieť.
+
 ## Prečo to zatiaľ nebeží v CI
 
 CI (`.github/workflows`) beží na **JDK 17**, Robolectric pre SDK 35/36 potrebuje **JDK 21**, a GitHub Actions
