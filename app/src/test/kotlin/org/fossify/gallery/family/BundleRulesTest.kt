@@ -33,7 +33,8 @@ class BundleRulesTest {
         image: Boolean = true,
         localFaceModel: String = faceModel,
         localClip: String = FamilyModels.CLIP_MODEL_ID,
-    ) = BundleRules.plan(b, match, have, image, localFaceModel, localClip)
+        rotated: Boolean = false,
+    ) = BundleRules.plan(b, match, have, image, localFaceModel, localClip, rotated)
 
     @Test
     fun exactMatchTakesEverything() {
@@ -63,6 +64,23 @@ class BundleRulesTest {
     fun otherClipModelSkipsClip() {
         assertFalse(plan(localClip = "iny-clip").clip)
         assertFalse(plan(b = bundle.copy(clip = BundleClip("iny-clip", "AA"))).clip)
+    }
+
+    // Nález 28: vektor a prázdny text od partnera na 0.67 (spočítané neotočené) by obišli jednorazový prepočet
+    // otočených fotiek; doklad na výšku by sa nenašiel v Dokumentoch ani v hľadaní.
+    @Test
+    fun rotatedPhotoSkipsClipAndEmptyText() {
+        val p = plan(b = bundle.copy(ocr = ""), rotated = true)
+        assertFalse(p.clip)
+        assertFalse(p.ocr)
+        assertTrue(p.faces)
+        assertTrue(p.geo)
+        assertTrue(p.phash)
+        assertTrue(p.qr)
+        // nájdený text sa prevezme aj z otočenej fotky; neotočenú fotku sa nič nemení
+        assertTrue(plan(rotated = true).ocr)
+        assertEquals(TakePlan(faces = true, ocr = true, geo = true, phash = true, clip = true, qr = true),
+            plan(b = bundle.copy(ocr = "")))
     }
 
     @Test

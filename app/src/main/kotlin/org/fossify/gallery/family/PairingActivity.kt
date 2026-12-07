@@ -1,8 +1,11 @@
 package org.fossify.gallery.family
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.updateTextColors
@@ -44,7 +47,10 @@ class PairingActivity : SimpleActivity() {
             // appka deklaruje CAMERA (Sféra, Fotoaparát pre PC) – systém potom ACTION_IMAGE_CAPTURE bez
             // povolenia odmietne SecurityException-om, preto si ho najprv vypýtať
             handlePermission(org.fossify.commons.helpers.PERMISSION_CAMERA) { granted ->
-                if (granted && !startFamilyScan(scanFile, REQUEST_SCAN)) toast(R.string.family_scan_no_camera)
+                when {
+                    !granted -> explainCameraDenied()
+                    !startFamilyScan(scanFile, REQUEST_SCAN) -> toast(R.string.family_scan_no_camera)
+                }
             }
         }
         // ťuknutie na vypršaný kód vytvorí nový
@@ -100,6 +106,25 @@ class PairingActivity : SimpleActivity() {
                     else -> confirmPair(uri)
                 }
             }
+        }
+    }
+
+    // Povolenie fotoaparátu odmietnuté (aj natrvalo, vtedy systém dialóg neukáže): povedať prečo a kam ísť
+    private fun explainCameraDenied() {
+        if (isDestroyed || isFinishing) return
+        showFamilyMessageDialog(
+            R.string.rodina_camera_denied_title,
+            getString(R.string.rodina_camera_denied),
+            R.string.rodina_open_settings,
+        ) { openAppSettings() }
+    }
+
+    private fun openAppSettings() {
+        try {
+            val uri = Uri.fromParts("package", packageName, null)
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
+        } catch (ignored: ActivityNotFoundException) {
+            // detail appky chýba len vo výnimočných ROM; dialóg už povedal, kde povolenie zapnúť
         }
     }
 

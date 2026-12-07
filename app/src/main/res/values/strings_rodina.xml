@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stringy línie opráv „rodina“ (0.68): rodinné prepojenie -->
+<resources>
+    <!-- Prepojiť telefón → „Naskenovať kód“ bez povolenia fotoaparátu -->
+    <string name="rodina_camera_denied_title">Chýba povolenie fotoaparátu</string>
+    <string name="rodina_camera_denied">Bez povolenia fotoaparátu Galéria+ kód nenaskenuje. Povoľ ho v nastaveniach appky (Povolenia → Fotoaparát) a ťukni na „Naskenovať kód“ znova. Kód môžeš naskenovať aj systémovým fotoaparátom.</string>
+    <string name="rodina_open_settings">Otvoriť nastavenia</string>
+</resources>

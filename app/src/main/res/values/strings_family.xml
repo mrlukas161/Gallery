@@ -47,7 +47,7 @@
     <string name="f068_pair_confirm">Prepojiť tento telefón s telefónom „%1$s“ (%2$s)? Prepojené telefóny si budú vymieňať osoby a mená a fotky, ktoré tam pošleš.</string>
     <string name="f068_verify_title">Over kód prepojenia</string>
     <!-- %1$s = názov druhého telefónu, %2$s = štvorciferný overovací kód -->
-    <string name="f068_verify_text">Prepojené s telefónom „%1$s“.\n\nOverovací kód: %2$s\n\nRovnaký kód musí ukázať aj druhý telefón. Ak je iný, prepojenie hneď zruš.</string>
+    <string name="f068_verify_text">Prepojené s telefónom „%1$s“.\n\nOverovací kód: %2$s\n\nRovnaký kód musí ukázať aj druhý telefón. Ak je iný, prepojenie hneď zruš.\n\nAk druhý telefón ukáže len „Prepojené s telefónom…“ bez kódu, má staršiu Galériu+. Prepojenie nechaj tak a Galériu+ na ňom aktualizuj.</string>
     <string name="f068_verify_ok">Kód sedí</string>
     <!-- %1$s = posledná synchronizácia, %2$d = vo fronte, %3$d = nepodarilo sa poslať -->
     <string name="f068_peer_status">Posledná synchronizácia: %1$s\nVo fronte: %2$d\nNepodarilo sa poslať: %3$d</string>
@@ -58,7 +58,7 @@
     <string name="f068_syncing">Synchronizujem…</string>
     <string name="f068_synced">Synchronizované</string>
     <!-- %s = názov druhého telefónu -->
-    <string name="f068_sync_unreachable">Telefón „%s“ teraz nie je dostupný. Skús to, keď budú oba telefóny na rovnakej Wi-Fi a druhý bude mať otvorenú Galériu+.</string>
+    <string name="f068_sync_unreachable">Telefón „%s“ teraz nie je dostupný. Na druhom telefóne otvor Nastavenia → Prepojiť telefón (oba telefóny musia byť na rovnakej Wi-Fi) a skús to znova. Keď sa oba nabíjajú na rovnakej Wi-Fi, zosynchronizujú sa aj samy.</string>
     <string name="f068_sync_incompatible">Telefón „%s“ má inú verziu Galérie+. Aktualizuj appku na oboch telefónoch.</string>
     <!-- %1$d = hotové osoby, %2$d = všetky osoby -->
     <string name="f068_snapshot_progress">Pripravujem Ľudí pre prepojený telefón… %1$d / %2$d</string>

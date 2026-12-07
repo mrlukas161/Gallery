@@ -309,8 +309,11 @@ class LocalActionSink(context: Context, private val state: LocalFamilyState, pri
                 action.members.forEach { extras.addMember(GroupMemberEntity(g.id, it)) }
             }
 
-            is ApplyAction.RenameGroup ->
-                extras.groupByName(action.oldName)?.let { extras.renameGroup(it.id, action.newName) }
+            is ApplyAction.RenameGroup -> extras.groupByName(action.oldName)?.let {
+                extras.renameGroup(it.id, action.newName)
+                // lokálne odobratí členovia ostanú odobratí aj pod novým názvom (ako pri premenovaní tu)
+                OpRecorder.moveRemovedMembers(family.metaDao(), action.oldName, action.newName)
+            }
 
             else -> Unit
         }

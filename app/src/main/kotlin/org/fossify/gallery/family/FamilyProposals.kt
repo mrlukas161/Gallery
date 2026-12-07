@@ -122,16 +122,21 @@ class FamilyProposals(context: Context) {
     }
 
     private fun linkSameName(p: SameNameProposal, persons: Map<Long, String?>) {
-        if (!persons.containsKey(p.localId)) return
-        val existing = family.familyPersonDao().getPersonByLocalId(p.localId)
-        if (existing == null) {
-            family.familyPersonDao().upsertPerson(FamilyPersonEntity(p.uuid, p.localId))
-        } else if (existing.familyUuid != p.uuid) {
-            // lokálna osoba už má vlastné rodinné UUID → ich UUID sa naň prepojí ako zlúčenie (moja osoba sa
-            // pritom zverejní, ak má tvár z povoleného priečinka — inak by druhý telefón cieľ zlúčenia nepoznal)
-            OpRecorder(app).use {
-                it.publishedUuid(p.localId)
-                it.append(PersonMerge(p.uuid, existing.familyUuid))
+        // moja osoba mohla medzičasom zaniknúť (zlúčenie, zmazanie): iná s tým istým menom, inak ich osoba vznikne
+        // tu ako pri „ponechať oddelene“ (inak by sa nestalo nič a jej operácie by čakali navždy)
+        val localId = ProposalRules.sameNameTarget(p.localId, p.name, persons)
+        if (localId == null) {
+            FamilyLocal(app).sink.createPerson(ApplyAction.CreatePerson(p.uuid, p.name), null)
+            return
+        }
+        val dao = family.familyPersonDao()
+        val existing = dao.getPersonByLocalId(localId)?.familyUuid
+        OpRecorder(app).use { recorder ->
+            when (val link = ProposalRules.sameNameLink(p.uuid, existing) { recorder.publishedUuid(localId) }) {
+                // nová mapa, alebo ich UUID nahradí moje nezverejnené (len lokálne) — unique local_person_id
+                SameNameLink.MapTo -> dao.upsertPerson(FamilyPersonEntity(p.uuid, localId))
+                is SameNameLink.Merge -> recorder.append(PersonMerge(p.uuid, link.toUuid))
+                SameNameLink.None -> Unit
             }
         }
     }
@@ -143,4 +148,48 @@ class FamilyProposals(context: Context) {
         } catch (ignored: RuntimeException) {
         }
     }
+}
+
+// Rozhodnutia o návrhoch bez Androidu (ProposalRulesTest).
+object ProposalRules {
+    // typy návrhov, ktoré sa po novom spárovaní toho istého telefónu znova otvoria: ich operácia je už aplikovaná,
+    // takže by znova nevznikli (osoba z druhého telefónu by sa tu nikdy neobjavila, zlúčenie by sa stratilo)
+    private val REOPEN_TYPES = setOf(ProposalType.SAME_NAME, ProposalType.MERGE)
+
+    // id návrhov uzavretých pri zrušení prepojenia s týmto telefónom, ktoré sa majú znova otvoriť
+    fun reopenAfterPairing(dismissed: List<ProposalEntity>, deviceId: String): List<Long> = dismissed
+        .filter { it.state == ProposalEntity.STATE_DISMISSED && it.fromDeviceId == deviceId && it.type in REOPEN_TYPES }
+        .map { it.id }
+
+    // Moja osoba pre „rovnaké meno“: tá z návrhu, ak ešte existuje; inak iná s tým istým menom (ako
+    // LocalFamilyState.personByName); null = žiadna (ich osoba vznikne ako samostatná).
+    fun sameNameTarget(localId: Long, name: String, persons: Map<Long, String?>): Long? {
+        if (persons.containsKey(localId)) return localId
+        val wanted = name.trim()
+        if (wanted.isEmpty()) return null
+        return persons.entries.firstOrNull { it.value?.trim().equals(wanted, ignoreCase = true) }?.key
+    }
+
+    // Ako prepojiť ich UUID s mojou osobou. existingUuid = moje rodinné UUID (null = zatiaľ žiadne);
+    // published = zverejní moju osobu, ak má tvár z povoleného priečinka (null = nezverejnená).
+    // PersonMerge odíde len na UUID, ktoré druhý telefón pozná — inak by ho mal navždy odložený.
+    fun sameNameLink(theirUuid: String, existingUuid: String?, published: () -> String?): SameNameLink = when {
+        existingUuid == null -> SameNameLink.MapTo
+        existingUuid == theirUuid -> SameNameLink.None
+        else -> when (val mine = published()) {
+            null -> SameNameLink.MapTo
+            theirUuid -> SameNameLink.None
+            else -> SameNameLink.Merge(mine)
+        }
+    }
+}
+
+sealed interface SameNameLink {
+    // ich UUID patrí mojej osobe (lokálna mapa; nič neodchádza)
+    data object MapTo : SameNameLink
+
+    // ich UUID sa prepojí na moje zverejnené ako zlúčenie
+    data class Merge(val toUuid: String) : SameNameLink
+
+    data object None : SameNameLink
 }
