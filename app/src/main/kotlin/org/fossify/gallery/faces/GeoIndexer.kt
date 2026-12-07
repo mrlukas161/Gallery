@@ -8,6 +8,7 @@ import org.fossify.commons.extensions.isVideoFast
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.family.FamilyInbox
 import org.fossify.gallery.helpers.BackgroundPriority
+import org.fossify.gallery.helpers.IndexOrder
 import org.fossify.gallery.helpers.IndexStatus
 import org.fossify.gallery.helpers.ServerYield
 import org.fossify.gallery.services.IndexingService
@@ -122,7 +123,7 @@ object GeoIndexer {
             context.contentResolver.query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 arrayOf(MediaStore.Images.Media.DATA),
-                null, null, null,
+                null, null, IndexOrder.NEWEST_FIRST,
             )?.use { cursor ->
                 val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
                 while (cursor.moveToNext()) {
@@ -140,7 +141,7 @@ object GeoIndexer {
             context.contentResolver.query(
                 MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
                 arrayOf(MediaStore.Video.Media.DATA),
-                null, null, null,
+                null, null, IndexOrder.NEWEST_FIRST,
             )?.use { cursor ->
                 val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATA)
                 while (cursor.moveToNext()) {

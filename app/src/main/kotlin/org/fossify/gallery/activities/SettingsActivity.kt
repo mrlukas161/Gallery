@@ -1452,12 +1452,15 @@ class SettingsActivity : SimpleActivity() {
                 val clipModelMissing = items.any { it.modelMissing }
                 // chyba vydrží aj reštart appky (prefs) — nezmizne skôr, než ju používateľ uvidí
                 val err = org.fossify.gallery.services.IndexingService.lastErrorPersisted(this)
+                val paused = org.fossify.gallery.services.IndexingService.pausedByLimit(this)
                 runOnUiThread {
                     if (isDestroyed) return@runOnUiThread
                     binding.settingsIndexOverviewBar.setProgressCompat(pct, true)
                     val live = org.fossify.gallery.services.IndexingService.liveProgress
                     binding.settingsIndexOverviewSummary.text = when {
                         live.isNotEmpty() -> live
+                        // denný limit Androidu nie je chyba — pokojný stav, pokračuje sa po otvorení appky
+                        paused -> getString(R.string.c1_indexing_timeout)
                         err != null -> getString(R.string.index_overview_error, err)
                         running -> getString(R.string.index_overview_running, pct)
                         // bez CLIP modelu nikdy nepovedať čisté „Hotovo" — povedať, čo chýba a že ťuk to stiahne

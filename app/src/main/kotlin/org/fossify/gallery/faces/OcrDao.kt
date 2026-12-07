@@ -35,6 +35,10 @@ interface OcrDao {
     @Query("SELECT * FROM ocr_text WHERE text != ''")
     fun getAllForDocs(): List<OcrEntity>
 
+    // cesty fotiek bez rozpoznaného textu (prepočet otočených, OcrIndexer) — bez načítania textov
+    @Query("SELECT path FROM ocr_text WHERE text = ''")
+    fun getEmptyPaths(): List<String>
+
     // vyčistenie nezmyselného „textu" (šum z fotiek bez textu) — bez opätovného rozpoznávania
     @Query("UPDATE ocr_text SET text = '', norm_text = '' WHERE path IN (:paths)")
     fun clearTexts(paths: List<String>)
