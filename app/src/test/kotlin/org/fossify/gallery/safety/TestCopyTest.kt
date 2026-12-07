@@ -91,4 +91,12 @@ class TestCopyTest {
         assertFalse(disable)
         assertFalse(asked)
     }
+
+    @Test
+    fun onlyLiveAppUpdatesItself() {
+        // vydávaný APK má balík ostrej appky: v kópii by „aktualizácia“ prepísala ostrú appku
+        assertTrue(TestCopy.allowsSelfUpdate("sk.havrila.galeria"))
+        assertFalse(TestCopy.allowsSelfUpdate("sk.havrila.galeria.debug"))
+        assertFalse(TestCopy.allowsSelfUpdate(""))
+    }
 }
