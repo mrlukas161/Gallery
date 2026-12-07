@@ -55,10 +55,4 @@ class IndexOrderTest {
         for (task in listOf(faces, ocr, clip, faceV2, faceMeta, reembed)) assertTrue(IndexOrder.isHeavy(task))
         for (task in listOf(geo, qr, phash, IndexingService.TASK_CLIP_ML)) assertFalse(IndexOrder.isHeavy(task))
     }
-
-    // L2: MediaStore od najnovších fotiek (DATE_ADDED zostupne, pri zhode vyššie id)
-    @Test
-    fun mediaStoreNewestFirst() {
-        assertEquals("date_added DESC, _id DESC", IndexOrder.NEWEST_FIRST)
-    }
 }

@@ -7,13 +7,15 @@ package org.fossify.gallery.helpers
 enum class CompareKind { BURST, EXACT, SIMILAR }
 
 // paths = poradie pre porovnávač (séria chronologicky, duplikáty od najväčšieho rozlíšenia), keeper = fotka,
-// ktorá by ostala (titulka dlaždice), reclaimableBytes = súčet veľkostí okrem nej, newestMs = najnovšia fotka
+// ktorá by ostala (titulka dlaždice), reclaimableBytes = súčet veľkostí okrem nej, newestMs = najnovšia fotka,
+// cleanable = fotky, ktoré by hromadné upratanie zmazalo (v presných kópiách podľa CompareBulk.exactDecision)
 class CompareGroup(
     val kind: CompareKind,
     val paths: List<String>,
     val keeper: String,
     val reclaimableBytes: Long,
     val newestMs: Long,
+    val cleanable: Set<String> = paths.filterTo(HashSet()) { it != keeper },
 ) {
     val key: String = CompareGroups.keyOf(paths)
 }
@@ -47,13 +49,28 @@ object CompareGroups {
         if (infos.size < 2) return null
         val keeper = keeperOf(infos)
         val ordered = if (kind == CompareKind.BURST) infos else infos.sortedWith(KEEPER_ORDER)
+        val paths = ordered.map { it.path }
         return CompareGroup(
             kind = kind,
-            paths = ordered.map { it.path },
+            paths = paths,
             keeper = keeper.path,
             reclaimableBytes = infos.sumOf { it.sizeBytes } - keeper.sizeBytes,
             newestMs = infos.maxOf { it.dateMs },
+            cleanable = if (kind == CompareKind.EXACT) exactCleanable(paths, infos) else paths.toSet() - keeper.path,
         )
+    }
+
+    // Presné kópie: to isté pravidlo ako „Upratať presné kópie“ (CompareBulk.exactDecision) — ★ podľa
+    // rozlíšenia, priečinka Fotoaparátu a veku, zmaže sa len súbor rovnako veľký a s rovnakými rozmermi ako ★.
+    // Vek tu je dátum z MediaStore (hromadné mazanie berie čas zmeny súboru) — líšiť sa to môže len medzi
+    // rovnako veľkými kópiami v rovnakom druhu priečinka, kde na súčte uvoľneného miesta nezáleží.
+    private fun exactCleanable(paths: List<String>, infos: List<Info>): Set<String> {
+        val measures = infos.map {
+            PhotoMeasure(
+                it.path, 0.0, 0.0, width = it.width, height = it.height, modified = it.dateMs, sizeBytes = it.sizeBytes,
+            )
+        }
+        return CompareBulk.exactDecision(paths, measures).removable.toSet()
     }
 
     fun sort(groups: List<CompareGroup>, sort: Sort): List<CompareGroup> = when (sort) {
@@ -64,20 +81,14 @@ object CompareGroups {
         )
     }
 
-    // Koľko sa dá uvoľniť naprieč skupinami: každá fotka, ktorá v niektorej skupine nie je tá ponechaná,
+    // Koľko sa dá uvoľniť naprieč skupinami: každá fotka, ktorú by niektorá skupina zmazala (cleanable),
     // sa počíta raz (séria a duplikáty sa môžu prekrývať). V presných kópiách sa „Upratať presné kópie“
-    // maže len súbor rovnako veľký ako ponechaná fotka (CompareBulk.exactDecision), upravená verzia s inou
-    // veľkosťou ostáva — nepočíta sa, aby text v menu nesľuboval viac miesta, než sa naozaj uvoľní.
+    // ponechá tá istá ★ a maže len rovnaký súbor ako pri upratovaní (CompareBulk.exactDecision), upravená
+    // verzia s inou veľkosťou ostáva — nepočíta sa, aby text v menu nesľuboval viac miesta, než sa uvoľní.
     fun reclaimableTotal(groups: List<CompareGroup>, sizeOf: (String) -> Long): Long {
         val removable = HashSet<String>()
-        for (g in groups) g.paths.filterTo(removable) { it != g.keeper && deletableInGroup(g, it, sizeOf) }
+        for (g in groups) g.paths.filterTo(removable) { it in g.cleanable }
         return removable.sumOf(sizeOf)
-    }
-
-    private fun deletableInGroup(g: CompareGroup, path: String, sizeOf: (String) -> Long): Boolean {
-        if (g.kind != CompareKind.EXACT) return true
-        val size = sizeOf(path)
-        return size > 0L && size == sizeOf(g.keeper)
     }
 
     // záložka, ktorú otvorí karta Domova: tá s najviac skupinami (pri zhode presné kópie, podobné, série)

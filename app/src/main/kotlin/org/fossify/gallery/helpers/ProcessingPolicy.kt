@@ -96,10 +96,4 @@ object ProcessingPolicy {
     const val WAKE_LOCK_RENEW_MS = 60 * 1000L
 
     fun renewWakeLock(held: Boolean, sinceRenewMs: Long): Boolean = !held || sinceRenewMs >= WAKE_LOCK_RENEW_MS
-
-    // Hľadanie predmetov (CLIP) v automatickom behu: len ak sa používa (index má záznamy alebo je zapnuté
-    // hľadanie po slovensky). Chýbajúci model (napr. zmazaný Košom vo verzii 0.67.4) sa automaticky stiahne
-    // znova len na nemeranej sieti (Wi-Fi), na mobilných dátach nie.
-    fun autoClip(inUse: Boolean, modelPresent: Boolean, metered: Boolean): Boolean =
-        inUse && (modelPresent || !metered)
 }

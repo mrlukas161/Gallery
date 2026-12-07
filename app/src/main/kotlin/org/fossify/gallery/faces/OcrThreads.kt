@@ -17,11 +17,16 @@ object OcrThreads {
     fun limit() {
         if (applied) return
         applied = true
-        for ((name, value) in ENV) {
+        setAll { name, value ->
             try {
                 Os.setenv(name, value, true)
             } catch (ignored: ErrnoException) {
             }
         }
+    }
+
+    // nastaví každú premennú (setenv dodá volajúci — v appke Os.setenv, v teste záznam volaní)
+    internal fun setAll(setenv: (name: String, value: String) -> Unit) {
+        for ((name, value) in ENV) setenv(name, value)
     }
 }

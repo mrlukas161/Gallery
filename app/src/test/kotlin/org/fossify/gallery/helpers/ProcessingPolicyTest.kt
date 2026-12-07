@@ -179,15 +179,4 @@ class ProcessingPolicyTest {
         assertFalse(ProcessingPolicy.renewWakeLock(held = true, sinceRenewMs = 1000))
         assertTrue(ProcessingPolicy.renewWakeLock(held = true, sinceRenewMs = ProcessingPolicy.WAKE_LOCK_RENEW_MS))
     }
-
-    // L7: zmazaný model hľadania predmetov sa automaticky stiahne len na Wi-Fi (nemeraná sieť)
-    @Test
-    fun missingClipModelRestoredOnlyOnUnmeteredNetwork() {
-        assertTrue(ProcessingPolicy.autoClip(inUse = true, modelPresent = true, metered = true))
-        assertTrue(ProcessingPolicy.autoClip(inUse = true, modelPresent = false, metered = false))
-        assertFalse(ProcessingPolicy.autoClip(inUse = true, modelPresent = false, metered = true))
-        // nepoužívané hľadanie predmetov sa automaticky nespúšťa ani nesťahuje
-        assertFalse(ProcessingPolicy.autoClip(inUse = false, modelPresent = true, metered = false))
-        assertFalse(ProcessingPolicy.autoClip(inUse = false, modelPresent = false, metered = false))
-    }
 }

@@ -66,7 +66,7 @@ object OcrIndexer {
                     val scope = IndexScope(appCtx)
                     val allowed = scope.keepAllowed(dao.getIndexedPaths()) { dao.deletePaths(it) }
                     // prepočet otočených prázdnych záznamov až po filtri povolených priečinkov
-                    val processed = allowed - redoRotatedEmptyOnce(appCtx, dao, allowed)
+                    val processed = OcrUprightRedo.processed(allowed, redoRotatedEmptyOnce(appCtx, dao, allowed))
                     val candidates = queryImages(appCtx).filter { it !in processed && scope.allows(it) }
                     // výsledky z prepojeného telefónu (F4) sa zapíšu hneď, fotka sa druhýkrát nespracúva
                     val todo = FamilyInbox.withoutSupplied(appCtx, candidates, FamilyInbox.OCR)
@@ -335,16 +335,10 @@ object OcrIndexer {
         if (prefs.getInt(KEY_UPRIGHT, 0) >= UPRIGHT_VERSION) return emptySet()
         // len cesty (nie texty) a len z povolených priečinkov; hlavičky sa čítajú po dávkach a hneď sa zmažú,
         // takže zastavenie uprostred nič nestratí a pamäť nerastie s počtom dokladov
-        val empty = dao.getEmptyPaths().filter { it in allowed }
-        val removed = HashSet<String>()
-        for (chunk in empty.chunked(DELETE_CHUNK)) {
-            if (!isRunning) return removed
-            val redo = chunk.filter { UprightDecoder.isTransformed(it) }
-            if (redo.isEmpty()) continue
-            dao.deletePaths(redo)
-            removed.addAll(redo)
-        }
-        prefs.edit().putInt(KEY_UPRIGHT, UPRIGHT_VERSION).apply()
-        return removed
+        val result = OcrUprightRedo.run(
+            dao.getEmptyPaths(), allowed, DELETE_CHUNK, { isRunning }, UprightDecoder::isTransformed, dao::deletePaths,
+        )
+        if (result.complete) prefs.edit().putInt(KEY_UPRIGHT, UPRIGHT_VERSION).apply()
+        return result.removed
     }
 }

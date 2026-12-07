@@ -77,6 +77,42 @@ class CompareGroupsTest {
         assertEquals(3_400_000L, CompareGroups.reclaimableTotal(listOf(burst), sizeOf))
     }
 
+    // nález 25: ★ skupiny (rozlíšenie, väčší súbor) a ★ upratovania (rozlíšenie, Fotoaparát, starší) sa líšia —
+    // menu musí počítať s ★ upratovania, inak sľúbi miesto, ktoré sa neuvoľní
+    @Test
+    fun reclaimableTotalUsesSameKeeperAsExactCleanup() {
+        val photos = mapOf(
+            "/DCIM/Camera/IMG_1.jpg" to Info("/DCIM/Camera/IMG_1.jpg", 3_000_000, 4000, 3000, 100),
+            "/Download/IMG_1_edit.jpg" to Info("/Download/IMG_1_edit.jpg", 5_000_000, 4000, 3000, 100),
+            "/Download/IMG_1_edit(1).jpg" to Info("/Download/IMG_1_edit(1).jpg", 5_000_000, 4000, 3000, 100),
+        )
+        val exact = CompareGroups.build(CompareKind.EXACT, photos.keys.toList()) { photos[it] }!!
+        // titulka dlaždice je väčšia (upravená) verzia, upratovanie však ponechá originál z Fotoaparátu
+        assertTrue(exact.keeper.startsWith("/Download/"))
+        val bulk = CompareBulk.exactDecision(
+            exact.paths,
+            photos.values.map {
+                PhotoMeasure(it.path, 0.0, 0.0, width = it.width, height = it.height, sizeBytes = it.sizeBytes)
+            },
+        )
+        assertNull(bulk.keep)
+        assertEquals(0L, CompareGroups.reclaimableTotal(listOf(exact)) { photos.getValue(it).sizeBytes })
+        assertTrue(exact.cleanable.isEmpty())
+    }
+
+    // kópia originálu v inom priečinku: upratovanie ponechá originál z Fotoaparátu a zmaže kópiu
+    @Test
+    fun reclaimableTotalCountsCopyOfCameraOriginal() {
+        val photos = mapOf(
+            "/DCIM/Camera/IMG_2.jpg" to Info("/DCIM/Camera/IMG_2.jpg", 3_000_000, 4000, 3000, 100),
+            "/Download/IMG_2.jpg" to Info("/Download/IMG_2.jpg", 3_000_000, 4000, 3000, 100),
+            "/Download/IMG_2_edit.jpg" to Info("/Download/IMG_2_edit.jpg", 5_000_000, 4000, 3000, 100),
+        )
+        val exact = CompareGroups.build(CompareKind.EXACT, photos.keys.toList()) { photos[it] }!!
+        assertEquals(setOf("/Download/IMG_2.jpg"), exact.cleanable)
+        assertEquals(3_000_000L, CompareGroups.reclaimableTotal(listOf(exact)) { photos.getValue(it).sizeBytes })
+    }
+
     @Test
     fun preferredTabHasMostGroups() {
         val burst = group(CompareKind.BURST, "/a", "/b")

@@ -23,6 +23,7 @@ import org.fossify.gallery.faces.OcrIndexer
 import org.fossify.gallery.faces.PhashIndexer
 import org.fossify.gallery.faces.QrIndexer
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.helpers.ClipModelPolicy
 import org.fossify.gallery.helpers.IndexOrder
 import org.fossify.gallery.helpers.IndexPerf
 import org.fossify.gallery.helpers.IndexProgress
@@ -32,6 +33,7 @@ import org.fossify.gallery.helpers.PendingCounter
 import org.fossify.gallery.helpers.ProcessingPolicy
 import org.fossify.gallery.helpers.ServerActivity
 import org.fossify.gallery.helpers.ServerYield
+import org.fossify.gallery.helpers.TaskChain
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -66,6 +68,16 @@ class IndexingService : Service() {
     // službu do popredia) — ďalšie úlohy v poradí už nespúšťať; „zastavené" z indexerov nie je chyba
     @Volatile
     private var halted = false
+
+    // číslo zastavenia: tlačidlo Zastaviť, limit Androidu aj zamietnuté popredie ho zvýšia. Každé spustenie
+    // (launch) si pamätá číslo zo svojho začiatku — keď sa zmení, jeho reťaz ďalšie úlohy nespustí. Na rozdiel
+    // od príznaku sa nenuluje novým spustením, takže zastavený beh sa nerozbehne znova.
+    private val stopGen = AtomicInteger(0)
+
+    // číslo zastavenia posledného spustenia, ktoré niečo rozbehlo — po Zastaviť sa wake lock už nezíska,
+    // kým zastavované úlohy dobiehajú
+    @Volatile
+    private var latestGen = 0
 
     // telefón je na nabíjačke (prijímač stavu batérie) — rozhoduje o wake locku
     @Volatile
@@ -127,12 +139,15 @@ class IndexingService : Service() {
         stopped = false
         halted = false
         ensureChannel()
-        if (!startForegroundCompat(buildInitial())) {
-            onForegroundDenied()
+        val denied = startForegroundCompat(buildInitial())
+        if (denied != null) {
+            onForegroundDenied(denied)
             return START_NOT_STICKY
         }
         if (intent?.getStringExtra(EXTRA_TASK) == TASK_STOP) {
-            // tlačidlo Zastaviť v notifikácii: zastav všetko, čo beží; nič nové sa nespustí
+            // tlačidlo Zastaviť v notifikácii: zastav všetko, čo beží; nič nové sa nespustí — ani ďalšie
+            // úlohy reťaze (CLIP, OCR po zastavených tvárach)
+            stopGen.incrementAndGet()
             wake.release()
             val running = launched.toList()
             running.forEach { stopTask(it) }
@@ -147,6 +162,8 @@ class IndexingService : Service() {
                 // výber funkcií (autoTasks) aj pravidlá spracovania (applyPolicy) bežia mimo hlavného
                 // vlákna (Room, MediaStore)
                 autoRan = true
+                // Zastaviť ťuknuté skôr, než sa na pozadí rozhodne, čo pobeží, zruší aj toto spustenie
+                val run = Launch(auto = true, allowMetered = false, gen = stopGen.get())
                 // rezervácia HNEĎ (synchrónne): kým sa na pozadí rozhodne, čo pobeží, počítadlo nesmie
                 // klesnúť na 0 — iné spustenie by medzitým zavolalo finish() a indexovanie by bežalo
                 // bez foreground ochrany; rezerváciu uvoľní finally až po launch()
@@ -156,7 +173,7 @@ class IndexingService : Service() {
                         val tasks = applyPolicy(autoTasks(), ProcessingPolicy.Trigger.AUTO)
                         // beh prerušený limitom systému týmto pokračuje (ak ho server pre PC neodložil)
                         if (autoRan) IndexLimitNotice.clear(this)
-                        launch(tasks, sequential = !IndexPerf.parallel(this), auto = true)
+                        launch(tasks, sequential = !IndexPerf.parallel(this), run)
                     } finally {
                         taskFinished()
                     }
@@ -169,11 +186,12 @@ class IndexingService : Service() {
                 val allowMetered = intent?.getBooleanExtra(EXTRA_ALLOW_METERED, false) == true
                 val tasks = applyPolicy(allTasks(allowMetered), ProcessingPolicy.Trigger.MANUAL)
                 IndexLimitNotice.clear(this)
-                launch(tasks, sequential = !IndexPerf.parallel(this))
+                launch(tasks, sequential = !IndexPerf.parallel(this), Launch(false, allowMetered, stopGen.get()))
             }
 
-            // jedna konkrétna funkcia spustená ručne z Nastavení beží vždy (výslovná voľba používateľa)
-            else -> launch(listOf(task), sequential = false)
+            // jedna konkrétna funkcia spustená ručne z Nastavení beží vždy (výslovná voľba používateľa; sťahovanie
+            // modelu na mobilných dátach Nastavenia potvrdia vopred)
+            else -> launch(listOf(task), sequential = false, Launch(false, allowMetered = true, gen = stopGen.get()))
         }
         return START_NOT_STICKY
     }
@@ -196,12 +214,16 @@ class IndexingService : Service() {
             list.add(TASK_PHASH)
         }
         // hľadanie predmetov: aj keď model chýba (0.67.4 ho omylom zmazala pri vysypaní Koša) — na Wi-Fi
-        // sa stiahne znova a pokračuje sa, na mobilných dátach nie (ProcessingPolicy.autoClip)
+        // sa stiahne znova a pokračuje sa, na mobilných dátach nie (ClipModelPolicy.autoClip)
         val clipInUse = clipMlEnabled() ||
             hasData { org.fossify.gallery.clip.ClipDatabase.getInstance(this).ClipDao().count() }
         val clipModel = org.fossify.gallery.clip.ClipModels.bothPresent(this)
         val metered = !clipModel && org.fossify.gallery.clip.ClipModels.isMeteredNetwork(this)
-        if (ProcessingPolicy.autoClip(clipInUse, clipModel, metered)) list.add(TASK_CLIP)
+        if (ClipModelPolicy.autoClip(clipInUse, clipModel, metered)) list.add(TASK_CLIP)
+        // zapnuté hľadanie po slovensky, ale jeho model chýba (tiež Kôš v 0.67.4) — na Wi-Fi sa stiahne znova
+        val mlPresent = org.fossify.gallery.clip.ClipMlModels.present(this)
+        val mlMetered = !mlPresent && org.fossify.gallery.clip.ClipModels.isMeteredNetwork(this)
+        if (ClipModelPolicy.autoRestoreMl(clipMlEnabled(), mlPresent, mlMetered)) list.add(TASK_CLIP_ML)
         return list
     }
 
@@ -351,35 +373,37 @@ class IndexingService : Service() {
 
     // --- orchestrácia (ref-counted, paralelne alebo postupne) ---
 
-    private fun launch(tasks: List<String>, sequential: Boolean, auto: Boolean = false) {
-        val toRun = tasks.filter { !isTaskRunning(it) }
+    // jedno spustenie služby: auto = automatický beh, allowMetered = smie sa sťahovať model na mobilných dátach,
+    // gen = číslo zastavenia pri spustení (stopGen)
+    private class Launch(val auto: Boolean, val allowMetered: Boolean, val gen: Int)
+
+    private fun isStopped(run: Launch): Boolean = halted || run.gen != stopGen.get()
+
+    private fun launch(tasks: List<String>, sequential: Boolean, run: Launch) {
+        val toRun = if (isStopped(run)) emptyList() else tasks.filter { !isTaskRunning(it) }
         if (toRun.isEmpty()) {
             maybeFinish()
             return
         }
         active.addAndGet(toRun.size)
+        latestGen = run.gen
         if (sequential) {
-            chain(IndexOrder.sequential(toRun), 0, auto)
+            chain(run).run(IndexOrder.sequential(toRun))
         } else {
             // ľahké naraz, ťažké jedna po druhej v pevnom poradí (tváre → CLIP → OCR)
-            IndexOrder.light(toRun).forEach { t -> runOne(t, auto) { taskFinished() } }
-            chain(IndexOrder.heavyChain(toRun), 0, auto)
+            IndexOrder.light(toRun).forEach { t -> runOne(t, run) { taskFinished() } }
+            chain(run).run(IndexOrder.heavyChain(toRun))
         }
     }
 
-    private fun chain(tasks: List<String>, i: Int, auto: Boolean) {
-        if (i >= tasks.size || halted) return
-        if (!allowedNow(tasks[i])) {
-            // pravidlá spracovania ju teraz nepustia (batéria / nabíjanie) — dobehne neskôr
-            taskFinished()
-            chain(tasks, i + 1, auto)
-            return
-        }
-        runOne(tasks[i], auto) {
-            taskFinished()
-            chain(tasks, i + 1, auto)
-        }
-    }
+    // po zastavení sa ďalšie úlohy reťaze nespustia, len odpočítajú; úlohu, ktorú pravidlá spracovania
+    // teraz nepustia (batéria / nabíjanie), preskočí — dobehne neskôr
+    private fun chain(run: Launch) = TaskChain(
+        stopped = { isStopped(run) },
+        allowed = ::allowedNow,
+        start = { task, done -> runOne(task, run, done) },
+        release = ::taskFinished,
+    )
 
     private fun taskFinished() {
         active.decrementAndGet()
@@ -390,7 +414,8 @@ class IndexingService : Service() {
         if (active.get() <= 0) finish()
     }
 
-    private fun runOne(task: String, auto: Boolean, finished: () -> Unit) {
+    private fun runOne(task: String, run: Launch, finished: () -> Unit) {
+        val auto = run.auto
         // najprv zapísať, potom skontrolovať príznak: onMemoryCritical príznak nastaví pred prechodom
         // autoRunning, takže úlohu buď zastaví, alebo ju táto kontrola vôbec nespustí
         if (auto) autoRunning.add(task)
@@ -414,18 +439,18 @@ class IndexingService : Service() {
             updateWake()
             finished()
         }
-        dispatch(task, done)
+        dispatch(task, run, done)
     }
 
-    private fun dispatch(task: String, done: () -> Unit) {
+    private fun dispatch(task: String, run: Launch, done: () -> Unit) {
         when (task) {
             TASK_FACES -> runFaces(done)
             TASK_GEO -> runGeo(done)
             TASK_QR -> runQr(done)
             TASK_OCR -> runOcr(done)
             TASK_PHASH -> runPhash(done)
-            TASK_CLIP -> runClip(done)
-            TASK_CLIP_ML -> runClipMl(done)
+            TASK_CLIP -> runClip(run, done)
+            TASK_CLIP_ML -> runClipMl(run, done)
             TASK_REEMBED -> runReembed(done)
             TASK_FACE_V2 -> runFaceV2(done)
             TASK_FACE_META -> runFaceMeta(done)
@@ -499,8 +524,14 @@ class IndexingService : Service() {
         )
     }
 
-    private fun runClip(next: () -> Unit) {
+    private fun runClip(run: Launch, next: () -> Unit) {
         if (ClipIndexer.isRunning) {
+            next(); return
+        }
+        // sieť sa overí znova tesne pred sťahovaním: od výberu úloh mohli prejsť hodiny (tváre idú prvé)
+        // a telefón medzitým mohol prejsť z Wi-Fi na mobilné dáta
+        if (!modelDownloadOk(org.fossify.gallery.clip.ClipModels.bothPresent(this), run)) {
+            skipMetered(TASK_CLIP, run)
             next(); return
         }
         ClipIndexer.index(
@@ -512,8 +543,12 @@ class IndexingService : Service() {
         )
     }
 
-    private fun runClipMl(next: () -> Unit) {
+    private fun runClipMl(run: Launch, next: () -> Unit) {
         if (org.fossify.gallery.clip.ClipMlModels.isRunning) {
+            next(); return
+        }
+        if (!modelDownloadOk(org.fossify.gallery.clip.ClipMlModels.present(this), run)) {
+            skipMetered(TASK_CLIP_ML, run)
             next(); return
         }
         org.fossify.gallery.clip.ClipMlModels.download(
@@ -577,6 +612,24 @@ class IndexingService : Service() {
         )
     }
 
+    // smie sa teraz sťahovať chýbajúci model? (ClipModelPolicy.modelDownloadOk)
+    private fun modelDownloadOk(present: Boolean, run: Launch): Boolean =
+        present || ClipModelPolicy.modelDownloadOk(
+            modelPresent = false,
+            metered = org.fossify.gallery.clip.ClipModels.isMeteredNetwork(this),
+            allowMetered = run.allowMetered,
+        )
+
+    // model sa na mobilných dátach nestiahol: automatický beh to pokojne odloží (dobehne pri ďalšom behu
+    // na Wi-Fi), ručný „Spracovať všetko" ukáže dôvod ako pri výbere úloh (allTasks)
+    private fun skipMetered(task: String, run: Launch) {
+        if (run.auto) {
+            deferred = true
+        } else {
+            fail(task, getString(R.string.a3_clip_metered_skipped))
+        }
+    }
+
     // funkcia je „používaná", ak už má v indexe nejaké záznamy
     private inline fun hasData(block: () -> Int): Boolean = try {
         block() > 0
@@ -594,7 +647,8 @@ class IndexingService : Service() {
     // čiastočný wake lock len kým sa naozaj spracúva a telefón sa nabíja (ProcessingPolicy.keepAwake);
     // zmena sa ukáže v notifikácii
     private fun updateWake() {
-        if (wake.update(!stopped && !halted && launched.isNotEmpty(), charging)) refreshNotification()
+        val processing = !stopped && !halted && latestGen == stopGen.get() && launched.isNotEmpty()
+        if (wake.update(processing, charging)) refreshNotification()
     }
 
     // --- notifikácia s per-task priebehom ---
@@ -765,6 +819,7 @@ class IndexingService : Service() {
     // a ukáže sa bežné oznámenie, ktoré ťuknutím otvorí appku.
     override fun onTimeout(startId: Int, fgsType: Int) {
         halted = true
+        stopGen.incrementAndGet()
         wake.release()
         IndexLimitNotice.mark(this)
         IndexLimitNotice.show(this, CHANNEL_ID, openAppIntent())
@@ -776,10 +831,16 @@ class IndexingService : Service() {
     // Systém nepustil službu do popredia (ForegroundServiceStartNotAllowedException pri vyčerpanom limite
     // alebo štarte z pozadia, SecurityException, IllegalStateException): bez ochrany služby sa nepracuje —
     // bežiace úlohy sa zastavia, spracovanie sa odloží (ako pri čakaní na nabíjanie) a služba sa ukončí.
-    private fun onForegroundDenied() {
+    // Vyčerpaný denný limit (ForegroundServiceStartNotAllowedException, Android 12+) sa navyše zapíše ako
+    // „pozastavené limitom" — pri ďalšom otvorení appky sa pokračuje hneď, nie až na nabíjačke.
+    private fun onForegroundDenied(e: RuntimeException) {
         halted = true
+        stopGen.incrementAndGet()
         deferred = true
         autoRan = false
+        val limit = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            e is android.app.ForegroundServiceStartNotAllowedException
+        if (limit) IndexLimitNotice.mark(this)
         launched.toList().forEach { stopTask(it) }
         finish()
     }
@@ -838,23 +899,25 @@ class IndexingService : Service() {
         stopSelf()
     }
 
-    // false = služba nie je v popredí (systém ju nepustil) — volajúci nesmie spúšťať spracovanie
-    private fun startForegroundCompat(n: Notification): Boolean {
+    // null = služba je v popredí; inak výnimka, pre ktorú ju systém nepustil — volajúci nesmie spúšťať
+    // spracovanie
+    private fun startForegroundCompat(n: Notification): RuntimeException? {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             } else {
                 startForeground(NOTIF_ID, n)
             }
-            return true
+            return null
         } catch (ignored: RuntimeException) {
         }
         // záloha: typ služby podľa manifestu
         return try {
             startForeground(NOTIF_ID, n)
-            true
-        } catch (ignored: RuntimeException) {
-            false
+            null
+        } catch (ignoredStart: RuntimeException) {
+            // dôvod sa nezahadzuje: vyčerpaný denný limit sa spracuje inak (onForegroundDenied)
+            ignoredStart
         }
     }
 
