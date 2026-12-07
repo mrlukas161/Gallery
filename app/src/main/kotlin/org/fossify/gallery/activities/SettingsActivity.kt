@@ -1899,7 +1899,13 @@ class SettingsActivity : SimpleActivity() {
             val now = !prefs.getBoolean("auto_index", true)
             prefs.edit().putBoolean("auto_index", now).apply()
             updateAutoIndexSummary()
-            if (now) org.fossify.gallery.services.IndexingService.startAutoOnce(this)
+            // vypnutie zastaví bežiaci automatický beh (ručne spustené úlohy bežia ďalej); zapnutie ho
+            // rozbehne hneď, aj keď už v tomto procese raz bežal
+            if (now) {
+                org.fossify.gallery.services.IndexingService.startAutoNow(this)
+            } else {
+                org.fossify.gallery.helpers.AutoIndexSwitch.notifyOff()
+            }
         }
     }
 

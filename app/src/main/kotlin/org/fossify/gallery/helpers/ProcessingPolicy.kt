@@ -96,4 +96,27 @@ object ProcessingPolicy {
     const val WAKE_LOCK_RENEW_MS = 60 * 1000L
 
     fun renewWakeLock(held: Boolean, sinceRenewMs: Long): Boolean = !held || sinceRenewMs >= WAKE_LOCK_RENEW_MS
+
+    // Prerušenie behu (denný limit Androidu, tlačidlo Zastaviť, vypnuté „Automatické spracovanie", nedostatok
+    // pamäte). Vlastný objekt: ProcessingPolicy by inak prekročil limit funkcií v objekte (detekt).
+    object Interruption {
+        // Oznámenie o dennom limite smie sľúbiť „ťukni a pokračuje sa", len keď po otvorení appky naozaj
+        // pokračuje automatický beh (zapnuté „Automatické spracovanie") a ten vie dobehnúť všetko prerušené
+        // (autoCovered = úlohy automatického behu; napr. „Prepracovať tváre" medzi nimi nie je).
+        fun limitNoticeResumes(
+            autoIndex: Boolean,
+            interrupted: Collection<String>,
+            autoCovered: Collection<String>,
+        ): Boolean = autoIndex && autoCovered.containsAll(interrupted)
+
+        // Je hlásenie úlohy chybou na Domove? Nie po prerušení systémom (halted), po zastavení pravidlami
+        // spracovania (policyStopped) ani v behu, ktorý používateľ zastavil (stoppedByUser: Zastaviť).
+        fun isError(halted: Boolean, policyStopped: Boolean, stoppedByUser: Boolean): Boolean =
+            !(halted || policyStopped || stoppedByUser)
+
+        // Smie sa úloha spustiť? Ručná vždy (výslovná voľba používateľa); automatická len pri zapnutom
+        // „Automatickom spracovaní" a pri nedostatku pamäte nie ťažká.
+        fun autoTaskAllowed(auto: Boolean, autoIndex: Boolean, memoryLow: Boolean, heavy: Boolean): Boolean =
+            !auto || (autoIndex && !(memoryLow && heavy))
+    }
 }

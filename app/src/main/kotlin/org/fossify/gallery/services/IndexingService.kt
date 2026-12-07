@@ -23,6 +23,7 @@ import org.fossify.gallery.faces.OcrIndexer
 import org.fossify.gallery.faces.PhashIndexer
 import org.fossify.gallery.faces.QrIndexer
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.helpers.AutoIndexSwitch
 import org.fossify.gallery.helpers.ClipModelPolicy
 import org.fossify.gallery.helpers.IndexOrder
 import org.fossify.gallery.helpers.IndexPerf
@@ -108,6 +109,8 @@ class IndexingService : Service() {
 
     private val memoryListener: () -> Unit = { onMemoryCritical() }
 
+    private val autoOffListener: () -> Unit = { onAutoDisabled() }
+
     // server-rychlost: úloha ustupuje LAN serveru pre PC (ServerYield) — v notifikácii „čaká – PC práve sťahuje“
     private val pcListener = object : ServerYield.Listener {
         override fun onPause(task: String) {
@@ -126,6 +129,7 @@ class IndexingService : Service() {
     override fun onCreate() {
         super.onCreate()
         MemoryPressure.addCriticalListener(memoryListener)
+        AutoIndexSwitch.addOffListener(autoOffListener)
         ServerYield.SHARED.addListener(pcListener)
     }
 
@@ -363,8 +367,22 @@ class IndexingService : Service() {
         }
     }
 
+    // Nastavenia: používateľ vypol „Automatické spracovanie" (AutoIndexSwitch). Automaticky spustené úlohy
+    // (všetky, nielen ťažké) sa zastavia a ďalšie automatické úlohy reťaze runOne nespustí (auto_index).
+    // Nie je to chyba ani odklad na nabíjanie (voľba používateľa) a čas auto-skenu sa nezapíše — beh sa
+    // nedokončil. Ručne spustené úlohy bežia ďalej. Volá sa z hlavného vlákna.
+    private fun onAutoDisabled() {
+        autoRan = false
+        for (task in autoRunning) {
+            if (task in policyStopped) continue
+            policyStopped.add(task)
+            stopTask(task)
+        }
+    }
+
     override fun onDestroy() {
         MemoryPressure.removeCriticalListener(memoryListener)
+        AutoIndexSwitch.removeOffListener(autoOffListener)
         ServerYield.SHARED.removeListener(pcListener)
         unregisterBatteryWatch()
         wake.release()
@@ -416,13 +434,16 @@ class IndexingService : Service() {
 
     private fun runOne(task: String, run: Launch, finished: () -> Unit) {
         val auto = run.auto
-        // najprv zapísať, potom skontrolovať príznak: onMemoryCritical príznak nastaví pred prechodom
-        // autoRunning, takže úlohu buď zastaví, alebo ju táto kontrola vôbec nespustí
+        // najprv zapísať, potom skontrolovať príznak: onMemoryCritical príznak (onAutoDisabled predvoľbu
+        // auto_index) nastaví pred prechodom autoRunning, takže úlohu buď zastaví, alebo ju táto kontrola
+        // vôbec nespustí
         if (auto) autoRunning.add(task)
-        // po kritickom nedostatku pamäte sa ďalšie automatické ťažké úlohy nespúšťajú — dobehnú neskôr
-        if (auto && memoryLow && task in HEAVY_TASKS) {
+        // vypnuté „Automatické spracovanie" → ďalšie automatické úlohy sa nespúšťajú (voľba používateľa,
+        // nič sa neodkladá); po kritickom nedostatku pamäte ťažké nie — dobehnú neskôr
+        val autoIndex = auto && autoIndexOn()
+        if (!ProcessingPolicy.Interruption.autoTaskAllowed(auto, autoIndex, memoryLow, task in HEAVY_TASKS)) {
             autoRunning.remove(task)
-            deferred = true
+            if (autoIndex) deferred = true
             finished()
             return
         }
@@ -436,6 +457,9 @@ class IndexingService : Service() {
         val done = {
             launched.remove(task)
             if (auto) autoRunning.remove(task)
+            // zastavenie pravidlami platilo pre tento beh úlohy (fail sa volá pred done); úlohu spustenú
+            // znova v tej istej službe (vypnúť → zapnúť → vypnúť) treba vedieť zastaviť znova
+            policyStopped.remove(task)
             updateWake()
             finished()
         }
@@ -539,7 +563,7 @@ class IndexingService : Service() {
             onWaiting = { waiting("clip", R.string.lk_task_clip) },
             onProgress = { phase, d, t -> progN("clip", d, t, phase) },
             onDone = { _ -> ClipSearch.invalidate(); clearProg("clip"); next() },
-            onError = { fail("clip", it); next() },
+            onError = { fail("clip", it, run); next() },
         )
     }
 
@@ -555,7 +579,7 @@ class IndexingService : Service() {
             applicationContext,
             onProgress = { phase, d, t -> progN("clipml", d, t, phase) },
             onDone = { org.fossify.gallery.clip.ClipSearch.releaseMl(); clearProg("clipml"); next() },
-            onError = { fail("clipml", it); next() },
+            onError = { fail("clipml", it, run); next() },
         )
     }
 
@@ -626,7 +650,7 @@ class IndexingService : Service() {
         if (run.auto) {
             deferred = true
         } else {
-            fail(task, getString(R.string.a3_clip_metered_skipped))
+            fail(task, getString(R.string.a3_clip_metered_skipped), run)
         }
     }
 
@@ -639,6 +663,13 @@ class IndexingService : Service() {
 
     private fun autoOcrEnabled(): Boolean =
         getSharedPreferences("galeria_faces", Context.MODE_PRIVATE).getBoolean("auto_ocr", false)
+
+    // „Automatické spracovanie" v Nastaveniach (vypnuté = spracovanie len ručne)
+    private fun autoIndexOn(): Boolean = try {
+        getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_AUTO_INDEX, true)
+    } catch (ignored: RuntimeException) {
+        true
+    }
 
     // zapnuté hľadanie po slovensky = hľadanie predmetov sa používa (aj keď index ešte nemá záznamy)
     private fun clipMlEnabled(): Boolean =
@@ -653,10 +684,13 @@ class IndexingService : Service() {
 
     // --- notifikácia s per-task priebehom ---
 
-    private fun fail(key: String, msg: String) {
+    // run = spustenie, ktoré chybu hlási (ak je v dosahu): po Zastaviť má staré číslo zastavenia
+    private fun fail(key: String, msg: String, run: Launch? = null) {
         // po prerušení systémom ostáva viditeľný dôvod prerušenia, nie následné „zastavené" z indexerov;
-        // zastavenie pravidlami spracovania (batéria, nabíjanie) tiež nie je chyba
-        if (halted || key in policyStopped) {
+        // zastavenie pravidlami spracovania (batéria, nabíjanie, vypnuté automatické spracovanie) ani
+        // tlačidlom Zastaviť (aj počas sťahovania modelu) tiež nie je chyba
+        val stoppedByUser = run != null && run.gen != stopGen.get()
+        if (!ProcessingPolicy.Interruption.isError(halted, key in policyStopped, stoppedByUser)) {
             clearProg(key)
             return
         }
@@ -817,13 +851,18 @@ class IndexingService : Service() {
     // spracovanie a NEzapisuj čas auto-skenu. Nie je to chyba: zapíše sa príznak „pozastavené limitom"
     // (pri ďalšom otvorení appky — to limit vynuluje — sa pokračuje hneď, indexery sú resumovateľné)
     // a ukáže sa bežné oznámenie, ktoré ťuknutím otvorí appku.
+    // Oznámenie sľúbi pokračovanie po ťuknutí, len keď ho automatický beh naozaj spraví
+    // (ProcessingPolicy.Interruption.limitNoticeResumes); autoTasks() sa tu nevolá — číta Room a onTimeout
+    // beží na hlavnom vlákne.
     override fun onTimeout(startId: Int, fgsType: Int) {
         halted = true
         stopGen.incrementAndGet()
         wake.release()
+        val interrupted = launched.toList()
+        val resumes = ProcessingPolicy.Interruption.limitNoticeResumes(autoIndexOn(), interrupted, AUTO_COVERED)
         IndexLimitNotice.mark(this)
-        IndexLimitNotice.show(this, CHANNEL_ID, openAppIntent())
-        launched.toList().forEach { stopTask(it) }
+        IndexLimitNotice.show(this, CHANNEL_ID, openAppIntent(), resumes)
+        interrupted.forEach { stopTask(it) }
         autoRan = false
         finish()
     }
@@ -960,6 +999,7 @@ class IndexingService : Service() {
         private const val KEY_LAST_ERROR_TASK = "index_last_error_task"
         private const val KEY_LAST_AUTO_SCAN = "last_auto_scan"
         private const val KEY_DEFERRED = "auto_scan_deferred"
+        private const val KEY_AUTO_INDEX = "auto_index"
 
         const val EXTRA_TASK = "task"
         const val EXTRA_ALLOW_METERED = "allow_metered"
@@ -984,6 +1024,14 @@ class IndexingService : Service() {
 
         // ťažké úlohy (veľké modely) — idú za sebou cez HeavyGate; pri nedostatku pamäte sa odložia
         private val HEAVY_TASKS = IndexOrder.HEAVY.toSet()
+
+        // úlohy, ktoré vie dobehnúť automatický beh (TASK_AUTO, autoTasks): tváre, poloha a QR vždy, prepočty
+        // tvárí, kým sú nedokončené, a OCR, duplikáty a CLIP, keď sa používajú (prerušené teda áno);
+        // „Prepracovať tváre" (TASK_REEMBED) nie
+        private val AUTO_COVERED = setOf(
+            TASK_FACES, TASK_GEO, TASK_QR, TASK_OCR, TASK_PHASH, TASK_CLIP, TASK_CLIP_ML, TASK_FACE_V2,
+            TASK_FACE_META,
+        )
 
         private fun kindOf(task: String): ProcessingPolicy.Indexer = when (task) {
             TASK_FACES -> ProcessingPolicy.Indexer.FACES
@@ -1019,6 +1067,14 @@ class IndexingService : Service() {
 
         fun startAutoOnce(context: Context) {
             if (autoStarted) return
+            autoStarted = true
+            start(context, TASK_AUTO)
+        }
+
+        // zapnutie „Automatického spracovania" v Nastaveniach: automatický beh hneď, aj keď už v tomto procese
+        // raz bežal (po vypnutí sa zastavil a inak by stál až do ďalšieho auto-skenu); úlohy, ktoré ešte
+        // dobiehajú zastavenie, služba preskočí — dobehnú pri ďalšom automatickom spustení
+        fun startAutoNow(context: Context) {
             autoStarted = true
             start(context, TASK_AUTO)
         }

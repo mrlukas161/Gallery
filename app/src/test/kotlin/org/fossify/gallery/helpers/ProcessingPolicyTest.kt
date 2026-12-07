@@ -179,4 +179,42 @@ class ProcessingPolicyTest {
         assertFalse(ProcessingPolicy.renewWakeLock(held = true, sinceRenewMs = 1000))
         assertTrue(ProcessingPolicy.renewWakeLock(held = true, sinceRenewMs = ProcessingPolicy.WAKE_LOCK_RENEW_MS))
     }
+
+    // brana2: oznámenie o dennom limite sľúbi „ťukni a pokračuje sa", len keď to automatický beh naozaj dobehne
+    @Test
+    fun limitNoticeResumesOnlyWhenAutoRunCoversInterrupted() {
+        val covered = setOf("faces", "geo", "qr", "ocr", "phash", "clip", "clipml", "facev2", "facemeta")
+        val policy = ProcessingPolicy.Interruption
+        assertFalse(policy.limitNoticeResumes(false, listOf("faces"), covered))
+        assertFalse(policy.limitNoticeResumes(true, listOf("reembed"), covered))
+        assertFalse(policy.limitNoticeResumes(true, listOf("faces", "reembed"), covered))
+        assertTrue(policy.limitNoticeResumes(true, listOf("faces", "ocr"), covered))
+        assertTrue(policy.limitNoticeResumes(true, emptyList(), covered))
+    }
+
+    // „Zastaviť" (aj počas sťahovania modelu), prerušenie systémom a pravidlá spracovania nie sú chyba
+    @Test
+    fun stoppedTaskIsNotAnError() {
+        val policy = ProcessingPolicy.Interruption
+        assertTrue(policy.isError(halted = false, policyStopped = false, stoppedByUser = false))
+        assertFalse(policy.isError(halted = false, policyStopped = false, stoppedByUser = true))
+        assertFalse(policy.isError(halted = true, policyStopped = false, stoppedByUser = false))
+        assertFalse(policy.isError(halted = false, policyStopped = true, stoppedByUser = false))
+    }
+
+    // vypnuté „Automatické spracovanie": automatická úloha sa nespustí, ručná áno; pri nedostatku pamäte
+    // sa nepustí len automatická ťažká (ako doteraz)
+    @Test
+    fun autoTaskAllowedRespectsSwitchAndMemory() {
+        val policy = ProcessingPolicy.Interruption
+        // ručná vždy
+        assertTrue(policy.autoTaskAllowed(auto = false, autoIndex = false, memoryLow = true, heavy = true))
+        // automatická pri vypnutom nikdy
+        assertFalse(policy.autoTaskAllowed(auto = true, autoIndex = false, memoryLow = false, heavy = false))
+        assertFalse(policy.autoTaskAllowed(auto = true, autoIndex = false, memoryLow = false, heavy = true))
+        // zapnuté: pri nedostatku pamäte len ťažká nie
+        assertTrue(policy.autoTaskAllowed(auto = true, autoIndex = true, memoryLow = false, heavy = true))
+        assertTrue(policy.autoTaskAllowed(auto = true, autoIndex = true, memoryLow = true, heavy = false))
+        assertFalse(policy.autoTaskAllowed(auto = true, autoIndex = true, memoryLow = true, heavy = true))
+    }
 }
