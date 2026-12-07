@@ -357,7 +357,7 @@ class PhotoPathsAdapter(
     private fun confirmDelete() {
         val selection = getSelectedPaths()
         val itemsText = if (selection.size == 1) {
-            "\"${selection.first().getFilenameFromPath()}\""
+            "„${selection.first().getFilenameFromPath()}“"
         } else {
             resources.getQuantityString(
                 org.fossify.commons.R.plurals.delete_items, selection.size, selection.size,
