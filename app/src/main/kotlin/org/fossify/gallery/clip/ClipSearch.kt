@@ -1,13 +1,16 @@
 package org.fossify.gallery.clip
 
 import android.content.Context
+import android.os.SystemClock
+import android.provider.MediaStore
+import org.fossify.gallery.faces.IndexScope
 import org.fossify.gallery.helpers.IdleCloser
 
 // CLIP sémantické hľadanie: text dopyt -> 512-dim vektor -> kosínus voči uloženým obrázkovým vektorom.
 // Enkodéry (text session, multilingválny model) a vektory fotiek sa držia v pamäti len počas hľadania:
 // IDLE_MS po poslednom hľadaní sa zavrú a cache vektorov sa uvoľní (IdleCloser), ďalšie hľadanie ich
 // znova lenivo načíta. Zatvorenie nikdy nepreruší prebiehajúce hľadanie (počítadlo používania).
-// Ak modely nie sú stiahnuté, vráti prázdne (bez záťaže).
+// Ak modely nie sú stiahnuté, vráti prázdne s dôvodom v stave (DescriptionStatus), bez záťaže.
 object ClipSearch {
     private const val IDLE_MS = 2 * 60 * 1000L
 
@@ -58,9 +61,10 @@ object ClipSearch {
     fun available(context: Context): Boolean =
         ClipModels.textualPresent(context) || ClipMlModels.present(context)
 
-    // ML (multilingválny) režim je zapnutý len ak si to používateľ zvolil A model je stiahnutý.
-    private fun mlActive(context: Context): Boolean =
-        context.getSharedPreferences("galeria_faces", Context.MODE_PRIVATE).getBoolean("clip_ml", false) &&
+    // Viacjazyčný model sa použije, keď je stiahnutý a dopyt má slovo mimo slovníka — aj keď ho používateľ
+    // ručne nezapol; len výslovné vypnutie v Nastaveniach (clip_ml = false) ho vynechá.
+    private fun mlAllowed(context: Context): Boolean =
+        context.getSharedPreferences("galeria_faces", Context.MODE_PRIVATE).getBoolean("clip_ml", true) &&
             ClipMlModels.present(context)
 
     // uvoľní multilingválny model z pamäte (~500 MB) — volať pri vypnutí režimu alebo po stiahnutí
@@ -76,53 +80,105 @@ object ClipSearch {
 
     private fun vectors(context: Context, s: Session): List<Pair<String, FloatArray>> {
         val dao = ClipDatabase.getInstance(context).ClipDao()
-        val cnt = try { dao.count() } catch (e: Throwable) { 0 }
+        val cnt = dao.count()
         val c = s.cache
         if (c != null && cnt == s.cacheSize) return c
-        val all = try { dao.getAll() } catch (e: Throwable) { emptyList() }
-        val list = all.map { it.path to ClipEncoder.toFloats(it.embedding) }
+        val list = dao.getAll().map { it.path to ClipEncoder.toFloats(it.embedding) }
         s.cache = list
         s.cacheSize = cnt
         return list
     }
 
-    // vráti cesty fotiek najbližšie k dopytu (SK sa preloží do EN), nad prahom, top-N.
-    fun search(context: Context, query: String, topN: Int = 60, minCos: Float = 0.20f): List<String> {
+    // Všetky fotky nad prahom zoradené podľa podobnosti (top-N vyberá volajúci až po filtri viditeľnosti)
+    // a stav: chýbajúci model, prázdny index, spracovaných X z N, nepreložené slová, použitý model.
+    fun search(context: Context, query: String, minCos: Float): DescriptionOutcome {
         val q = query.trim()
-        if (q.length < 2) return emptyList()
-        val ml = mlActive(context)
-        if (!ml && !ClipModels.textualPresent(context)) return emptyList()
+        if (q.length < 2) return DescriptionOutcome.empty(DescriptionStatus.State.NOT_RUN)
+        val en = ClipModels.textualPresent(context)
+        val ml = mlAllowed(context)
+        if (!en && !ml) return DescriptionOutcome.empty(DescriptionStatus.State.MODEL_MISSING)
         return try {
-            closer(context).use { s -> searchIn(context, s, q, ml, topN, minCos) } ?: emptyList()
-        } catch (e: Throwable) {
-            emptyList()
+            closer(context).use { s -> searchIn(context, s, q, en, ml, minCos) }
+                ?: DescriptionOutcome.empty(DescriptionStatus.State.MODEL_FAILED)
+        } catch (ignored: Exception) {
+            DescriptionOutcome.empty(DescriptionStatus.State.ERROR)
         }
     }
 
-    private fun searchIn(context: Context, s: Session, q: String, ml: Boolean, topN: Int, minCos: Float): List<String> {
-        // ML režim: dopyt priamo (bez SK->EN slovníka). Ak ML zlyhá, skús klasiku (ak je stiahnutá).
+    private fun searchIn(
+        context: Context, s: Session, q: String, en: Boolean, ml: Boolean, minCos: Float,
+    ): DescriptionOutcome {
+        val enc = s.encoder()
+        val tr = SkEnDict.get(context).translate(q) { enc.knowsWord(it) }
+        val order = DescriptionLogic.modelOrder(tr.unknown.isEmpty(), en, ml)
+        var used: TextModel? = null
         var qv: FloatArray? = null
-        if (ml) {
-            val me = s.mlEncoder()
-            if (me.ready()) qv = me.encodeText(q)
+        for (model in order) {
+            qv = encode(s, model, q, tr.text)
+            if (qv != null) {
+                used = model
+                break
+            }
         }
-        if (qv == null && ClipModels.textualPresent(context)) {
-            val e = s.encoder()
-            if (e.textualReady()) qv = e.encodeText(SkEnDict.translate(q))
-        }
-        val qVec = qv ?: return emptyList()
+        val status = DescriptionStatus(
+            DescriptionStatus.State.MODEL_FAILED,
+            unknownWords = tr.unknown,
+            multilingual = used == TextModel.MULTILINGUAL,
+        )
+        val qVec = qv ?: return DescriptionOutcome(emptyList(), status)
         val vecs = vectors(context, s)
-        if (vecs.isEmpty()) return emptyList()
-        return vecs.asSequence()
-            .map { (path, v) -> path to ClipEncoder.cosine(qVec, v) }
-            .filter { it.second >= minCos }
-            .sortedByDescending { it.second }
-            .take(topN)
-            .map { it.first }
-            .toList()
+        if (vecs.isEmpty()) {
+            return DescriptionOutcome(emptyList(), status.copy(state = DescriptionStatus.State.INDEX_EMPTY))
+        }
+        val allowed = AllowedImages.get(context)
+        val indexed = DescriptionLogic.coverage(vecs.map { it.first }, allowed)
+        return DescriptionOutcome(
+            DescriptionLogic.rank(vecs, qVec, minCos),
+            status.copy(state = DescriptionStatus.State.OK, indexed = indexed, total = allowed.size),
+        )
+    }
+
+    // viacjazyčný model dostane pôvodný dopyt (s diakritikou), anglický preklad zo slovníka
+    private fun encode(s: Session, model: TextModel, query: String, english: String): FloatArray? = when (model) {
+        TextModel.MULTILINGUAL -> s.mlEncoder().let { if (it.ready()) it.encodeText(query) else null }
+        TextModel.ENGLISH -> s.encoder().let { if (it.textualReady()) it.encodeText(english) else null }
     }
 
     fun invalidate() {
         closer?.ifOpen { it.invalidate() }
+    }
+}
+
+// Povolené fotky (IndexScope: bez zamknutých a vylúčených priečinkov) pre „spracovaných X z N" — celok sa
+// nepočíta z celého MediaStore. MediaStore a rozsah sa prechádzajú najviac raz za minútu (hľadá sa po písmenách).
+private object AllowedImages {
+    private const val TTL_MS = 60_000L
+
+    private class Snapshot(val paths: Set<String>, val at: Long)
+
+    @Volatile
+    private var last: Snapshot? = null
+
+    fun get(context: Context): Set<String> {
+        val now = SystemClock.elapsedRealtime()
+        last?.let { if (now - it.at < TTL_MS) return it.paths }
+        val scope = IndexScope(context)
+        val paths = HashSet<String>()
+        try {
+            context.contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Images.Media.DATA),
+                null, null, null,
+            )?.use { cursor ->
+                val col = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
+                while (cursor.moveToNext()) {
+                    cursor.getString(col)?.let { if (scope.allows(it)) paths.add(it) }
+                }
+            }
+        } catch (ignored: RuntimeException) {
+            return paths // bez povolenia/MediaStore: celok neznámy (0), nič sa neukladá
+        }
+        last = Snapshot(paths, now)
+        return paths
     }
 }

@@ -133,8 +133,9 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
         val generation = mSearchGeneration.incrementAndGet()
         ensureBackgroundThread {
             try {
-                // okrem názvu súboru zaraď aj zhody podľa OCR textu, QR a mien osôb
-                val extra = org.fossify.gallery.helpers.SmartSearch.extraPaths(applicationContext, text)
+                // okrem názvu súboru zaraď aj zhody podľa mien osôb, OCR textu, QR a popisu (CLIP);
+                // sekcie a stav hľadania podľa popisu (result.description) dorobí obrazovka v ďalšom kroku
+                val result = org.fossify.gallery.helpers.SmartSearch.search(applicationContext, text)
                 if (generation != mSearchGeneration.get()) {
                     return@ensureBackgroundThread
                 }
@@ -142,11 +143,9 @@ class SearchActivity : SimpleActivity(), MediaOperationsListener {
                 // súkromie: výsledky (aj zhody z OCR/osôb/CLIP) len z viditeľných priečinkov — poistka
                 // aj pre prípad, že by sa zamknutá/vylúčená/skrytá fotka dostala do zoznamu všetkých médií
                 val visibility = org.fossify.gallery.helpers.Visibility(applicationContext)
-                val filtered = mAllMedia.filter {
-                    it is Medium && (it.name.contains(text, true) || extra.contains(it.path))
-                        && visibility.isVisible(it.path)
-                } as ArrayList
-                filtered.sortBy { it is Medium && !it.name.startsWith(text, true) }
+                val filtered = result.forGrid(mAllMedia, text) { item ->
+                    (item as? Medium)?.takeIf { visibility.isVisible(it.path) }?.let { it.path to it.name }
+                }
                 val resultPaths = ArrayList(filtered.filterIsInstance<Medium>().map { it.path })
                 val grouped = MediaFetcher(applicationContext).groupMedia(filtered as ArrayList<Medium>, "")
                 runOnUiThread {

@@ -1,0 +1,3198 @@
+# Slovník SK -> EN pre hľadanie podľa popisu (anglický CLIP), načítava ho clip/SkEnDict.kt.
+# Formát: kľúč TAB preklad. Kľúč = základný tvar malými písmenami bez diakritiky; viac slov = fráza
+# (má prednosť pred jednotlivými slovami). Pádové tvary rieši SkStemmer, nepravidelné tvary sú tu priamo.
+# Viacvýznamové slová = najbežnejší obrazový význam. Riadky s # sú komentáre.
+# povodne
+zapad slnka	sunset
+zapad slnko	sunset
+vychod slnka	sunrise
+nocna obloha	night sky
+hviezdna obloha	starry sky
+modra obloha	blue sky
+morske pobrezie	beach coast
+piesocna plaz	sandy beach
+morska hladina	sea
+zasnezene hory	snowy mountains
+stary dom	old house
+stara budova	old building
+male dieta	baby
+novorodenec	newborn baby
+rodinna fotka	family photo
+skupina ludi	group of people
+skupinova fotka	group photo
+portret cloveka	portrait of a person
+svadobna fotka	wedding photo
+vianocny stromcek	christmas tree
+vianocne trhy	christmas market
+ohnostroj	fireworks
+ohnova show	fireworks
+sportove auto	sports car
+stare auto	vintage car
+horsky bicykel	mountain bike
+kvitnuce kvety	blooming flowers
+jesenne listie	autumn leaves
+padajuci sneh	falling snow
+obcianski preukaz	id card document
+vodicsky preukaz	driver license card
+rodny list	birth certificate document
+ucet blocek	receipt
+listok listok	ticket
+menu jedalny listok	restaurant menu
+obrazovka pocitaca	computer screen
+kod ciarovy	barcode
+qr kod	qr code
+spz auta	license plate
+hracie ihrisko	playground
+detske ihrisko	playground
+plavecky bazen	swimming pool
+lyziarske stredisko	ski resort
+pes	dog
+psy	dogs
+psa	dog
+psik	puppy
+macka	cat
+macatko	kitten
+kon	horse
+kone	horses
+krava	cow
+ovca	sheep
+prasa	pig
+koza	goat
+vtak	bird
+vtaky	birds
+ryba	fish
+ryby	fish
+medved	bear
+srna	deer
+jelen	deer
+liska	fox
+zajac	rabbit
+veverica	squirrel
+motyl	butterfly
+vcela	bee
+pavuk	spider
+mravec	ant
+had	snake
+jaster	lizard
+korytnacka	turtle
+zaba	frog
+slon	elephant
+lev	lion
+tiger	tiger
+zirafa	giraffe
+zebra	zebra
+opica	monkey
+kura	chicken
+sliepka	hen
+kohut	rooster
+kacica	duck
+hus	goose
+delfin	dolphin
+velryba	whale
+zralok	shark
+plaz	beach
+more	sea
+ocean	ocean
+jazero	lake
+voda	water
+rieka	river
+potok	stream
+hory	mountains
+hora	mountain
+vrch	hill
+kopec	hill
+les	forest
+hora les	forest
+strom	tree
+stromy	trees
+kvet	flower
+kvety	flowers
+ruza	rose
+tulipan	tulip
+trava	grass
+pole	field
+luka	meadow
+krajina	landscape
+priroda	nature
+sneh	snow
+lad	ice
+dazd	rain
+hmla	fog
+duha	rainbow
+blesk	lightning
+obloha	sky
+oblaky	clouds
+mrak	cloud
+slnko	sun
+mesiac	moon
+hviezdy	stars
+hviezda	star
+zapad	sunset
+vychod	sunrise
+vodopad	waterfall
+jaskyna	cave
+pust	desert
+sopka	volcano
+zahrada	garden
+park	park
+cesta	road
+chodnik	path
+most	bridge
+skala	rock
+utes	cliff
+ostrov	island
+dolina	valley
+jar	spring
+leto	summer
+jesen	autumn
+zima	winter
+vecer	evening
+noc	night
+rano	morning
+den	day
+sumrak	dusk
+mesto	city
+dedina	village
+dom	house
+budova	building
+byt	apartment
+chata	cabin
+kostol	church
+hrad	castle
+zamok	castle
+veza	tower
+ulica	street
+namestie	square
+obchod	shop
+trh	market
+nakupne centrum	shopping mall
+kancelaria	office
+skola	school
+nemocnica	hospital
+hotel	hotel
+restauracia	restaurant
+kaviaren	cafe
+letisko	airport
+stanica	station
+muzeum	museum
+kniznica	library
+kupalisko	swimming pool
+stadion	stadium
+fontana	fountain
+socha	statue
+pamiatka	monument
+auto	car
+vlak	train
+lietadlo	airplane
+lod	boat
+clnok	boat
+bicykel	bicycle
+motorka	motorcycle
+autobus	bus
+kamion	truck
+nakladiak	truck
+traktor	tractor
+helikoptera	helicopter
+vrtulnik	helicopter
+elektricka	tram
+metro	subway
+taxi	taxi
+clovek	person
+ludia	people
+dieta	child
+deti	children
+babatko	baby
+chlapec	boy
+dievca	girl
+muz	man
+chlap	man
+zena	woman
+babka	grandmother
+dedko	grandfather
+rodina	family
+tvar	face
+usmev	smile
+ruka	hand
+oko	eye
+vlasy	hair
+svadba	wedding
+oslava	party
+narodeniny	birthday
+vianoce	christmas
+velka noc	easter
+silvester	new year party
+promocia	graduation
+koncert	concert
+festival	festival
+pohreb	funeral
+jedlo	food
+chlieb	bread
+pizza	pizza
+hamburger	hamburger
+kava	coffee
+caj	tea
+pivo	beer
+vino	wine
+voda napoj	water drink
+ovocie	fruit
+jablko	apple
+banan	banana
+pomaranc	orange
+zelenina	vegetables
+torta	cake
+kolac	cake
+zakusok	dessert
+zmrzlina	ice cream
+polievka	soup
+salat	salad
+maso	meat
+syr	cheese
+vajce	egg
+cestoviny	pasta
+ryza	rice
+cokolada	chocolate
+dokument	document
+faktura	invoice document
+papier	paper document
+text	text document
+tabulka	table spreadsheet
+graf	chart
+podpis	signature
+peciatka	stamp
+zmluva	contract document
+ucet	receipt
+blocek	receipt
+listok	ticket
+kniha	book
+noviny	newspaper
+casopis	magazine
+mapa	map
+obrazovka	screen
+pocitac	computer
+notebook	laptop
+telefon	phone
+tablet	tablet
+klavesnica	keyboard
+formular	form document
+certifikat	certificate document
+diplom	diploma document
+vysvedcenie	school report document
+hodinky	watch
+okuliare	eyeglasses
+topanky	shoes
+oblecenie	clothes
+taska	bag
+kufor	suitcase
+stol	table
+stolicka	chair
+postel	bed
+gauc	sofa
+lampa	lamp
+zrkadlo	mirror
+dvere	door
+okno	window
+kluc	key
+hracka	toy
+lopta	ball
+kytica	bouquet
+svieca	candle
+darcek	gift
+balon	balloon
+foto	photo
+obraz	painting
+socha predmet	sculpture
+gitara	guitar
+klavir	piano
+husle	violin
+kamera	camera
+fotoaparat	camera
+futbal	football
+hokej	hockey
+basketbal	basketball
+tenis	tennis
+beh	running
+turistika	hiking
+lyzovanie	skiing
+snowboard	snowboard
+korculovanie	skating
+plavanie	swimming
+tanec	dancing
+joga	yoga
+bicyklovanie	cycling
+rybarcenie	fishing
+kempovanie	camping
+dovolenka	vacation
+vylet	trip
+cestovanie	travel
+grilovacka	barbecue
+cerveny	red
+cervena	red
+modry	blue
+modra	blue
+zeleny	green
+zelena	green
+zlty	yellow
+zlta	yellow
+biely	white
+biela	white
+cierny	black
+cierna	black
+oranzovy	orange
+ruzovy	pink
+ruzova	pink
+fialovy	purple
+hnedy	brown
+sedy	gray
+zlaty	golden
+strieborny	silver
+# funkcne
+a	and
+aj	also
+i	and
+alebo	or
+ani	nor
+ci	or
+ze	that
+ako	like
+na	on
+nad	above
+pod	under
+pred	in front of
+za	behind
+pri	near
+vedla	next to
+okolo	around
+medzi	between
+s	with
+so	with
+bez	without
+v	in
+vo	in
+z	from
+zo	from
+do	into
+od	from
+k	to
+ku	to
+o	about
+po	after
+u	at
+cez	through
+pre	for
+proti	against
+oproti	opposite
+napriec	across
+pozdlz	along
+uprostred	in the middle of
+vnutri	inside
+vonku	outside
+tu	here
+tam	there
+moj	my
+moja	my
+moje	my
+moji	my
+tvoj	your
+tvoja	your
+nas	our
+nasa	our
+nase	our
+vas	your
+jeho	his
+jej	her
+ich	their
+tento	this
+toto	this
+tieto	these
+nejaky	some
+vela	many
+mnoho	many
+malo	few
+vsetci	everyone
+vsetko	everything
+sam	alone
+spolu	together
+jeden	one
+jedna	one
+jedno	one
+dva	two
+dve	two
+dvaja	two
+tri	three
+traja	three
+styri	four
+pat	five
+sest	six
+sedem	seven
+osem	eight
+devat	nine
+desat	ten
+dvadsat	twenty
+sto	hundred
+tisic	thousand
+prvy	first
+druhy	second
+treti	third
+posledny	last
+dvojica	pair
+par	couple
+trojica	three
+skupina	group
+kopa	pile
+hromada	heap
+rad	row
+kus	piece
+polovica	half
+ale	but
+# farby_vlastnosti
+farba	color
+farebny	colorful
+pestrofarebny	colorful
+ciernobiely	black and white
+sivy	gray
+tyrkysovy	turquoise
+bezovy	beige
+bordovy	burgundy
+tmavomodry	navy blue
+svetlomodry	light blue
+tmavozeleny	dark green
+svetlozeleny	light green
+tmavy	dark
+svetly	light
+jasny	bright
+pastelovy	pastel
+priesvitny	transparent
+leskly	shiny
+matny	matte
+velky	big
+maly	small
+obrovsky	huge
+drobny	tiny
+vysoky	tall
+nizky	low
+dlhy	long
+kratky	short
+siroky	wide
+uzky	narrow
+hruby	thick
+tenky	thin
+stary	old
+novy	new
+moderny	modern
+historicky	historic
+starobyly	ancient
+mlady	young
+pekny	beautiful
+krasny	beautiful
+skaredy	ugly
+roztomily	cute
+smiesny	funny
+vesely	happy
+smutny	sad
+nahnevany	angry
+unaveny	tired
+spiaci	sleeping
+usmiaty	smiling
+placuci	crying
+mokry	wet
+suchy	dry
+cisty	clean
+spinavy	dirty
+rozbity	broken
+prazdny	empty
+plny	full
+otvoreny	open
+zatvoreny	closed
+teply	warm
+horuci	hot
+studeny	cold
+mrazivy	frosty
+zasnezeny	snowy
+dazdivy	rainy
+slnecny	sunny
+zamraceny	cloudy
+hmlisty	foggy
+veterny	windy
+nocny	night
+ranny	morning
+vecerny	evening
+letny	summer
+zimny	winter
+jarny	spring
+jesenny	autumn
+dreveny	wooden
+kovovy	metal
+plastovy	plastic
+skleneny	glass
+kamenny	stone
+tehlovy	brick
+papierovy	paper
+kozeny	leather
+vlneny	woolen
+bavlneny	cotton
+hodvabny	silk
+zlatisty	golden
+okruhly	round
+hranaty	square
+stvorcovy	square
+gulaty	round
+pruhovany	striped
+kockovany	checkered
+bodkovany	polka dot
+kvetovany	floral
+rovny	straight
+krivy	crooked
+ostry	sharp
+makky	soft
+tvrdy	hard
+tazky	heavy
+lahky	light
+rychly	fast
+pomaly	slow
+divoky	wild
+domaci	domestic
+lesny	forest
+morsky	sea
+horsky	mountain
+mestsky	urban
+vidiecky	rural
+detsky	children's
+sportovy	sports
+elektricky	electric
+digitalny	digital
+rucny	hand
+zelenkavy	greenish
+sladky	sweet
+slany	salty
+kysly	sour
+palivy	spicy
+cerstvy	fresh
+peceny	baked
+vyprazany	fried
+grilovany	grilled
+vareny	boiled
+surovy	raw
+domacky	homemade
+vianocny	christmas
+velkonocny	easter
+svadobny	wedding
+narodeninovy	birthday
+# domacnost
+domacnost	household
+izba	room
+obyvacka	living room
+obyvacia izba	living room
+spalna	bedroom
+kuchyna	kitchen
+kupelna	bathroom
+zachod	toilet
+toaleta	toilet
+wc	toilet
+predsien	hallway
+chodba	corridor
+schodisko	staircase
+schody	stairs
+pivnica	cellar
+povala	attic
+podkrovie	attic
+balkon	balcony
+terasa	terrace
+garaz	garage
+dielna	workshop
+detska izba	nursery
+pracovna	study room
+jedalen	dining room
+spajza	pantry
+komora	storeroom
+nabytok	furniture
+jedalensky stol	dining table
+konferencny stolik	coffee table
+stolik	small table
+pisaci stol	desk
+kreslo	armchair
+pohovka	sofa
+sedacka	sofa
+taburetka	stool
+stolcek	stool
+lavica	bench
+lavicka	bench
+manzelska postel	double bed
+poschodova postel	bunk bed
+detska postielka	crib
+postielka	crib
+koliska	cradle
+matrac	mattress
+vankus	pillow
+paplon	duvet
+perina	duvet
+deka	blanket
+prikryvka	blanket
+plachta	bed sheet
+obliecka	bedding
+skrina	wardrobe
+satnik	wardrobe
+komoda	dresser
+polica	shelf
+policky	shelves
+kniznica regal	bookshelf
+regal	shelf
+vitrina	display cabinet
+nocny stolik	nightstand
+botnik	shoe rack
+vesiak	coat hanger
+ramienko	clothes hanger
+koberec	carpet
+rohozka	doormat
+zaclona	curtain
+zaves	curtain
+roleta	blind
+zaluzie	blinds
+stolna lampa	desk lamp
+lustr	chandelier
+luster	chandelier
+svietidlo	light fixture
+ziarovka	light bulb
+ziarivka	fluorescent lamp
+sviecka	candle
+svietnik	candlestick
+lampas	lantern
+lucerna	lantern
+vypinac	light switch
+zasuvka	socket
+predlzovacka	extension cord
+kabel	cable
+nabijacka	charger
+bateria	battery
+radiator	radiator
+kachle	stove
+krb	fireplace
+kozub	fireplace
+komin	chimney
+klimatizacia	air conditioner
+ventilator	fan
+zvlhcovac	humidifier
+cisticka vzduchu	air purifier
+termostat	thermostat
+budik	alarm clock
+hodiny	clock
+nastenne hodiny	wall clock
+kukuckove hodiny	cuckoo clock
+ram	frame
+fotoramik	photo frame
+plagat	poster
+kalendar	calendar
+vaza	vase
+kvetinac	flower pot
+truhlik	planter box
+dekoracia	decoration
+ozdoba	ornament
+soska	figurine
+suvenir	souvenir
+kos	basket
+kosik	basket
+odpadkovy kos	trash can
+smetny kos	trash can
+kos na smeti	trash can
+smetiak	trash can
+vrece	sack
+vrecko	bag
+igelitka	plastic bag
+krabica	box
+skatula	box
+karton	cardboard box
+debna	crate
+bedna	crate
+truhla	chest
+kufrik	briefcase
+visiaci zamok	padlock
+klucka	door handle
+vchodove dvere	front door
+brana	gate
+branka	gate
+plot	fence
+parapet	windowsill
+okenica	shutter
+stena	wall
+strop	ceiling
+podlaha	floor
+dlazba	tiles
+kachlicky	tiles
+parkety	parquet floor
+tapeta	wallpaper
+strecha	roof
+kuchynska linka	kitchen counter
+linka	kitchen counter
+drez	sink
+umyvadlo	sink
+vodovodna bateria	faucet
+kohutik	faucet
+sprcha	shower
+sprchovaci kut	shower
+vana	bathtub
+bidet	bidet
+uterak	towel
+osuska	bath towel
+zupan	bathrobe
+mydlo	soap
+sampon	shampoo
+zubna pasta	toothpaste
+zubna kefka	toothbrush
+kefka na zuby	toothbrush
+hreben	comb
+kefa	brush
+fen	hair dryer
+susic vlasov	hair dryer
+zehlicka na vlasy	hair straightener
+holiaci strojcek	electric razor
+ziletka	razor
+holiaca cepel	razor blade
+noznicky	small scissors
+pinzeta	tweezers
+parfum	perfume
+vonavka	perfume
+krem	cream
+make up	makeup
+licidla	makeup
+lak na nechty	nail polish
+toaletny papier	toilet paper
+papierove vreckovky	tissues
+vreckovka	handkerchief
+plienka	diaper
+plienky	diapers
+nocnik	potty
+pracka	washing machine
+susicka	tumble dryer
+susiak	drying rack
+zehlicka	iron
+zehliaca doska	ironing board
+vysavac	vacuum cleaner
+roboticky vysavac	robot vacuum
+metla	broom
+lopatka	dustpan
+mop	mop
+vedro	bucket
+kybel	bucket
+handra	rag
+hubka	sponge
+saponat	detergent
+praci prasok	laundry detergent
+kolicek	clothespin
+snura na pradlo	clothesline
+pradlo	laundry
+chladnicka	refrigerator
+chladnicka s mraznickou	fridge freezer
+mraznicka	freezer
+sporak	stove
+varna doska	cooktop
+rura	oven
+rura na pecenie	oven
+mikrovlnka	microwave oven
+mikrovlnna rura	microwave oven
+umyvacka riadu	dishwasher
+umyvacka	dishwasher
+digestor	range hood
+kavovar	coffee machine
+kanvica	kettle
+rychlovarna kanvica	electric kettle
+cajnik	teapot
+hriankovac	toaster
+mixer	blender
+slahac	mixer
+robot kuchynsky	food processor
+kuchynsky robot	food processor
+friteza	deep fryer
+gril	grill
+toustovac	sandwich maker
+pekarnicka	bread maker
+vaha	scale
+kuchynska vaha	kitchen scale
+osobna vaha	bathroom scale
+riad	dishes
+tanier	plate
+hlboky tanier	soup plate
+miska	bowl
+misa	bowl
+salka	cup
+hrncek	mug
+hrncek na kavu	coffee mug
+pohar	glass
+pohar na vino	wine glass
+krcah	jug
+dzban	jug
+karafa	carafe
+flasa	bottle
+flasa vina	wine bottle
+plechovka	can
+konzerva	tin can
+poharik	small glass
+podsalka	saucer
+pribor	cutlery
+lyzica	spoon
+lyzicka	teaspoon
+vidlicka	fork
+noz	knife
+kuchynsky noz	kitchen knife
+naberacka	ladle
+varecha	wooden spoon
+obracacka	spatula
+metlicka	whisk
+struhadlo	grater
+skrabka	peeler
+otvarac	opener
+otvarac na konzervy	can opener
+vyvrtka	corkscrew
+lis na cesnak	garlic press
+cedidlo	colander
+sitko	strainer
+lievik	funnel
+doska na krajanie	cutting board
+loparik	cutting board
+valcek	rolling pin
+forma na pecenie	baking tin
+plech	baking tray
+hrniec	pot
+panvica	frying pan
+panvicka	small pan
+kastrol	saucepan
+pekac	roasting pan
+tlakovy hrniec	pressure cooker
+pokrievka	lid
+vrchnak	lid
+uzaver	cap
+termoska	thermos
+desiatovy box	lunch box
+doza	container
+nadoba	container
+obrusok	napkin
+servitka	napkin
+obrus	tablecloth
+prestieranie	placemat
+podnos	tray
+tacka	tray
+chnapka	oven mitt
+zastera	apron
+alobal	aluminium foil
+folia	foil
+slamka	drinking straw
+paratko	toothpick
+zapalky	matches
+zapalovac	lighter
+popolnik	ashtray
+# naradie_pristroje
+naradie	tools
+nastroj	tool
+kladivo	hammer
+skrutkovac	screwdriver
+skrutka	screw
+klinec	nail
+matica	nut
+podlozka	washer
+klieste	pliers
+stipacky	wire cutters
+kluc na skrutky	wrench
+francuzsky kluc	adjustable wrench
+imbusovy kluc	allen key
+pilka	saw
+pila	saw
+motorova pila	chainsaw
+vrtacka	drill
+akumulatorova vrtacka	cordless drill
+vrtak	drill bit
+bruska	grinder
+uhlova bruska	angle grinder
+hoblik	plane
+dlato	chisel
+pilnik	file
+sekera	axe
+sekerka	hatchet
+krompac	pickaxe
+lopata	shovel
+ryl	spade
+motyka	hoe
+hrable	rake
+vidly	pitchfork
+kosa	scythe
+kosacka	lawn mower
+krovinorez	brush cutter
+zahradne noznice	pruning shears
+noznice	scissors
+furik	wheelbarrow
+kolecko	wheelbarrow
+hadica	hose
+krhla	watering can
+kanva	watering can
+postrekovac	sprinkler
+rebrik	ladder
+schodiky	step ladder
+lesenie	scaffolding
+meter	tape measure
+zvinovaci meter	tape measure
+vodovaha	spirit level
+pravitko	ruler
+uholnik	set square
+ceruzka	pencil
+lepidlo	glue
+izolepa	adhesive tape
+lepiaca paska	adhesive tape
+paska	tape
+lano	rope
+povraz	rope
+spagat	string
+retaz	chain
+drot	wire
+hacik	hook
+pruzina	spring
+magnet	magnet
+spajkovacka	soldering iron
+zvaracka	welding machine
+kompresor	compressor
+zverak	vise
+kovadlina	anvil
+pracovny stol	workbench
+ponk	workbench
+skrinka na naradie	toolbox
+kufor na naradie	toolbox
+farba na stenu	paint
+stetec	paintbrush
+valcek na malovanie	paint roller
+sprej	spray can
+tmel	putty
+silikon	silicone
+tehla	brick
+dlazdica	tile
+doska	board
+fosna	plank
+tram	beam
+rura potrubie	pipe
+potrubie	pipeline
+ventil	valve
+cerpadlo	pump
+generator	generator
+motor	engine
+prevodovka	gearbox
+ozubene koleso	gear
+koleso	wheel
+pneumatika	tyre
+hever	car jack
+zdvihak	car jack
+baterka	flashlight
+celovka	headlamp
+pristroj	device
+zariadenie	device
+mikroskop	microscope
+dalekohlad	binoculars
+teleskop	telescope
+hvezdarsky dalekohlad	telescope
+lupa	magnifying glass
+kompas	compass
+buzola	compass
+teplomer	thermometer
+barometer	barometer
+tlakomer	blood pressure monitor
+stopky	stopwatch
+kalkulacka	calculator
+kalkulator	calculator
+pocitadlo	abacus
+stolovy pocitac	desktop computer
+laptop	laptop
+monitor	computer monitor
+displej	display
+mys	computer mouse
+pocitacova mys	computer mouse
+podlozka pod mys	mouse pad
+tlaciaren	printer
+skener	scanner
+kopirka	photocopier
+projektor	projector
+platno	projection screen
+reproduktor	speaker
+reproduktory	speakers
+sluchadla	headphones
+sluchadlo	earphone
+mikrofon	microphone
+videokamera	video camera
+webkamera	webcam
+fotak	camera
+zrkadlovka	dslr camera
+objektiv	camera lens
+stativ	tripod
+blesk fotoaparatu	camera flash
+dron	drone
+televizor	television
+televizia	television
+telka	television
+dialkovy ovladac	remote control
+ovladac	remote control
+radio	radio
+gramofon	record player
+platna	vinyl record
+kazeta	cassette tape
+cd	cd
+dvd	dvd
+prehravac	player
+herna konzola	game console
+konzola	game console
+gamepad	gamepad
+joystick	joystick
+mobil	mobile phone
+mobilny telefon	mobile phone
+smartfon	smartphone
+mobilak	mobile phone
+pevna linka	landline phone
+smart hodinky	smartwatch
+inteligentne hodinky	smartwatch
+fitness naramok	fitness tracker
+citacka	e-reader
+router	router
+modem	modem
+antena	antenna
+satelit	satellite dish
+satelitna antena	satellite dish
+usb kluc	usb flash drive
+flash disk	usb flash drive
+pamatova karta	memory card
+disk	disk
+pevny disk	hard drive
+procesor	processor
+cip	chip
+doska plosnych spojov	circuit board
+robot	robot
+3d tlaciaren	3d printer
+sijaci stroj	sewing machine
+pisaci stroj	typewriter
+pokladna	cash register
+bankomat	atm
+automat	vending machine
+semafor	traffic light
+parkovaci automat	parking meter
+hasiaci pristroj	fire extinguisher
+hasicsky pristroj	fire extinguisher
+detektor dymu	smoke detector
+alarm	alarm
+sirena	siren
+zvoncek	bell
+zvon	bell
+hodinky na ruku	wristwatch
+presypacie hodiny	hourglass
+metronom	metronome
+vahy	scales
+laboratorium	laboratory
+skumavka	test tube
+banka laboratorna	flask
+kadicka	beaker
+pipeta	pipette
+petriho miska	petri dish
+centrifuga	centrifuge
+# oblecenie
+saty	dress
+oblek	suit
+sako	jacket
+bunda	jacket
+zimna bunda	winter jacket
+kabat	coat
+prsiplast	raincoat
+vesta	vest
+sveter	sweater
+pulover	pullover
+mikina	hoodie
+tricko	t-shirt
+kosela	shirt
+bluzka	blouse
+top	top
+tielko	tank top
+nohavice	trousers
+rifle	jeans
+dzinsy	jeans
+kratasy	shorts
+kratke nohavice	shorts
+leginy	leggings
+teplaky	sweatpants
+teplakova suprava	tracksuit
+sukna	skirt
+sukienka	skirt
+pyzamo	pajamas
+nocna kosela	nightgown
+spodna bielizen	underwear
+spodne pradlo	underwear
+podprsenka	bra
+trenky	boxer shorts
+slipy	briefs
+ponozky	socks
+podkolienky	knee socks
+pancuchy	stockings
+pancuchove nohavice	tights
+plavky	swimsuit
+bikiny	bikini
+uniforma	uniform
+kroj	folk costume
+kostym	costume
+maska	mask
+karnevalovy kostym	carnival costume
+svadobne saty	wedding dress
+vecerne saty	evening gown
+smoking	tuxedo
+obuv	footwear
+tenisky	sneakers
+botasky	sneakers
+cizmy	boots
+gumaky	rubber boots
+gumene cizmy	rubber boots
+sandale	sandals
+slapky	flip flops
+papuce	slippers
+lodicky	high heels
+topanky na podpatku	high heels
+korcule	ice skates
+kolieskove korcule	roller skates
+lyziarky	ski boots
+pracovne topanky	work boots
+ciapka	cap
+siltovka	baseball cap
+klobuk	hat
+slameny klobuk	straw hat
+baret	beret
+kapucna	hood
+satka	headscarf
+sal	scarf
+satka na krk	neckerchief
+rukavice	gloves
+palciaky	mittens
+kravata	necktie
+motylik	bow tie
+opasok	belt
+traky	suspenders
+gombik	button
+zips	zipper
+vrecko na nohaviciach	pocket
+golier	collar
+rukav	sleeve
+slnecne okuliare	sunglasses
+potapacske okuliare	diving goggles
+lyziarske okuliare	ski goggles
+sperk	jewelry
+sperky	jewelry
+prsten	ring
+snubny prsten	wedding ring
+zasnubny prsten	engagement ring
+nahrdelnik	necklace
+retiazka	necklace
+naramok	bracelet
+nausnice	earrings
+nausnica	earring
+brosna	brooch
+privesok	pendant
+korale	bead necklace
+diadem	tiara
+koruna	crown
+celenka	headband
+gumicka do vlasov	hair tie
+sponka	hair clip
+kabelka	handbag
+ruksak	backpack
+batoh	backpack
+skolska taska	school bag
+aktovka	briefcase
+penazenka	wallet
+cestovny kufor	suitcase
+dazdnik	umbrella
+slnecnik	parasol
+vejar	hand fan
+vreckovy noz	pocket knife
+kluce	keys
+privesok na kluce	keychain
+# jedlo
+obed	lunch
+vecera	dinner
+ranajky	breakfast
+desiata	snack
+olovrant	snack
+pochutka	delicacy
+chlebik	bread
+rozok	bread roll
+zemla	bread roll
+bageta	baguette
+croissant	croissant
+pecivo	pastry
+kolacik	cookie
+narodeninova torta	birthday cake
+svadobna torta	wedding cake
+dezert	dessert
+mucnik	dessert
+susienka	biscuit
+susienky	cookies
+keks	biscuit
+oblatka	wafer
+pernik	gingerbread
+medovnik	honey cake
+strudla	strudel
+buchta	bun
+siska	donut
+donut	donut
+muffin	muffin
+palacinka	pancake
+palacinky	pancakes
+lievance	pancakes
+vafla	waffle
+puding	pudding
+jogurt	yogurt
+tvaroh	cottage cheese
+bryndza	sheep cheese
+ostiepok	smoked cheese
+maslo	butter
+mlieko	milk
+smotana	cream
+slahacka	whipped cream
+vajicko	egg
+vajcia	eggs
+volske oko	fried egg
+prazenica	scrambled eggs
+omeleta	omelette
+bravcove	pork
+hovadzie	beef
+kuracie	chicken meat
+kuracie maso	chicken meat
+steak	steak
+rezen	schnitzel
+vyprazany rezen	schnitzel
+gulas	goulash
+pecienka	roast
+klobasa	sausage
+parok	sausage
+parok v rozku	hot dog
+salam	salami
+salama	salami
+sunka	ham
+slanina	bacon
+udeniny	cured meat
+ryba jedlo	fish dish
+losos	salmon
+tuniak	tuna
+pstruh	trout
+kapor	carp
+krevety	shrimps
+kreveta	shrimp
+musle	mussels
+sushi	sushi
+burger	burger
+sendvic	sandwich
+toast	toast
+hranolky	french fries
+cipsy	chips
+popcorn	popcorn
+kebab	kebab
+tortilla	tortilla
+taco	taco
+spagety	spaghetti
+lasagne	lasagna
+rezance	noodles
+halusky	dumplings
+bryndzove halusky	potato dumplings with sheep cheese
+pirohy	pierogi
+knedla	dumpling
+knedle	dumplings
+rizoto	risotto
+kasa	porridge
+ovsene vlocky	oatmeal
+cerealie	cereal
+musli	muesli
+vyvar	broth
+kapustnica	cabbage soup
+hruska	pear
+slivka	plum
+broskyna	peach
+marhula	apricot
+ceresna	cherry
+visna	sour cherry
+jahoda	strawberry
+malina	raspberry
+cernica	blackberry
+cucoriedka	blueberry
+ribezla	currant
+egres	gooseberry
+hrozno	grapes
+mandarinka	tangerine
+citron	lemon
+limetka	lime
+grapefruit	grapefruit
+ananas	pineapple
+mango	mango
+kiwi	kiwi
+melon	melon
+vodny melon	watermelon
+dyna	watermelon
+kokos	coconut
+avokado	avocado
+figa	fig
+datle	dates
+granatove jablko	pomegranate
+orech	nut
+orechy	nuts
+vlassky orech	walnut
+lieskovy orech	hazelnut
+arasidy	peanuts
+mandle	almonds
+gastan	chestnut
+gastany	chestnuts
+hrozienka	raisins
+zemiak	potato
+zemiaky	potatoes
+mrkva	carrot
+petrzlen	parsley
+zeler	celery
+cibula	onion
+cesnak	garlic
+por	leek
+kapusta	cabbage
+kel	kale
+karfiol	cauliflower
+brokolica	broccoli
+paradajka	tomato
+rajcina	tomato
+uhorka	cucumber
+paprika	bell pepper
+cili	chili pepper
+cuketa	zucchini
+baklazan	eggplant
+tekvica	pumpkin
+kukurica	corn
+hrach	peas
+fazula	beans
+sosovica	lentils
+cicer	chickpeas
+redkovka	radish
+cvikla	beetroot
+repa	beet
+spenat	spinach
+hlavkovy salat	lettuce
+huba	mushroom
+huby	mushrooms
+hrib	porcini mushroom
+sampinon	champignon mushroom
+olivy	olives
+oliva	olive
+uhorky nakladane	pickles
+kysla kapusta	sauerkraut
+korenie	spices
+sol	salt
+cukor	sugar
+med	honey
+dzem	jam
+lekvar	jam
+nutela	chocolate spread
+cukrik	candy
+cukriky	sweets
+lizanka	lollipop
+zuvacka	chewing gum
+zmrzlina v kornutku	ice cream cone
+kornutok	cone
+nanuk	ice lolly
+cukrova vata	cotton candy
+kecup	ketchup
+horcica	mustard
+majoneza	mayonnaise
+omacka	sauce
+olej	oil
+ocot	vinegar
+muka	flour
+cesto	dough
+napoj	drink
+mineralka	mineral water
+dzus	juice
+stava	juice
+limonada	lemonade
+kofola	cola
+kola	cola
+soda	soda
+espresso	espresso
+cappuccino	cappuccino
+kakao	cocoa
+cervene vino	red wine
+biele vino	white wine
+sampanske	champagne
+sekt	sparkling wine
+koktail	cocktail
+drink	cocktail
+alkohol	alcohol
+palenka	spirits
+slivovica	plum brandy
+borovicka	juniper brandy
+whisky	whisky
+vodka	vodka
+smoothie	smoothie
+mliecny kokteil	milkshake
+piknik	picnic
+bufet	buffet
+menu	menu
+jedalny listok	menu
+recept	recipe
+kuchar	cook
+cukraren	pastry shop
+pekaren	bakery
+# zvierata
+zviera	animal
+zvierata	animals
+zvierat	animals
+zvieratko	small animal
+domace zviera	pet
+milacik	pet
+psovi	dog
+psom	dog
+psov	dogs
+psami	dogs
+psicek	little dog
+steniatko	puppy
+stenata	puppies
+fenka	female dog
+pudel	poodle
+jazvecik	dachshund
+vlciak	german shepherd
+labrador	labrador
+retriver	retriever
+kokrspaniel	cocker spaniel
+buldog	bulldog
+civava	chihuahua
+husky	husky
+macky	cats
+maciek	cats
+macicka	kitty
+maciatko	kitten
+maciatka	kittens
+macence	kittens
+kocur	tomcat
+kocurik	kitten
+konik	pony
+ponik	pony
+zrieba	foal
+kobyla	mare
+osol	donkey
+somar	donkey
+mulica	mule
+kravicka	cow
+tela	calf
+byk	bull
+vol	ox
+ovecka	lamb
+jahna	lamb
+baran	ram
+kozliatko	kid goat
+kozel	billy goat
+prasiatko	piglet
+svina	pig
+diviak	wild boar
+kralik	rabbit
+zajacik	bunny
+skrecok	hamster
+morca	guinea pig
+myska	mouse
+potkan	rat
+krysa	rat
+cincila	chinchilla
+fretka	ferret
+jezko	hedgehog
+jez	hedgehog
+vevericka	squirrel
+krt	mole
+netopier	bat
+bobor	beaver
+vydra	otter
+jazvec	badger
+kuna	marten
+lasica	weasel
+vlk	wolf
+ladovy medved	polar bear
+panda	panda
+koala	koala
+klokan	kangaroo
+srnka	roe deer
+daniel	fallow deer
+los	moose
+sob	reindeer
+kamzik	chamois
+kozorozec	ibex
+muflon	mouflon
+rys	lynx
+levica	lioness
+leopard	leopard
+gepard	cheetah
+jaguar	jaguar
+puma	puma
+nosorozec	rhinoceros
+hroch	hippopotamus
+tava	camel
+dromedar	dromedary
+lama	llama
+alpaka	alpaca
+bizon	bison
+zubor	bison
+byvol	buffalo
+antilopa	antelope
+gazela	gazelle
+opicka	monkey
+gorila	gorilla
+simpanz	chimpanzee
+orangutan	orangutan
+lenivec	sloth
+myval	raccoon
+skunk	skunk
+pasavec	armadillo
+tulen	seal
+mroz	walrus
+chobotnica	octopus
+kalmar	squid
+meduza	jellyfish
+hviezdica	starfish
+krab	crab
+rak	crayfish
+homar	lobster
+musla	seashell
+slimak	snail
+slimaky	snails
+dazdovka	earthworm
+cervik	worm
+rybka	small fish
+zlata rybka	goldfish
+akvarium	aquarium
+vtaci	birds
+vtacik	little bird
+vtacence	chicks
+kurca	chick
+kuriatko	chick
+kacatko	duckling
+husa	gosling
+moriak	turkey
+labut	swan
+holub	pigeon
+hrdlicka	dove
+vrabec	sparrow
+sykorka	tit bird
+lastovicka	swallow
+drozd	thrush
+straka	magpie
+vrana	crow
+havran	raven
+sojka	jay
+datel	woodpecker
+kukucka	cuckoo
+sova	owl
+vyr	eagle owl
+orol	eagle
+sokol	falcon
+jastrab	hawk
+mysiak	buzzard
+sup	vulture
+bocian	stork
+cajka	seagull
+kormoran	cormorant
+volavka	heron
+plameniak	flamingo
+pelikan	pelican
+tucniak	penguin
+pstros	ostrich
+pav	peacock
+papagaj	parrot
+andulka	budgie
+kanarik	canary
+kolibrik	hummingbird
+bazant	pheasant
+jarabica	partridge
+uzovka	grass snake
+vretenica	viper
+zmija	adder
+jasterica	lizard
+gekon	gecko
+leguan	iguana
+chameleon	chameleon
+krokodil	crocodile
+aligator	alligator
+ropucha	toad
+mlok	salamander
+hmyz	insect
+chrobak	beetle
+lienka	ladybug
+mravenisko	anthill
+vcielka	bee
+cmeliak	bumblebee
+osa	wasp
+srsen	hornet
+mucha	fly
+komar	mosquito
+husenica	caterpillar
+kobylka	grasshopper
+cvrcek	cricket
+vazka	dragonfly
+pavucina	spider web
+kliest	tick
+blcha	flea
+skorpion	scorpion
+dinosaurus	dinosaur
+drak	dragon
+jednorozec	unicorn
+ul	beehive
+hniezdo	nest
+budka pre vtaky	birdhouse
+vtacia budka	birdhouse
+krmidlo	bird feeder
+klietka	cage
+psia buda	doghouse
+buda	kennel
+mastal	stable
+chliev	barn
+stajna	stable
+kurin	chicken coop
+ohrada	paddock
+voditko	leash
+obojok	collar
+labka	paw
+chvost	tail
+kridlo	wing
+pierko	feather
+pero vtaka	feather
+srst	fur
+kopyto	hoof
+roh	horn
+parozie	antlers
+zobak	beak
+pazur	claw
+nocny motyl	moth
+# rastliny_priroda
+rastlina	plant
+izbova rastlina	potted plant
+kvetina	flower
+kvietok	little flower
+kyticka	bouquet
+veniec	wreath
+adventny veniec	advent wreath
+narcis	daffodil
+snezienka	snowdrop
+krokus	crocus
+lalia	lily
+orchidea	orchid
+slnecnica	sunflower
+sedmokraska	daisy
+margareta	daisy
+pupava	dandelion
+mak	poppy
+nevadza	cornflower
+fialka	violet
+konvalinka	lily of the valley
+levandula	lavender
+hyacint	hyacinth
+gerbera	gerbera
+karafiat	carnation
+chryzantema	chrysanthemum
+georgina	dahlia
+astra	aster
+pivonia	peony
+iris	iris
+kosatec	iris
+lekno	water lily
+lotos	lotus
+kaktus	cactus
+sukulent	succulent
+aloe	aloe
+fikus	ficus
+palma	palm tree
+bambus	bamboo
+paprad	fern
+mach	moss
+lisajnik	lichen
+travnik	lawn
+seno	hay
+slama	straw
+burina	weed
+zihlava	nettle
+datelina	clover
+stvorlistok	four-leaf clover
+bylinky	herbs
+bylina	herb
+mata	mint
+bazalka	basil
+rozmarin	rosemary
+tymian	thyme
+pazitka	chives
+kopor	dill
+harmancek	chamomile
+lipa	linden tree
+stromcek	small tree
+krik	bush
+ker	shrub
+zivy plot	hedge
+dub	oak tree
+buk	beech tree
+breza	birch tree
+smrek	spruce tree
+borovica	pine tree
+smrekovec	larch tree
+javor	maple tree
+gastan strom	chestnut tree
+jasen	ash tree
+topol	poplar tree
+vrba	willow tree
+jelsa	alder tree
+agat	acacia tree
+cyprus	cypress tree
+ceder	cedar tree
+baobab	baobab tree
+ovocny strom	fruit tree
+jablon	apple tree
+ceresna strom	cherry tree
+sakura	cherry blossom
+vinic	grapevine
+vinohrad	vineyard
+sad	orchard
+ovocny sad	orchard
+list	leaf
+listy	leaves
+listok rastliny	leaf
+listie	foliage
+ihlicie	pine needles
+siska borovicova	pine cone
+konar	branch
+vetva	branch
+haluz	branch
+kmen	tree trunk
+pen	tree stump
+koren	root
+kora	bark
+semeno	seed
+semienko	seed
+pucik	bud
+kvitnutie	blossom
+klas	ear of grain
+obilie	grain
+psenica	wheat
+raz	rye
+jacmen	barley
+ovos	oats
+repka	rapeseed
+kukuricne pole	cornfield
+pastvina	pasture
+zahon	flower bed
+sklenik	greenhouse
+foliovnik	polytunnel
+zahradka	small garden
+botanicka zahrada	botanical garden
+vyhlad	view
+panorama	panorama
+pohorie	mountain range
+stit	mountain peak
+vrchol	summit
+kopce	hills
+svah	slope
+udolie	valley
+roklina	gorge
+kanon	canyon
+priepast	abyss
+skaly	rocks
+balvan	boulder
+kamen	stone
+kamienky	pebbles
+strk	gravel
+piesok	sand
+blato	mud
+zem	soil
+poda	soil
+hlina	clay
+prach	dust
+lava	lava
+gejzir	geyser
+ladovec	glacier
+lesy	forests
+prales	jungle
+dzungla	jungle
+hustina	thicket
+cistina	clearing
+haj	grove
+pobrezie	coast
+breh	shore
+zaliv	bay
+zatoka	bay
+pristav	harbour
+molo	pier
+polostrov	peninsula
+rybnik	pond
+jazierko	pond
+mlaka	puddle
+mociar	swamp
+raselinisko	peat bog
+potocik	brook
+pramen	spring water
+studna	well
+priehrada	dam
+nadrz	reservoir
+vlna	wave
+vlny	waves
+priliv	high tide
+duna	sand dune
+oaza	oasis
+savana	savanna
+step	steppe
+tundra	tundra
+nebo	sky
+oblak	cloud
+mraky	clouds
+slniecko	sun
+spln	full moon
+mliecna draha	milky way
+galaxia	galaxy
+vesmir	space
+planeta	planet
+zem planeta	earth
+kometa	comet
+zatmenie	eclipse
+polarna ziara	aurora
+# pocasie_cas
+pocasie	weather
+lejak	downpour
+prehanka	shower
+mrholenie	drizzle
+burka	storm
+hrom	thunder
+snehova vlocka	snowflake
+vlocka	snowflake
+snezenie	snowfall
+fujavica	blizzard
+lavina	avalanche
+cencul	icicle
+namraza	frost
+mraz	frost
+inovat	hoarfrost
+opar	haze
+rosa	dew
+vietor	wind
+vichrica	windstorm
+tornado	tornado
+hurikan	hurricane
+povoden	flood
+zaplava	flood
+sucho	drought
+horucava	heat
+teplo	warmth
+dopoludnie	morning
+poludnie	noon
+popoludnie	afternoon
+polnoc	midnight
+svitanie	dawn
+usvit	dawn
+tma	darkness
+svetlo	light
+tien	shadow
+odraz	reflection
+silueta	silhouette
+vikend	weekend
+sviatok	holiday
+januar	january
+februar	february
+marec	march
+april	april
+maj	may
+jun	june
+jul	july
+august	august
+september	september
+oktober	october
+november	november
+december	december
+pondelok	monday
+utorok	tuesday
+streda	wednesday
+stvrtok	thursday
+piatok	friday
+sobota	saturday
+nedela	sunday
+# doprava
+doprava	transport
+vozidlo	vehicle
+auticko	toy car
+osobne auto	car
+veteran	vintage car
+kabriolet	convertible car
+dodavka	van
+karavan	camper van
+obytne auto	motorhome
+obytny prives	caravan
+prives	trailer
+nakladak	truck
+nakladne auto	truck
+cisterna	tanker truck
+sanitka	ambulance
+zachranka	ambulance
+hasicske auto	fire truck
+policajne auto	police car
+taxik	taxi
+smetiarske auto	garbage truck
+kombajn	combine harvester
+bager	excavator
+rypadlo	excavator
+buldozer	bulldozer
+zeriav	crane
+vysokozdvizny vozik	forklift
+valec	road roller
+trolejbus	trolleybus
+vlaky	trains
+rychlik	express train
+lokomotiva	locomotive
+parna lokomotiva	steam locomotive
+vagon	railway carriage
+kolajnice	railway track
+kolaje	railway track
+zeleznica	railway
+lanovka	cable car
+sedackova lanovka	chairlift
+vlek	ski lift
+motocykel	motorcycle
+skuter	scooter
+kolobezka	kick scooter
+elektricka kolobezka	electric scooter
+bicykle	bicycles
+bicykel pre deti	kids bike
+cestny bicykel	road bike
+elektrobicykel	e-bike
+tandem	tandem bicycle
+trojkolka	tricycle
+odrazadlo	balance bike
+skateboard	skateboard
+kocik	baby stroller
+detsky kocik	baby stroller
+vozik	cart
+nakupny vozik	shopping cart
+voz	wagon
+koc	carriage
+sane	sled
+sanky	sled
+boby	snow sled
+dopravne lietadlo	airliner
+stihacka	fighter jet
+teplovzdusny balon	hot air balloon
+vzducholod	airship
+klzak	glider
+padak	parachute
+paraglajding	paragliding
+raketa	rocket
+raketoplan	space shuttle
+lodka	boat
+cln	boat
+plachetnica	sailboat
+jachta	yacht
+motorovy cln	motorboat
+kajak	kayak
+kanoe	canoe
+pltnik	raft
+plt	raft
+gondola	gondola
+trajekt	ferry
+parnik	steamboat
+vyletna lod	cruise ship
+nakladna lod	cargo ship
+ponorka	submarine
+kotva	anchor
+veslo	oar
+plachta lode	sail
+volant	steering wheel
+sedadlo	seat
+autosedacka	car seat
+bezpecnostny pas	seat belt
+kapota	car hood
+kufor auta	car trunk
+svetlomet	headlight
+evidencne cislo	license plate
+espezetka	license plate
+poznavacia znacka	license plate
+tachometer	speedometer
+palubna doska	dashboard
+cerpacia stanica	gas station
+benzinka	gas station
+nabijacia stanica	charging station
+parkovisko	parking lot
+garaze	garages
+dialnica	highway
+cesticka	path
+priechod pre chodcov	pedestrian crossing
+zebra priechod	zebra crossing
+krizovatka	intersection
+kruhovy objazd	roundabout
+tunel	tunnel
+nadjazd	overpass
+dopravna znacka	traffic sign
+znacka	sign
+znacka stop	stop sign
+smerovka	signpost
+zapcha	traffic jam
+kolona	traffic jam
+nehoda	accident
+autonehoda	car crash
+zeleznicna stanica	railway station
+autobusova stanica	bus station
+zastavka	bus stop
+nastupiste	platform
+cestovny listok	ticket
+letenka	plane ticket
+navigacia	gps navigation
+# stavby_miesta
+stavba	building
+domy	houses
+domcek	small house
+rodinny dom	family house
+panelak	apartment block
+bytovka	apartment building
+mrakodrap	skyscraper
+veziak	high-rise building
+televizna veza	tv tower
+rozhladna	lookout tower
+chalupa	cottage
+zrub	log cabin
+drevenica	wooden house
+srub	log cabin
+stan	tent
+iglu	igloo
+stodola	barn
+mlyn	mill
+veterny mlyn	windmill
+vodny mlyn	watermill
+majak	lighthouse
+hrady	castles
+zrucanina	ruins
+ruiny	ruins
+pevnost	fortress
+hradby	city walls
+palac	palace
+kostolik	small church
+katedrala	cathedral
+bazilika	basilica
+kaplnka	chapel
+klastor	monastery
+synagoga	synagogue
+mesita	mosque
+chram	temple
+pagoda	pagoda
+oltar	altar
+kriz	cross
+cintorin	cemetery
+hrob	grave
+nahrobok	tombstone
+pomnik	memorial
+pamatnik	monument
+busta	bust
+kasna	fountain
+studnicka	spring
+mestecko	town
+velkomesto	big city
+centrum	city centre
+stare mesto	old town
+dedinka	village
+osada	settlement
+sidlisko	housing estate
+predmestie	suburb
+ulicka	alley
+promenada	promenade
+nabrezie	embankment
+ihrisko	playground
+pieskovisko	sandpit
+hojdacka	swing
+smykacka	slide
+kolotoc	carousel
+ruske koleso	ferris wheel
+horska draha	roller coaster
+zabavny park	amusement park
+lunapark	funfair
+zoo	zoo
+zoologicka zahrada	zoo
+cirkus	circus
+galeria	gallery
+divadlo	theatre
+kino	cinema
+opera	opera house
+koncertna sala	concert hall
+skolka	kindergarten
+materska skola	kindergarten
+jasle	nursery
+univerzita	university
+vysoka skola	university
+fakulta	faculty
+trieda	classroom
+telocvicna	gym
+posilnovna	gym
+fitko	gym
+futbalove ihrisko	football pitch
+ihrisko na futbal	football pitch
+tenisovy kurt	tennis court
+kurt	court
+bazen	swimming pool
+aquapark	water park
+wellness	spa
+sauna	sauna
+kupele	spa
+klzisko	ice rink
+zimny stadion	ice rink
+zjazdovka	ski slope
+poliklinika	clinic
+ambulancia	doctor's office
+lekaren	pharmacy
+posta	post office
+postova schranka	mailbox
+schranka	mailbox
+banka	bank
+urad	office
+radnica	town hall
+obecny urad	town hall
+parlament	parliament
+vaznica	prison
+policajna stanica	police station
+hasicska zbrojnica	fire station
+kasarne	barracks
+tovaren	factory
+fabrika	factory
+sklad	warehouse
+elektraren	power plant
+jadrova elektraren	nuclear power plant
+veterna elektraren	wind turbine
+veternik	wind turbine
+solarne panely	solar panels
+fotovoltika	solar panels
+stoziar	pylon
+obchody	shops
+predajna	store
+supermarket	supermarket
+potraviny	grocery store
+trznica	market hall
+jarmok	fair
+stanok	stall
+obchodne centrum	shopping mall
+butik	boutique
+kvetinarstvo	flower shop
+masiarstvo	butcher shop
+kadernictvo	hair salon
+pizzeria	pizzeria
+krcma	pub
+hostinec	inn
+bar	bar
+diskoteka	nightclub
+penzion	guesthouse
+hostel	hostel
+ubytovna	hostel
+kemp	campsite
+autokemp	campsite
+chodnik v lese	forest trail
+turisticky chodnik	hiking trail
+vyhliadka	viewpoint
+lavicka v parku	park bench
+lampa poulicna	street lamp
+poulicna lampa	street lamp
+poulicne osvetlenie	street lights
+vchod	entrance
+vychod z budovy	exit
+dvor	courtyard
+zahradna chatka	garden shed
+altanok	gazebo
+pergola	pergola
+bazen v zahrade	garden pool
+gril v zahrade	garden grill
+jazierko v zahrade	garden pond
+studna v dvore	well
+plot zo dreva	wooden fence
+mur	wall
+obluk	arch
+stlp	column
+schodik	step
+vytah	elevator
+eskalator	escalator
+podium	stage
+javisko	stage
+kulisy	scenery
+interier	interior
+exterier	exterior
+fasada	facade
+architektura	architecture
+stavenisko	construction site
+# sport_hudba
+sport	sport
+sportovec	athlete
+futbalista	football player
+futbalova lopta	soccer ball
+hokejka	hockey stick
+puk	hockey puck
+hokejista	hockey player
+kos na basketbal	basketball hoop
+volejbal	volleyball
+plazovy volejbal	beach volleyball
+hadzana	handball
+tenisova raketa	tennis racket
+raketa na tenis	tennis racket
+tenisova lopticka	tennis ball
+stolny tenis	table tennis
+pingpong	ping pong
+bedminton	badminton
+golf	golf
+golfova palica	golf club
+bejzbal	baseball
+bejzbalova palka	baseball bat
+bejzbalova rukavica	baseball glove
+rugby	rugby
+americky futbal	american football
+florbal	floorball
+kriket	cricket
+lopticka	small ball
+gol	goal
+branka na futbal	football goal
+brankar	goalkeeper
+siet	net
+dres	sports jersey
+medaila	medal
+pohar vitazny	trophy
+trofej	trophy
+vitaz	winner
+sutaz	competition
+zapas	match
+preteky	race
+maraton	marathon
+ciel	finish line
+start	start line
+bezec	runner
+atletika	athletics
+skok do dialky	long jump
+skok do vysky	high jump
+ostep	javelin
+gymnastika	gymnastics
+trampolina	trampoline
+plavec	swimmer
+potapanie	diving
+snorchlovanie	snorkeling
+surfovanie	surfing
+surf	surfboard
+windsurfing	windsurfing
+kiteboarding	kitesurfing
+jachting	sailing
+plachtenie	sailing
+veslovanie	rowing
+splav	rafting
+rafting	rafting
+rybolov	fishing
+udica	fishing rod
+rybar	fisherman
+lyze	skis
+lyziar	skier
+lyziarske palice	ski poles
+bezky	cross-country skis
+snowboarding	snowboarding
+krasokorculovanie	figure skating
+sankovanie	sledding
+bobovanie	sledding
+cyklistika	cycling
+cyklista	cyclist
+horolezectvo	rock climbing
+lezenie	climbing
+lezecka stena	climbing wall
+turista	hiker
+pesia turistika	hiking
+tura	hike
+vysokohorska turistika	mountaineering
+stanovanie	camping
+jazda na koni	horse riding
+jazdectvo	equestrian
+box	boxing
+boxer	boxer
+zapasenie	wrestling
+karate	karate
+judo	judo
+serm	fencing
+lukostrelba	archery
+sip	arrow
+terc	target
+strelba	shooting
+fitnes	fitness
+cvicenie	exercise
+posilnovanie	weightlifting
+cinka	dumbbell
+cinky	dumbbells
+svihadlo	jump rope
+podlozka na cvicenie	yoga mat
+rozcvicka	warm-up
+tancovanie	dancing
+balet	ballet
+tanecnica	dancer
+tanecnik	dancer
+sach	chess
+sachovnica	chessboard
+dama hra	checkers
+karty	playing cards
+hracia kocka	dice
+kocky	dice
+spolocenska hra	board game
+stolova hra	board game
+puzzle	jigsaw puzzle
+skladacka	jigsaw puzzle
+biliard	billiards
+sipky	darts
+bowling	bowling
+kolky	bowling
+minigolf	mini golf
+paintball	paintball
+motokary	go-kart
+formula	formula one race car
+autokros	rallycross
+motokros	motocross
+skateboarding	skateboarding
+skok na trampoline	trampoline jumping
+frisbee	frisbee
+sarkan	kite
+pustanie sarkana	flying a kite
+hudba	music
+hudobny nastroj	musical instrument
+elektricka gitara	electric guitar
+basgitara	bass guitar
+piano	piano
+klavesy	keyboard instrument
+syntak	synthesizer
+syntetizator	synthesizer
+organ	organ
+organ v kostole	church organ
+akordeon	accordion
+harmonika	accordion
+ustna harmonika	harmonica
+viola	viola
+violoncelo	cello
+kontrabas	double bass
+harfa	harp
+flauta	flute
+zobcova flauta	recorder
+fujara	fujara flute
+pistalka	whistle
+klarinet	clarinet
+saxofon	saxophone
+trubka	trumpet
+trombon	trombone
+lesny roh	french horn
+tuba	tuba
+bubon	drum
+bubny	drums
+bicie	drum kit
+bubenik	drummer
+tamburina	tambourine
+xylofon	xylophone
+cinel	cymbal
+triangel	triangle instrument
+gitarista	guitarist
+huslista	violinist
+klavirista	pianist
+spevak	singer
+spevacka	singer
+spev	singing
+zbor	choir
+kapela	band
+orchester	orchestra
+dirigent	conductor
+noty	sheet music
+sluchadla na usi	headphones
+mikrofon na stojane	microphone stand
+gramofonova platna	vinyl record
+karaoke	karaoke
+disko	disco
+dj	dj
+# skola_praca
+ziak	pupil
+ziacka	schoolgirl
+student	student
+studentka	student
+ucitel	teacher
+ucitelka	teacher
+profesor	professor
+vyucovanie	lesson
+tabula	blackboard
+krieda	chalk
+lavica skolska	school desk
+skolska lavica	school desk
+zosit	notebook
+zapisnik	notepad
+blok	notepad
+diar	planner
+knihy	books
+ucebnica	textbook
+slovnik	dictionary
+encyklopedia	encyclopedia
+atlas	atlas
+globus	globe
+pero	pen
+gulockove pero	ballpoint pen
+plniace pero	fountain pen
+fixka	marker
+zvyraznovac	highlighter
+pastelky	crayons
+voskovky	wax crayons
+farbicky	colored pencils
+vodove farby	watercolors
+temperove farby	tempera paints
+stetcek	paintbrush
+paleta	palette
+platno maliarske	canvas
+stojan	easel
+guma	eraser
+peracnik	pencil case
+kruzidlo	compass for drawing
+uhlomer	protractor
+noznicky na papier	scissors
+lepidlo v tycinke	glue stick
+spinka	paper clip
+kancelarska spinka	paperclip
+zosivacka	stapler
+dierovac	hole punch
+sanon	ring binder
+obal	packaging
+zakladac	binder
+papiere	papers
+harok	sheet of paper
+obalka	envelope
+pohladnica	postcard
+pohladnice	postcards
+dopis	letter
+balik	parcel
+balicek	package
+znamka	stamp
+postova znamka	postage stamp
+dokumenty	documents
+doklad	document
+doklady	documents
+uctenka	receipt
+pokladnicny blok	receipt
+ziadost	application form
+potvrdenie	certificate
+index	student record book
+obciansky preukaz	id card
+obcianka	id card
+pas	passport
+cestovny pas	passport
+vodicak	driving licence
+preukaz	id card
+karta	card
+platobna karta	payment card
+kreditna karta	credit card
+vizitka	business card
+bankovka	banknote
+bankovky	banknotes
+peniaze	money
+mince	coins
+minca	coin
+euro	euro
+sek	cheque
+listok do kina	cinema ticket
+vstupenka	ticket
+ciarovy kod	barcode
+prezentacia	presentation
+snimka obrazovky	screenshot
+screenshot	screenshot
+obrazovka mobilu	phone screen
+pismo	handwriting
+rukopis	handwriting
+napis	inscription
+napis na stene	graffiti
+grafiti	graffiti
+logo	logo
+plagatik	poster
+letak	flyer
+brozura	brochure
+komiks	comic book
+mapa sveta	world map
+plan	plan
+nakres	drawing
+vykres	technical drawing
+kresba	drawing
+malba	painting
+akvarel	watercolor painting
+olejomalba	oil painting
+portret	portrait
+autoportret	self portrait
+selfie	selfie
+fotografia	photograph
+fotka	photo
+fotky	photos
+obrazok	picture
+obrazky	pictures
+snimka	photo
+album	photo album
+porada	meeting
+stretnutie	meeting
+konferencia	conference
+prednaska	lecture
+seminar	seminar
+skolenie	training
+pracovisko	workplace
+praca	work
+zamestnanec	employee
+sef	boss
+kolega	colleague
+kolegyna	colleague
+povolanie	occupation
+robotnik	worker
+murar	bricklayer
+stolar	carpenter
+tesar	carpenter
+elektrikar	electrician
+instalater	plumber
+maliar	painter
+automechanik	car mechanic
+mechanik	mechanic
+kovac	blacksmith
+farmar	farmer
+rolnik	farmer
+polnohospodar	farmer
+pastier	shepherd
+zahradnik	gardener
+lesnik	forester
+polovnik	hunter
+lekar	doctor
+doktor	doctor
+lekarka	doctor
+zdravotna sestra	nurse
+sestricka	nurse
+zubar	dentist
+veterinar	veterinarian
+lekarnik	pharmacist
+hasic	firefighter
+hasici	firefighters
+policajt	police officer
+policia	police
+vojak	soldier
+vojaci	soldiers
+armada	army
+pilot	pilot
+letuska	flight attendant
+kapitan	captain
+namornik	sailor
+vodic	driver
+sofer	driver
+casnik	waiter
+casnicka	waitress
+barman	bartender
+pekar	baker
+cukrar	confectioner
+masiar	butcher
+predavac	shop assistant
+predavacka	shop assistant
+pokladnicka	cashier
+kadernik	hairdresser
+kadernicka	hairdresser
+krajcir	tailor
+krajcirka	seamstress
+programator	programmer
+inzinier	engineer
+architekt	architect
+vedec	scientist
+vedkyna	scientist
+astronaut	astronaut
+kozmonaut	astronaut
+novinar	journalist
+fotograf	photographer
+herec	actor
+herecka	actress
+spisovatel	writer
+umelec	artist
+knaz	priest
+farar	priest
+mnich	monk
+mniska	nun
+sudca	judge
+advokat	lawyer
+pravnik	lawyer
+postar	postman
+smetiar	garbage collector
+upratovacka	cleaner
+cistic	cleaner
+# ludia_zdravie
+ludi	people
+ludmi	people
+osoba	person
+osoby	people
+dav	crowd
+zastup	crowd
+muzi	men
+pan	gentleman
+zeny	women
+pani	lady
+dama	lady
+dievcata	girls
+dievcatko	little girl
+chlapci	boys
+chlapcek	little boy
+dietata	child
+dietatom	child
+detmi	children
+detom	children
+decko	kid
+babo	baby
+babatka	babies
+batola	toddler
+dojca	infant
+dvojcata	twins
+tinedzer	teenager
+mladik	young man
+mladez	youth
+dospely	adult
+senior	elderly person
+dochodca	pensioner
+starcek	old man
+starenka	old woman
+rodicia	parents
+mama	mother
+mamka	mom
+mamina	mom
+matka	mother
+otec	father
+tato	dad
+ocko	dad
+oco	dad
+syn	son
+dcera	daughter
+brat	brother
+sestra	sister
+surodenci	siblings
+stara mama	grandmother
+babicka	granny
+stary otec	grandfather
+dedo	grandpa
+vnuk	grandson
+vnucka	granddaughter
+stryko	uncle
+ujo	uncle
+teta	aunt
+bratranec	cousin
+sesternica	cousin
+manzel	husband
+manzelka	wife
+manzelia	married couple
+snubenci	engaged couple
+nevesta	bride
+zenich	groom
+druzicka	bridesmaid
+priatel	friend
+priatelka	girlfriend
+kamarat	friend
+kamaratka	friend
+kamarati	friends
+susedia	neighbours
+sused	neighbour
+host	guest
+hostia	guests
+turisti	tourists
+par zalubencov	couple in love
+zalubenci	lovers
+bozk	kiss
+objatie	hug
+smiech	laughter
+plac	crying
+slzy	tears
+radost	joy
+laska	love
+srdce	heart
+tvare	faces
+hlava	head
+blond vlasy	blonde hair
+kucery	curly hair
+cop	braid
+copy	braids
+brada	beard
+fuzy	mustache
+oci	eyes
+ociach	eyes
+obocie	eyebrow
+mihalnice	eyelashes
+ucho	ear
+usi	ears
+nos	nose
+usta	mouth
+pery	lips
+zub	tooth
+zuby	teeth
+jazyk	tongue
+krk	neck
+rameno	shoulder
+plece	shoulder
+ruky	hands
+dlan	palm
+prst	finger
+prsty	fingers
+palec	thumb
+necht	fingernail
+nechty	fingernails
+laket	elbow
+noha	leg
+nohy	legs
+chodidlo	foot
+pata	heel
+koleno	knee
+brusko	belly
+brucho	belly
+chrbat	back
+hrud	chest
+telo	body
+tetovanie	tattoo
+piercing	piercing
+jazva	scar
+pehy	freckles
+silueta cloveka	human silhouette
+zdravie	health
+choroba	illness
+nemoc	illness
+chripka	flu
+nadcha	cold
+horucka	fever
+zranenie	injury
+obvaz	bandage
+naplast	plaster
+sadra	plaster cast
+barle	crutches
+invalidny vozik	wheelchair
+vozicek	wheelchair
+nosidla	stretcher
+lekarnicka	first aid kit
+lieky	medicine
+liek	medicine
+tabletka	pill
+tabletky	pills
+kapsuly	capsules
+sirup	syrup
+injekcia	injection
+injekcna striekacka	syringe
+striekacka	syringe
+ihla	needle
+ockovanie	vaccination
+vakcina	vaccine
+infuzia	infusion
+kvapky	drops
+mast	ointment
+rontgen	x-ray
+rontgenova snimka	x-ray image
+ultrazvuk	ultrasound
+tomograf	ct scanner
+stetoskop	stethoscope
+fonendoskop	stethoscope
+tlakomer na krv	blood pressure monitor
+glukomer	glucometer
+inhalator	inhaler
+rusko	face mask
+respirator	respirator mask
+rukavice gumene	rubber gloves
+operacia	surgery
+operacna sala	operating room
+pacient	patient
+nemocnicna postel	hospital bed
+zubna ambulancia	dental office
+strojcek na zuby	dental braces
+okuliare na citanie	reading glasses
+kontaktne sosovky	contact lenses
+nacuvaci pristroj	hearing aid
+tehotenstvo	pregnancy
+tehotna	pregnant woman
+porod	childbirth
+masaz	massage
+rehabilitacia	physiotherapy
+vitaminy	vitamins
+kostra	skeleton
+lebka	skull
+kost	bone
+mozog	brain
+pluca	lungs
+krv	blood
+hracky	toys
+plysak	plush toy
+plysovy medvedik	teddy bear
+medvedik	teddy bear
+babika	doll
+babiky	dolls
+kocky lego	lego bricks
+lego	lego
+stavebnica	building blocks
+kocky na stavanie	toy blocks
+autodraha	toy racetrack
+vlacik	toy train
+hojdaci konik	rocking horse
+hrkalka	baby rattle
+cumlik	pacifier
+cumel	pacifier
+flasticka	baby bottle
+podbradnik	bib
+detska stolicka	high chair
+ohradka	playpen
+detsky domcek	playhouse
+bazenik	paddling pool
+nafukovaci bazen	inflatable pool
+nafukovacka	inflatable
+balonik	balloon
+balony	balloons
+bublifuk	soap bubbles
+bubliny	bubbles
+pastelka	crayon
+omalovanka	coloring book
+rozpravka	fairy tale
+rozpravkova kniha	storybook
+snehuliak	snowman
+hrad z piesku	sandcastle
+lopatka a vedierko	bucket and spade
+babkove divadlo	puppet show
+# cinnosti_udalosti
+cinnost	activity
+chodza	walking
+prechadzka	walk
+vencenie	dog walking
+behanie	running
+jogging	jogging
+skakanie	jumping
+skok	jump
+lezenie na strom	tree climbing
+hojdanie	swinging
+smykanie	sliding
+plavanie v mori	swimming in the sea
+kupanie	bathing
+opalovanie	sunbathing
+oddych	relaxing
+odpocinok	rest
+lenosenie	lounging
+spanok	sleeping
+spanie	sleeping
+driemanie	napping
+sedenie	sitting
+statie	standing
+lezanie	lying down
+jedenie	eating
+pitie	drinking
+varenie	cooking
+pecenie	baking
+grilovanie	grilling
+krajanie	cutting
+umyvanie riadu	washing dishes
+upratovanie	cleaning
+vysavanie	vacuuming
+pranie	laundry
+zehlenie	ironing
+nakupovanie	shopping
+nakup	shopping
+citanie	reading
+pisanie	writing
+kreslenie	drawing
+malovanie	painting
+vyfarbovanie	coloring
+fotografovanie	taking photos
+fotenie	taking photos
+natacanie	filming
+ucenie	studying
+studium	studying
+pocitanie	counting
+hranie	playing
+hra	game
+hry	games
+hranie hier	playing games
+hranie na gitare	playing guitar
+hra na klaviri	playing piano
+spievanie	singing
+tancovanie na svadbe	wedding dance
+pozeranie televizie	watching tv
+telefonovanie	phone call
+pracovanie	working
+programovanie	programming
+sitie	sewing
+pletenie	knitting
+hackovanie	crochet
+vysivanie	embroidery
+zahradkarcenie	gardening
+zahradnicenie	gardening
+sadenie	planting
+polievanie	watering plants
+kosenie	mowing
+kosenie travy	mowing the lawn
+hrabanie	raking
+rubanie dreva	chopping wood
+stiepanie dreva	splitting wood
+stavanie	building
+stavba domu	house construction
+rekonstrukcia	renovation
+oprava	repair
+opravovanie	repairing
+malovanie stien	painting walls
+vrtanie	drilling
+zvaranie	welding
+soferovanie	driving
+jazda autom	driving
+jazda na bicykli	cycling
+bicyklovanie po meste	city cycling
+prazdniny	holidays
+zajazd	tour
+pobyt pri mori	seaside holiday
+plavba	cruise
+lietanie	flying
+kempovanie pri jazere	lakeside camping
+taborak	campfire
+ohen	fire
+vatra	bonfire
+ohnisko	fire pit
+opekanie	roasting sausages
+opekacka	campfire cookout
+zber	harvest
+zatva	harvest
+oberacka	grape harvest
+zbieranie hub	mushroom picking
+hubarcenie	mushroom picking
+zbieranie jahod	strawberry picking
+rybacka	fishing
+polovacka	hunting
+lov	hunting
+jazdenie na koni	horse riding
+krmenie	feeding
+krmenie zvierat	feeding animals
+dojenie	milking
+hra s loptou	playing ball
+hra na schovavacku	hide and seek
+sankovanie na kopci	sledding
+gulovanie	snowball fight
+stavanie snehuliaka	building a snowman
+korculovanie na jazere	ice skating on a lake
+lyzovanie v alpach	skiing in the alps
+potapanie v mori	scuba diving
+jazda na lodi	boat ride
+veslovanie na jazere	rowing on a lake
+cvicenie jogy	doing yoga
+meditacia	meditation
+modlitba	prayer
+bohosluzba	church service
+omsa	mass
+krst	baptism
+prve svate prijimanie	first communion
+birmovka	confirmation
+sobas	wedding ceremony
+udalost	event
+party	party
+vecierok	party
+narodeninova oslava	birthday party
+meniny	name day
+vyrocie	anniversary
+svadobna hostina	wedding reception
+zasnuby	engagement
+rozlucka so slobodou	bachelor party
+stuzkova	prom
+ples	ball dance
+maturita	graduation exam
+stedry vecer	christmas eve
+stromcek vianocny	christmas tree
+darceky	gifts
+darcekovy balicek	gift box
+mikulas	saint nicholas
+santa	santa claus
+jezisko	baby jesus
+betlehem	nativity scene
+jaslicky	nativity scene
+adventny kalendar	advent calendar
+kraslica	easter egg
+kraslice	easter eggs
+velkonocne vajicko	easter egg
+korbac	easter whip
+oblievacka	easter splashing
+zajacik velkonocny	easter bunny
+novy rok	new year
+prskavka	sparkler
+fasiangy	carnival
+karneval	carnival
+halloween	halloween
+vyrezavana tekvica	carved pumpkin
+dusicky	all souls day
+sviecky na hrobe	candles on graves
+hody	village feast
+dozinky	harvest festival
+jarmok v meste	town fair
+vystava	exhibition
+veltrh	trade fair
+koncert pod holym nebom	open-air concert
+divadelne predstavenie	theatre performance
+predstavenie	performance
+show	show
+sutaz krasy	beauty contest
+smutok	mourning
+protest	protest
+demonstracia	demonstration
+pochod	march
+prehliadka	parade
+sprievod	procession
+vojenska prehliadka	military parade
+volby	election
+vylet do hor	trip to the mountains
+dovolenka pri mori	beach holiday
+# rozne
+predmet	object
+vec	thing
+veci	things
+material	material
+drevo	wood
+polena	firewood logs
+poleno	log
+kov	metal
+zelezo	iron
+ocel	steel
+hlinik	aluminium
+zlato	gold
+striebro	silver
+sklo	glass
+plast	plastic
+guma material	rubber
+koza material	leather
+latka	fabric
+bavlna	cotton
+hodvab	silk
+kamen dlazobny	paving stone
+mramor	marble
+beton	concrete
+asfalt	asphalt
+porcelan	porcelain
+keramika	ceramics
+hlineny hrniec	clay pot
+kristal	crystal
+diamant	diamond
+drahokam	gemstone
+perla	pearl
+perly	pearls
+musle na plazi	seashells
+kruh	circle
+stvorec	square
+trojuholnik	triangle
+obdlznik	rectangle
+gula	sphere
+kocka	cube
+valec tvar	cylinder
+pyramida	pyramid
+srdiecko	heart shape
+hviezdicka	little star
+sipka	arrow
+ciara	line
+bodka	dot
+vzor	pattern
+mozaika	mosaic
+ornament	ornament
+textura	texture
+zastava	flag
+vlajka	flag
+transparent	banner
+erb	coat of arms
+cedula	sign board
+tabulka s napisom	sign
+reklama	advertisement
+billboard	billboard
+vyklad	shop window
+vitraz	stained glass
+svaty obrazok	holy picture
+ikona	icon
+ruzenec	rosary
+biblia	bible
+zbran	weapon
+pistol	pistol
+puska	rifle
+mec	sword
+stit ochranny	shield
+brnenie	armor
+rytier	knight
+tank	tank
+delo	cannon
+lietadlova lod	aircraft carrier
+helma	helmet
+prilba	helmet
+cyklisticka prilba	bicycle helmet
+ochranne okuliare	safety goggles
+reflexna vesta	high visibility vest
+hasicska hadica	fire hose
+poziar	fire
+dym	smoke
+popol	ash
+uhlie	coal
+drevene uhlie	charcoal
+plyn	gas
+para	steam
+bublina	bubble
+kvapka	drop
+kaluz	puddle
+flak	stain
+odpad	waste
+smeti	rubbish
+recyklacia	recycling
+kontajner	container
+kontajnery	containers
+popolnica	dustbin
+sud	barrel
+sudok	small barrel
+kanister	jerrycan
+paleta drevena	wooden pallet
+lavor	basin
+umyvadielko	small basin
+fontanka	drinking fountain
+hydrant	fire hydrant
+kanal	manhole
+poklop	manhole cover
+odkvap	gutter
+antena na streche	roof antenna
+solarny panel	solar panel
+zvonica	bell tower
+hodiny na vezi	clock tower
+kompas turisticky	compass
+batozok	small backpack
+spacak	sleeping bag
+karimatka	camping mat
+stanovy kolik	tent peg
+termoska s cajom	thermos
+cutora	canteen
+plecniak	rucksack
+lampion	paper lantern
+hojdacia siet	hammock
+hamaka	hammock
+lehatko	deck chair
+lezadlo	sun lounger
+plazova osuska	beach towel
+plazova taska	beach bag
+krem na opalovanie	sunscreen
+nafukovacie koleso	swim ring
+plavacie koleso	swim ring
+rukavniky	armbands
+snorchel	snorkel
+potapacska maska	diving mask
+plutvy	flippers
+neopren	wetsuit
+zachranna vesta	life jacket
+zachranny kruh	lifebuoy
+sietka na motyle	butterfly net
+lupac	nutcracker
+luskacik	nutcracker
+hupacie kreslo	rocking chair
+stojan na bicykle	bike rack
+pumpa na bicykel	bicycle pump
+retaz na bicykel	bicycle chain
+zvoncek na bicykli	bicycle bell
+sedacka na bicykel	child bike seat
+kos na bicykel	bicycle basket
+obrazok na stene	picture on the wall
+mapa na stene	wall map
+nastenka	bulletin board
+magnetka	fridge magnet
+samolepka	sticker
+nalepka	sticker
+odznak	badge
+vyznamenanie	decoration medal
+pohar na pivo	beer glass
+krigel	beer mug
+pivny tanier	beer mat
+flasa piva	beer bottle
+plechovka piva	beer can
+teglik	small cup
+kelimok	plastic cup
+papierovy pohar	paper cup
+karticka	small card
+obruska	doily
+hackovana decka	crocheted doily
+vankusik	cushion
+podsedak	seat cushion
+ihelnicek	pincushion
+nit	thread
+klbko	ball of yarn
+ihlice	knitting needles
+naprstok	thimble
+latkovy	fabric
+gombiky	buttons
+patentka	snap button
+stuha	ribbon
+cipka	lace
+koralky	beads
+ruz na pery	lipstick
+luk a sip	bow and arrow
+topanka	shoe
+flias	bottles
