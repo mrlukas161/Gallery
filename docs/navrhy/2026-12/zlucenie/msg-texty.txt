@@ -1,0 +1,16 @@
+Zlúčenie línie „Texty" do 0.68.0 (tykanie a slovník v zdedených textoch)
+
+- Zdedené texty knižnice commons: 163 slovenských prekrytí v
+  values-sk/strings_commons_sk.xml (tykanie, Kôš, priečinok, appka, úvodzovky
+  „…", 6 chýbajúcich prekladov vrátane „Písmo" na obrazovke Prispôsobiť).
+- Zdedené texty appky vo values-sk/strings.xml: 57 textov a 1 plurál
+  prepísaných na tykanie a slovník projektu, „Fossify Galéria" → „Galéria+",
+  preklepy; doplnený preklad force_landscape_reverse.
+- Mená súborov a priečinkov v potvrdení mazania sú v úvodzovkách „…"
+  (4 riadky v Kotline), hlásenie o Wi-Fi na obrazovke Prepojiť telefón je
+  zarovnané vľavo.
+- Nový SlovakTextsTest (5 testov): žiadne vykanie, slovník, tvar prekrytí,
+  menovité texty a presné názvy volieb v radách.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Thkrk83GD5qsdqS5eb2nne

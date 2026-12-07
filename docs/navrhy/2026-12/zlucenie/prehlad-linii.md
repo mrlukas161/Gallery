@@ -1,10 +1,10 @@
 # Prehľad línií 0.68.0 (pre záverečnú kontrolu)
 
 Každá línia: kroky implementácie → nezávislá kontrola diffu (VERDIKT + nálezy) → dopracovanie nálezov.
-Zadania línií sú v /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/zadania/<línia>-<krok>.md, nálezy pôvodnej kontroly 0.68 v /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/zadania/nalezy-*.json.
+Zadania línií sú v <scratchpad>/zadania/<línia>-<krok>.md, nálezy pôvodnej kontroly 0.68 v <scratchpad>/zadania/nalezy-*.json.
 
 ## Línia server
-# /root/.claude/projects/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/subagents/workflows/wf_44dc2a1f-e18/journal.jsonl: 3 výsledkov
+# <session-dir>/subagents/workflows/wf_44dc2a1f-e18/journal.jsonl: 3 výsledkov
 
 ===== výsledok 1 v2:48de7dc04f0f8f3b578d5ed77579c341035d11c7130d403c7ac57a0b333e8d28 =====
 vetva fix068b-server commit 8412524dfc pushed True
@@ -71,7 +71,7 @@ vetva fix068b-server commit 71995cbec1 pushed True
   zhrnutie: Všetky 4 nálezy recenzenta (P3) boli platné a sú opravené v jednom commite 71995cbec na fix068b-server, pushnuté. Celé unit testy (793), detekt aj JS testy (72) prešli s exit=0, app/schemas je nezmenené. Nič nebolo treba zamietnuť.
 
 ## Línia data
-# /root/.claude/projects/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/subagents/workflows/wf_8e7bc211-d53/journal.jsonl: 3 výsledkov
+# <session-dir>/subagents/workflows/wf_8e7bc211-d53/journal.jsonl: 3 výsledkov
 
 ===== výsledok 1 v2:a7252cf8debb23c0449c7a18e4b4a9484d0c7c07f9db573ab63ff8551104af7c =====
 vetva fix068b-data commit 2ac2a8814a pushed True
@@ -89,7 +89,7 @@ vetva fix068b-data commit 2ac2a8814a pushed True
   NEOVERENÉ: ["Bez telefónu som neoveril skutočný beh: obnovu po vymazaní dát appky alebo preinštalovaní (či AutoBackupStore.list() a metasFor na HyperOS 3 vidia staré ZIP-y v Documents/Galeria+/zalohy a prečítajú z nich metadáta).", "Prehliadač: zrušenie PIN-u pri fotke z Posledných a následné otvorenie fotky z priečinka Camera (otestovaná je len logika takeForViewer).", "Posledné na Domove: výkon nového filtra na veľkej knižnici (Visibility hľadá .nomedia priamo na disku pre každý priečinok a jeho predkov, s pamäťou per priečinok) a to, že sa zobrazia správne fotky.", "Vzhľad nových poznámok v Nastaveniach → Automatická záloha osôb."]
   RIZIKÁ: ["Prázdna záloha už nie je zdravá ani pri ručnom „Zálohovať teraz“, keď existuje záloha s osobami. Kto naozaj zmazal všetky osoby, bude mať natrvalo ponechanú poslednú zálohu s osobami a v Nastaveniach poznámku „posledná záloha neobsahuje žiadne osoby…“. Je to zámerné (ochrana nenahraditeľných dát).", "Telefón, na ktorom nikdy neboli osoby a ktorý má staré zálohy spred metadát (napr. POCO F8): automatické prázdne zálohy budú podozrivé, kým sa raz nespraví ručná záloha. Dopad: neutrálna poznámka a jedna ponechaná stará záloha.", "AutoBackup.run teraz pred zápisom raz vypíše zoznam záloh. ZIP-y bez záznamu v preferenciách sa čítajú len po prvú databázu v nich (bežne žiadne).", "Posledné už neukazujú vylúčené priečinky ani pri „dočasne zobraziť vylúčené“ a skrývajú aj súbory začínajúce bodkou (rovnako ako ostatné obrazovky cez Visibility).", "MainActivity a ViewPagerActivity upravujú aj iné línie. Moje zmeny sú malé: koniec queryRecentPaths a importy, resp. pole mViewerPaths a 6 riadkov okolo PathTransfer, takže pri zlúčení môže vzniknúť konflikt v okolí."]
   CHANGELOG: ["Záloha obľúbených už nezahŕňa fotky z podpriečinkov zamknutých priečinkov ani z vylúčených priečinkov.", "Po vymazaní dát appky alebo preinštalovaní prázdna automatická záloha nevytlačí staršie zálohy s pomenovanými osobami.", "Nastavenia pri poškodenej databáze osôb radia najprv ju obnoviť a pri prázdnej zálohe povedia, že staršie zálohy sa ponechajú.", "Prehliadač po zrušení PIN-u už neotvorí ďalšiu fotku v nesprávnom zozname.", "Posledné na Domove skrývajú aj podpriečinky zamknutých priečinkov a vylúčené priečinky."]
-  zhrnutie: Línia „data“ má hotový krok 1: opravené sú nálezy 1, 2, 3, 11 a 12, nález 13 som overil a v napísanej podobe neplatí (dôkaz je v not_done). Celé unit testy aj detekt skončili s exit=0 a app/schemas je bez zmien. Vetva fix068b-data je pushnutá v dvoch commitoch, posledný je 2ac2a8814a5e622475d796808951f5a181d23c96. Pracovná kópia je /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/wt/data.
+  zhrnutie: Línia „data“ má hotový krok 1: opravené sú nálezy 1, 2, 3, 11 a 12, nález 13 som overil a v napísanej podobe neplatí (dôkaz je v not_done). Celé unit testy aj detekt skončili s exit=0 a app/schemas je bez zmien. Vetva fix068b-data je pushnutá v dvoch commitoch, posledný je 2ac2a8814a5e622475d796808951f5a181d23c96. Pracovná kópia je <scratchpad>/wt/data.
 
 ===== výsledok 2 v2:9610c9151fb52d0276a83eab05b8c1aba4b117739ed87225e0aa16ee99cb35b3 =====
 VERDIKT: opraviť
@@ -121,7 +121,7 @@ vetva fix068b-data commit bdab6fcb74 pushed True
   zhrnutie: V línii „data“ som opravil oba nálezy recenzenta a doplnil chýbajúci bod zadania. Oba nálezy som najprv overil v kóde a platia: tag v0.67.4-build110 metadáta záloh nemá. Zálohy bez metadát teraz dostanú počty osôb a priradení zo svojej F6 a zdravie sa im posúdi chronologicky. Po vymazaní dát appky alebo preinštalovaní preto ani ručná prázdna záloha, ani malá automatická záloha nevytlačí dobrú zálohu z 0.67. Pri nečitateľnej staršej zálohe platí prísnejšia poistka a rotácia takú zálohu ponechá. Poznámky v Nastaveniach už sľubujú ponechanie len jednej, poslednej dobrej zálohy. Telefónu bez osôb nič neradia a pri poškodení hovoria o databáze všeobecne. Celé unit testy aj detekt skončili s exit=0 a app/schemas je bez zmien. Commit bdab6fcb749ba1469e59b57ec003de6935dba73d je pushnutý na fix068b-data.
 
 ## Línia rodina
-# /root/.claude/projects/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/subagents/workflows/wf_7a580fc0-264/journal.jsonl: 4 výsledkov
+# <session-dir>/subagents/workflows/wf_7a580fc0-264/journal.jsonl: 4 výsledkov
 
 ===== výsledok 1 v2:3d34d914b0c752ffdc1833f44406582334a0cd168581a9b1ffa03ec4ec6491b7 =====
 vetva fix068b-rodina commit 4ac9ee9fe1 pushed True
@@ -239,7 +239,7 @@ Medzery zo zadania:
 Overenie: celé :app:testFossDebugUnitTest (794 testov, 0 chýb) aj :app:detekt skončili exit=0. `git status --short app/schemas` je prázdny.
 
 ## Línia spracovanie
-# /root/.claude/projects/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/subagents/workflows/wf_7dfa0e77-9ad/journal.jsonl: 4 výsledkov
+# <session-dir>/subagents/workflows/wf_7dfa0e77-9ad/journal.jsonl: 4 výsledkov
 
 ===== výsledok 1 v2:efc875700769729555fb02e15265761b99395313aa1ec377029c8a7c06f04f8d =====
 vetva fix068b-spracovanie commit 3808438e05 pushed True
@@ -268,7 +268,7 @@ vetva fix068b-spracovanie commit cb77f55bd3 pushed True
   + 30 Mapa robí prechod MediaStore pri každej zmene filtra
   NEDOKONČENÉ: [{"item": "Unit test pre OCR prečistenie (nález 26)", "why": "Logika beží nad Androidom a Room (SharedPreferences, OcrDao, EXIF). Čistú časť tvorí filter povolených priečinkov cez IndexScope.keepAllowed, ktorý zostal nezmenený. Nový dopyt getEmptyPaths je triviálny SELECT."}, {"item": "Zjednotenie výberu strážcu medzi CompareGroups (KEEPER_ORDER) a CompareBulk.exactKeeper", "why": "Nález to označuje ako voliteľné. Zmenou by sa mohol meniť výber ponechanej fotky. Odhad miesta teda vychádza z keepera skupiny (CompareGroups.keeper), nie z exactKeeper."}]
   v {"command": "gw.sh <wt> :app:compileFossDebugKotlin :app:testFossDebugUnitTest --tests 'org.fossify.gallery.helpers.*' --tests 'org.fossify.gallery.clip.*' --tests 'org.fossify.gallery.faces.*'", "exit": "0", "note": "BUILD SUCCESSFUL, nové testy ClipUprightRedoTest, PhotoGridStateTest a CompareGroupsTest prebehli"}
-  v {"command": "gw.sh <wt> :app:testFossDebugUnitTest :app:detekt :app:lintFossDebug", "exit": "0", "note": "BUILD SUCCESSFUL in 6m 12s, všetky tri úlohy sa vykonali. Log: /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/tools/logs/spracovanie-183802-32649.log"}
+  v {"command": "gw.sh <wt> :app:testFossDebugUnitTest :app:detekt :app:lintFossDebug", "exit": "0", "note": "BUILD SUCCESSFUL in 6m 12s, všetky tri úlohy sa vykonali. Log: <scratchpad>/tools/logs/spracovanie-183802-32649.log"}
   v {"command": "git status --short app/schemas", "exit": "0", "note": "prázdne"}
   v {"command": "kontrola dĺžky pridaných riadkov (<=120 znakov)", "exit": "0", "note": "žiadny dlhší riadok"}
   v {"command": "git push -u origin fix068b-spracovanie", "exit": "0", "note": "3808438e0..cb77f55bd"}
@@ -296,7 +296,7 @@ VERDIKT: opraviť
       scenario: Zadanie kroku 2 žiada test ku každej oprave. Pre nález 26 (OcrIndexer.redoRotatedEmptyOnce: filter povolených priečinkov prvý, čítanie po dávkach, processed = allowed − removed) nepribudol žiadny test. Ak by sa poradie keepAllowed a prepočtu znova otočilo alebo by sa prepočítané cesty nevyňali z processed, nič to nezachytí. OcrThreadsTest overuje len obsah mapy ENV (nie, že sa limit() volá pred TessBaseAPI) a IndexOrderTest.mediaStoreNewestFirst len reťazec konštanty. Zmena v OcrEngine alebo indexeroch by nimi prešla.
       fix: Vytiahni výber v redoRotatedEmptyOnce do čistej funkcie (ako ClipUprightRedo.select). Parametre: empty, allowed, running a isTransformed; výstup: cesty na zmazanie. Otestuj, že sa EXIF nečíta pre nepovolené cesty a že zastavenie vráti len dovtedy zmazané. Konštantné testy nahraď testom správania alebo ich vypusť.
   MEDZERY: ["L7: automatická obnova modelu po slovensky (filesDir/clip_ml) sa nerobí. Je to priznané v not_done. Hľadanie pri chýbajúcom modeli prejde na anglický model CLIP (ClipSearch.mlActive), takže funguje, ale bez slovenčiny, kým si Lukáš model ručne nestiahne.", "L4: pri zamietnutom startForeground sa nastaví len odloženie na nabíjanie. Ak ho zamietol vyčerpaný denný limit, nezapíše sa príznak „pozastavené limitom“, takže sa nepokračuje hneď po otvorení appky, ale až na nabíjačke alebo po 6 h. Zadanie to výslovne nežiada, len upozorňujem.", "Krok 2, nález 26: oprava je v kóde, ale chýba test, hoci zadanie ho žiada ku každej oprave.", "Changelog: pole changelog nebolo vo výsledku viditeľné (výstup programátorov je odrezaný), preto som ho neposudzoval."]
-  zhrnutie: Prešiel som celý diff oboch commitov: 3808438e (krok 1, L1–L7) a cb77f55b (krok 2, nálezy 25, 26, 27, 29, 30). Pozrel som aj okolie zmien: IndexingService, HeavyGate, indexery, ClipModels, FamilySyncJob, CompareBulk a PhotoPathsAdapter. Železné pravidlá sú dodržané: app/schemas, gradle.properties, changelog.html, baseline súbory ani .github sa nezmenili. Nová knižnica nepribudla, OcrDao má len nový dotaz bez zmeny schémy a nové texty sú v strings_spracovanie.xml. Posledný log línie (/tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/tools/logs/spracovanie-183802-32649.log) ukazuje, že celé unit testy, detekt aj lintFossDebug prešli na poslednom commite.
+  zhrnutie: Prešiel som celý diff oboch commitov: 3808438e (krok 1, L1–L7) a cb77f55b (krok 2, nálezy 25, 26, 27, 29, 30). Pozrel som aj okolie zmien: IndexingService, HeavyGate, indexery, ClipModels, FamilySyncJob, CompareBulk a PhotoPathsAdapter. Železné pravidlá sú dodržané: app/schemas, gradle.properties, changelog.html, baseline súbory ani .github sa nezmenili. Nová knižnica nepribudla, OcrDao má len nový dotaz bez zmeny schémy a nové texty sú v strings_spracovanie.xml. Posledný log línie (<scratchpad>/tools/logs/spracovanie-183802-32649.log) ukazuje, že celé unit testy, detekt aj lintFossDebug prešli na poslednom commite.
 
 Overil som tieto body:
 - WAKE_LOCK je v manifeste.
@@ -335,7 +335,7 @@ Nález 25: CompareGroup má pole cleanable, vypočítané rovnakým pravidlom ak
 Medzery v zadaní: zmazaný model hľadania po slovensky sa pri zapnutom hľadaní po slovensky automaticky stiahne na Wi-Fi. Keď Android pre vyčerpaný denný limit nepustí službu do popredia, zapíše sa „pozastavené limitom“ a po otvorení appky sa pokračuje hneď.
 
 ## Línia hladanie
-# /root/.claude/projects/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/subagents/workflows/wf_3da875ab-0bc/journal.jsonl: 4 výsledkov
+# <session-dir>/subagents/workflows/wf_3da875ab-0bc/journal.jsonl: 4 výsledkov
 
 ===== výsledok 1 v2:28197099e9bc0ec49d0f680664392b95a3dfc3c05f8ad58471e401b3c87775b3 =====
 vetva fix068b-hladanie commit 46ff2fd94d pushed True
@@ -466,7 +466,7 @@ The P3 about English words ("plane" -> plan) is real, but the proposed fix would
 The full gate (812 unit tests, detekt, lintFossDebug) ended with exit=0, and app/schemas is unchanged. The branch is not merged with the current origin/rel-0.68: the refreshHomeStatus part of MainActivity will need a manual merge.
 
 ## Línia hladanie3
-# /root/.claude/projects/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/subagents/workflows/wf_7b875854-024/journal.jsonl: 3 výsledkov
+# <session-dir>/subagents/workflows/wf_7b875854-024/journal.jsonl: 3 výsledkov
 
 ===== výsledok 1 v2:5569be1e988d49735fa56bb032677ccdcda5e1009202e5980734618edb0847b3 =====
 vetva fix068b-hladanie commit 5d2ab9fcdd pushed True
@@ -528,7 +528,7 @@ vetva fix068b-hladanie commit faab2f2605 pushed True
   + P3 – „Nič isté som nenašiel.“ nad presnými zhodami
   NEDOKONČENÉ: [{"item": "6. „Zobraziť ďalšie (N)“ ako riadok na konci oddielu v mriežke (z kroku 3)", "why": "Je to ťukateľný odkaz v riadku stavu nad výsledkami, čo zadanie pripúšťa. Recenzent to prijal. Mriežka pri vodorovnom posúvaní nemá iné riadky ako fotky."}, {"item": "Pridať rána → wound (z kroku 3)", "why": "Stemmer by naň zviedol aj „ráno“ (morning). Test ráno → morning to stráži."}]
   v {"command": "gw.sh :app:compileFossDebugKotlin :app:testFossDebugUnitTest --tests 'org.fossify.gallery.clip.*' --tests 'org.fossify.gallery.helpers.SmartSearchResultTest'", "exit": "0"}
-  v {"command": "gw.sh :app:testFossDebugUnitTest :app:detekt :app:lintFossDebug", "exit": "0", "note": "968 testov, 0 zlyhaní; všetky tri úlohy bežali (log /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/tools/logs/hladanie-204706-2997.log)"}
+  v {"command": "gw.sh :app:testFossDebugUnitTest :app:detekt :app:lintFossDebug", "exit": "0", "note": "968 testov, 0 zlyhaní; všetky tri úlohy bežali (log <scratchpad>/tools/logs/hladanie-204706-2997.log)"}
   v {"command": "git status --short app/schemas", "exit": "0", "note": "prázdny"}
   v {"command": "git push -u origin fix068b-hladanie", "exit": "0", "note": "5d2ab9fcd..faab2f260"}
   NEOVERENÉ: ["Riadok stavu na telefóne: text „Podľa popisu som nič isté nenašiel.“ nad presnými zhodami, odkaz „Zobraziť ďalšie“, oddeľovač „Menej isté“ a otočenie obrazovky.", "Kvalita výsledkov CLIP pre dopyty s menom alebo značkou („dog max“, „car tesla“) nie je zmeraná, overený je len preklad.", "Výber 62 anglických homografov je ručný úsudok, nie meranie. Slovo, ktoré v zozname chýba, sa v dopyte z viacerých slov preloží ako pred krokom 3 a nepokazí sa horšie.", "Hľadanie v priečinku (PathTransfer) v Obľúbených a v skrytom priečinku a ťuk na riadok v Nastaveniach pri ľahkom profile a na mobilných dátach. Ostáva z kroku 3."]
@@ -543,7 +543,7 @@ vetva fix068b-hladanie commit faab2f2605 pushed True
 Celé testy (968), detekt aj lint skončili s exit=0 a app/schemas je bez zmeny. Slovník má po doplnení 3 325 hesiel (3 315 + 10 nových). „Zobraziť ďalšie“ ostáva odkazom v riadku stave nad výsledkami.
 
 ## Línia sfera-snimanie
-# /root/.claude/projects/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/subagents/workflows/wf_eb5fef83-e70/journal.jsonl: 4 výsledkov
+# <session-dir>/subagents/workflows/wf_eb5fef83-e70/journal.jsonl: 4 výsledkov
 
 ===== výsledok 1 v2:4c78fcb8cc831d94398e129ac04b1ed6e27c17ee9e102a5943f08edad6922336 =====
 vetva sfera-snimanie commit a9950932c2 pushed True
@@ -576,7 +576,7 @@ Počty bodov: UW 25/39, 1× 35/53, 2× 104/155, tele 165/238 (Štandard/Detailn�
 
 Overenie: testy TargetLayout v spherecore, kompilácia appky aj testy balíka sphere prešli (exit 0). Na telefóne nie je nič overené. Celé testy, detekt a lint sú podľa zadania až v kroku 2.
 
-Hlavné súbory sú vo /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/wt/sfera: app/spherecore/src/ …
+Hlavné súbory sú vo <scratchpad>/wt/sfera: app/spherecore/src/ …
 
 ===== výsledok 2 v2:da0bf32ca828721e07d11d33ba9dd80728079f13a0cdad04701f1b542d9297a1 =====
 vetva sfera-snimanie commit efe1404c23 pushed True
@@ -656,7 +656,7 @@ vetva sfera-snimanie commit 9a7f918068 pushed True
 Detekt prvý raz neprešiel na dvoch miestach v mojom novom kóde (zložitá podmienka, príliš hlboké vnorenie v teste). Opravil som to úpravou kódu, baseline je nezmenená. Potom celé overenie prešlo s …
 
 ## Línia sfera-skladac
-# /root/.claude/projects/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/subagents/workflows/wf_d66a7d12-bbe/journal.jsonl: 4 výsledkov
+# <session-dir>/subagents/workflows/wf_d66a7d12-bbe/journal.jsonl: 4 výsledkov
 
 ===== výsledok 1 v2:aa5d95aa8c14b1a84af028977a55024d7ed014e47ed8549f224ab1cc58dcd37a =====
 vetva sfera-skladac commit 8918f81b6e pushed True
@@ -743,7 +743,7 @@ vetva sfera-skladac commit 82383e8ab7 pushed True
   zhrnutie: Dopracovanie línie skladac je hotové a pushnuté (82383e8ab) na vetve sfera-skladac. Všetky štyri nálezy recenzenta platili a sú opravené. P2 K8: pred opravou sa jednosmerný výsek, ktorého pokrytá časť prechádza cez ±180°, vodorovne vôbec neorezal. Teraz sa najväčšia nepokrytá medzera stĺpcov hľadá kruhovo. Ak pokrytá časť prechádza cez ±180°, plátno sa otočí (výrez sa zloží z konca a začiatku plátna cez hconcat). Pokrytá časť je potom v strede a výrez nepretečie cez okraj plnej panorámy. Do GPano ide PoseHeading = kompas + posun stredu a InitialViewHeading = kompas prvého záberu. Bez kompasu sa zapíše PoseHeading = posun. Detekcia starých gúľ Sféry teraz vyžaduje aj to, aby chýbalo zhrnutie GSfera, takže nová guľa bez kompasu sa za starú nepovažuje. Syntetický výsek doprava (yaw 0..+200°) má teraz šírku 1439 z 2048 (0,70), PSNR 22,5 dB voči pravde odvodenej nezávisle z GPano a úvodný pohľad −97,2° je na prvom zábere. Predtým mal celú šírku. P3 onTimeout: stav ostáva Running, kým vlákno skladania neskončí. Statický príznak busy nedovolí spustiť druhé skladanie, kým staré dobieha. P3 test prehliadača: skladač (Warp) a prehliadač (sieť gule, smer pohľadu) používajú spoločné funkcie geometrie. Test prehliadača ich porovnáva pre výrez so všetkými štyrmi okrajmi aj pre otočené plátno a nový WarpGeometryTest overuje skutočné mapy Warp.coarseMaps. P3 upozornenia: sú to celé vety, každá na vlastnom riadku. Záverečná brána prešla: :app:testFossDebugUnitTest (784 testov, 0 chýb), :app:d …
 
 ## Línia poistka
-# /root/.claude/projects/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/subagents/workflows/wf_39e2dd88-4f6/journal.jsonl: 4 výsledkov
+# <session-dir>/subagents/workflows/wf_39e2dd88-4f6/journal.jsonl: 4 výsledkov
 
 ===== výsledok 1 v2:6d181127774834bfb34fd57cc5407eb0e6ee4c0b66bd803430897adb91010757 =====
 vetva test-poistka-068 commit b2a1ce7d64 pushed True
@@ -788,7 +788,7 @@ vetva test-poistka-068 commit 87bd4bff04 pushed True
   v {"command": "git push -u origin test-poistka-068", "exit": "0", "note": "b2a1ce7d6..87bd4bff0"}
   NEOVERENÉ: ["Celý gate.sh s novým krokom ui som nespúšťal (zbytočne by blokoval zámok Gradle). Ten istý príkaz kroku som však spustil samostatne a skončil exit=0.", "Snímky sú z Robolectricu, nie z telefónu: písma, tiene a elevácia sa môžu líšiť a systémové lišty chýbajú. Ako na Xiaomi 15 vyzerá skutočné prekrytie lišty a edge-to-edge, sa bez telefónu overiť nedá.", "Či na telefóne pri prázdnom priečinku (MediaActivity) appka ukáže text prázdneho stavu. V Robolectricu sa nezobrazilo nič."]
   RIZIKÁ: ["ScreenCapture číta skryté polia WindowManagerGlobal (mViews, mParams) reflexiou. Ak ich budúca verzia Androidu alebo Robolectricu premenuje, padnú len snímky (-Psnimky), brány sa to netýka.", "Zadanie odporúčalo Roborazzi 1.79.0, no nie je použitý. Dôvody: Maven Central počas práce vracal 429 a SPOLOCNE.md pravidlo 3 zakazuje nové knižnice. Zadanie výslovne pripúšťa vlastné zachytenie.", "gate.sh je mimo repozitára (scratchpad) a je pozmenený. Ak by ho niekto obnovil zo staršej kópie, krok ui zmizne. Záloha pôvodnej verzie je v scratchpad/diag/snimky/gate.sh.bak."]
-  zhrnutie: Snímky robí ScreenshotsTest. Spúšťa sa len s -Pui -Psnimky a nakreslí 21 obrazoviek v slovenčine na displeji približne ako Xiaomi 15, v svetlej aj tmavej téme, spolu 46 PNG. Ukladá ich do app/build/snimky, do gitu sa nedostanú. Roborazzi som nepoužil a snímky robím vlastným zachytením všetkých okien appky, takže ⋮ menu, Uvítanie aj potvrdenie mazania sú na snímkach so stmaveným pozadím. Snímky a 8 prehľadových listov (3×2, šírka 1600 px) sú v /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/diag/snimky/068/. V gate.sh pribudol krok ui a docs/testy/poistka.md vysvetľuje snímky aj bránu. Pri prehliadke snímok som našiel 9 vecí, nič z toho som neopravil (sú v not_done): vykanie v prázdnom stave Priečinkov a v dialógu mazania, rovné úvodzovky a „odpadkový kôš“, „Vytvoriť nový adresár“ a „Na zoradenie použiť“ v menu, „Vyhľadať v Fotky“, prázdne Hľadanie bez nápovedy, skratky na Domove bez ikon, nejednotné prázdne stavy a zarovnanie pri párovaní. Prehliadač Sféry (GL), náhľady kamier a mriežka priečinka (Robolectric nemá MediaStore) sa vykresliť nedajú. Celé testy bez -Pui (800 testov) a detekt aj 107 testov s -Pui skončili exit=0, app/schemas je bez zmeny. Commit 87bd4bff0 je pushnutý.
+  zhrnutie: Snímky robí ScreenshotsTest. Spúšťa sa len s -Pui -Psnimky a nakreslí 21 obrazoviek v slovenčine na displeji približne ako Xiaomi 15, v svetlej aj tmavej téme, spolu 46 PNG. Ukladá ich do app/build/snimky, do gitu sa nedostanú. Roborazzi som nepoužil a snímky robím vlastným zachytením všetkých okien appky, takže ⋮ menu, Uvítanie aj potvrdenie mazania sú na snímkach so stmaveným pozadím. Snímky a 8 prehľadových listov (3×2, šírka 1600 px) sú v <scratchpad>/diag/snimky/068/. V gate.sh pribudol krok ui a docs/testy/poistka.md vysvetľuje snímky aj bránu. Pri prehliadke snímok som našiel 9 vecí, nič z toho som neopravil (sú v not_done): vykanie v prázdnom stave Priečinkov a v dialógu mazania, rovné úvodzovky a „odpadkový kôš“, „Vytvoriť nový adresár“ a „Na zoradenie použiť“ v menu, „Vyhľadať v Fotky“, prázdne Hľadanie bez nápovedy, skratky na Domove bez ikon, nejednotné prázdne stavy a zarovnanie pri párovaní. Prehliadač Sféry (GL), náhľady kamier a mriežka priečinka (Robolectric nemá MediaStore) sa vykresliť nedajú. Celé testy bez -Pui (800 testov) a detekt aj 107 testov s -Pui skončili exit=0, app/schemas je bez zmeny. Commit 87bd4bff0 je pushnutý.
 
 ===== výsledok 3 v2:2eb52cb7e7c3d89d623af4dafaa662232482ed668fda76f6b99e447737b230f8 =====
 VERDIKT: opraviť
@@ -831,7 +831,7 @@ vetva test-poistka-068 commit 8a1c8049aa pushed True
   zhrnutie: Všetky nálezy recenzenta platili a všetky sú opravené, vrátane P3. Upravil som len testy, testOptions v app/build.gradle.kts a docs. Produkčný kód je bez zmeny. (1) Dymové testy teraz čakajú cez SmokeEnv.settle na vlákna z ensureBackgroundThread a na ich runOnUiThread. Neskorá výnimka na pozadí sa už nestratí ani nezmaže potichu a stráži to nový SmokeEnvTest (4 testy). (2) Zdroje, Kotlin, manifesty a APP_ID sú vstupom úlohy testov. Overil som, že druhý rovnaký beh je UP-TO-DATE a že zmazanie app:layoutManager v layoute úlohu znova spustí a FastScrollerLayoutTest zlyhá. (3) PhotoActivity a PhotoVideoActivity dostávajú content:// cez FileProvider a ComparatorActivity dostáva PathTransfer.forCompare s extras. Všetky tri sa dostanú do RESUMED a príznak resumes to stráži. Zo 43 aktivít sa 41 spustí, iba SplashActivity sa sama zavrie a EditActivity je preskočená. Celé testy aj detekt aj dymové testy s -Pui skončili exit=0 a app/schemas je bez zmeny. Snímky (-Pui -Psnimky) som po zmene settle znova nespúšťal. Commit 8a1c8049a je pushnutý.
 
 ## Línia skuska
-# /root/.claude/projects/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/subagents/workflows/wf_c2ef6934-672/journal.jsonl: 3 výsledkov
+# <session-dir>/subagents/workflows/wf_c2ef6934-672/journal.jsonl: 3 výsledkov
 
 ===== výsledok 1 v2:71b7907ee16674800d2b18b530669b2b1e0aaed3ca72b2b85375bc285cd33137 =====
 vetva fix068b-skuska commit ed5ee65d5f pushed True
@@ -879,7 +879,7 @@ vetva fix068b-skuska commit 88028d4683 pushed True
   zhrnutie: Nález P2 platil: auto_index má predvolene true, takže kópia s prázdnymi databázami sama spustila spracovanie celej knižnice pri otvorení, po 6 h a pri nabíjaní. Po „Rozumiem“ navyše ponúkla „Spustiť spracovanie“. Oprava: App.onCreate v skúšobnej kópii raz nastaví auto_index=false, ak ho používateľ ešte nenastavil. Tým sa vypnú všetky automatické spustenia naraz a v Nastaveniach sa dá znova zapnúť. Uvítanie sa v kópii vynechá a ukáže sa len upozornenie. Rozhodnutia robia čisté funkcie TestCopy.shouldDisableAutoIndex a TestCopy.showsIntro s testami. Pre ostrú appku sa nemení nič a preferencie ani nečíta, čo pripína test. Celá brána (kompilácia, všetky unit testy, detekt, lint) skončila exit=0, app/schemas je čistý, commit 88028d4683e87260024502baea2bde1a102474ea je pushnutý.
 
 ## Línia texty
-# /root/.claude/projects/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/subagents/workflows/wf_4ecf6b5f-8e1/journal.jsonl: 2 výsledkov
+# <session-dir>/subagents/workflows/wf_4ecf6b5f-8e1/journal.jsonl: 3 výsledkov
 
 ===== výsledok 1 v2:066e0280fac3069b1099696a6cf58283b762889f1277203400522d612613e922 =====
 vetva fix068b-texty commit d3c7dd9745 pushed True
@@ -921,8 +921,25 @@ VERDIKT: opraviť
   MEDZERY: ["Bod 1d: v Customization (otváranej zo Settings) chýbajú preklady font a app_font, hoci layout activity_customization.xml ich vždy zobrazuje"]
   zhrnutie: Prešiel som celý diff fix068b-texty (2 commity, 8 súborov, HEAD d3c7dd974 = origin). Iná logika sa nezmenila. V Kotline sú len 4 zadané riadky s úvodzovkami „…“ a v rozložení párovania len zarovnanie riadka pairing_qr_status, v ktorom sa naozaj zobrazuje hláška o Wi-Fi (PairingSections.kt:72). app/schemas, gradle.properties, changelog, baseline súbory a .github sa nezmenili. Kontrola vedúceho dáva 0 nálezov na vetve aj na strome zlúčenom s aktuálnym origin/rel-0.68 (cf640c059); zlúčenie prebehne bez konfliktov. SlovakTextsTest prejde (gw.sh exit=0, výsledok z vyrovnávacej pamäte Gradle, testy sa nespúšťali nanovo). Vlastnou širšou kontrolou celých slovenských textov (preklad knižnice + prekrytia) som nenašiel žiadne zvyšné vykanie, „kôš“ s malým k, „odpadkový“, „adresár“, „zložku“ ani rovné úvodzovky. Výnimkou sú úvodzovky v HTML atribútoch, kde sú správne. Formátovacie parametre, HTML a CDATA sedia s predlohou knižnice. deletion_confirmation je overený správne: používa sa aj pri mazaní virtuálneho priečinka Obľúbené (DirectoryAdapter.kt:680), preto platí „Naozaj chceš vymazať %s?“. Chýbajúce anglické texty vo values/strings.xml: všetky ostatné majú slovenský predvolený text, doplniť treba len force_landscape_reverse. Nálezy sú tri, všetky malé (P3): (1) v bode 1d ostali na obrazovke Prispôsobenie po anglicky texty „Font“ a „App font“, (2) media_management_alternative zmenil význam z možnosti voľby na náhradné riešenie, (3) hide_folder_description a faq_14_text uvádzajú v úvo …
 
+===== výsledok 3 v2:059664692b58bd67971fc64e9fcff127930c72b43643b7dc1ff1c1e6b66baa01 =====
+vetva fix068b-texty commit e5b2465763 pushed True
+  + Nález 1 (P3) / assignment_gap 1d: font a app_font na obrazovke Prispôsobiť
+  + Nález 2 (P3): media_management_alternative
+  + Nález 3 (P3): hide_folder_description a faq_14_text
+  + Celá línia (body 1–5 zadania, predchádzajúce kroky)
+  NEDOKONČENÉ: [{"item": "Texty knižnice, ktoré chýbajú v jej slovenskom preklade a appka ich neukazuje (licencie, URL, mená prekladateľov, značky a pod.)", "why": "Mimo bodu 1d. Doplnené sú len texty, ktoré používateľ naozaj vidí (teraz 6 vrátane font a app_font)."}, {"item": "„médiá“ v popisoch nastavení Galérie a app_launcher_name „Galéria“", "why": "Nejde o vykanie ani o slovo zo slovníka zadania. Výraz „fotky a videá“ je použitý len tam, kde sedí."}]
+  v {"command": "gw.sh wt/texty :app:compileFossDebugKotlin :app:testFossDebugUnitTest :app:detekt :app:lintFossDebug", "exit": "0", "note": "BUILD SUCCESSFUL; 924 testov, 0 zlyhaní, 0 chýb; SlovakTextsTest 5/5; log tools/logs/texty-210220-10032.log"}
+  v {"command": "python3 tools/check_overrides.py wt/texty", "exit": "0", "note": "prekrytí knižnice v values-sk: 163; slovenských súborov: 44; nálezov: 0"}
+  v {"command": "git status --short app/schemas", "exit": "0", "note": "prázdne"}
+  v {"command": "git diff --stat origin/rel-0.68...HEAD", "exit": "0", "note": "8 súborov, všetky zo zadania"}
+  v {"command": "git push -u origin fix068b-texty", "exit": "0", "note": "d3c7dd974..e5b246576, HEAD = origin/fix068b-texty"}
+  NEOVERENÉ: ["Ako vyzerajú a zalamujú sa slovenské texty na telefóne (Xiaomi 15, HyperOS): dialóg mazania, nastavenia, Prispôsobiť (Písmo), O aplikácii, FAQ", "Či prekrytie textov knižnice naozaj platí počas behu v dialógoch a na obrazovkách commons. Očakáva sa to zo zlučovania zdrojov, na zariadení som to nevidel.", "„Kód platí ešte…“ na obrazovke párovania je zarovnané vľavo pod QR kódom v strede (vedľajší účinok toho istého view)"]
+  RIZIKÁ: ["Zlúčenie s novšími commitmi v rel-0.68 sa po tomto kroku neoverovalo nanovo. Recenzent hlásil zlúčenie s cf640c059 bez konfliktov. Toto dopracovanie mení len 3 súbory línie."]
+  CHANGELOG: ["Galéria+ ti teraz všade tyká, aj v starších dialógoch a v častých otázkach, a používa rovnaké slová ako zvyšok appky: Kôš, priečinok, fotky a videá.", "Potvrdenie mazania je kratšie a jasnejšie, napr. „Naozaj chceš presunúť „foto_1.jpg“ (2 MB) do Koša?“, a mená súborov a priečinkov sú v slovenských úvodzovkách.", "Opravené preklepy a nepresné texty (napr. „O aplikácii“, „Šírka“, „Hľadať v priečinku …“, „Písmo“ na obrazovke Prispôsobiť); rady v nastaveniach a v častých otázkach uvádzajú presné názvy volieb a na obrazovke Prepojiť telefón je hlásenie o Wi-Fi zarovnané ako ostatné texty."]
+  zhrnutie: Všetky 3 nálezy recenzenta (P3) som overil v kóde. Všetky platia a všetky sú opravené v commite e5b246576 na vetve fix068b-texty (pushnuté, HEAD = origin). (1) Na obrazovke Prispôsobiť sú teraz po slovensky aj „Písmo“ a „Písmo appky“ (font a app_font). Overil som to v activity_customization.xml knižnice commons 6.1.6, riadky 218 a 235. Iné texty, ktoré táto obrazovka ukazuje, nechýbajú; appbar_scrolling_view_behavior je meno triedy, nie text pre používateľa. (2) media_management_alternative je znova voľba, ako v predlohe: „Ak to nechceš povoliť, môžeš namiesto toho ísť do nastavení zariadenia - … - a povoliť tejto appke správu médií.“ (3) hide_folder_description teraz uvádza „Zobraziť skryté položky“ (show_hidden_items v activity_settings.xml:222) a faq_14_text uvádza „Dočasne zobraziť skryté“ (temporarily_show_hidden v menu_main.xml). Pribudli test namedTexts (font, app_font) a nový test hintsQuoteRealLabels. Záverečná brána prešla, všade exit=0: test 924/0 zlyhaní, detekt, lint, kontrola vedúceho 0 nálezov pri 163 prekrytiach. app/schemas je čistý a diff voči origin/rel-0.68 obsahuje len 8 súborov zo zadania. Za celú líniu: values-sk/strings_commons_sk.xml má 163 prekrytí textov knižnice (prekrytia s vykaním, slovník, menovité texty z bodu 1c a 6 chýbajúcich prekladov). Vo values-sk/strings.xml je prepísaných 57 textov a 1 plurál a pribudol force_landscape_reverse. V kóde sú len 4 riadky s úvodzovkami „…“ a v activity_pairing.xml len zarovnanie hlásenia o Wi-Fi.
+
 ## Línia brana1
-# /root/.claude/projects/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/subagents/workflows/wf_b06ec9f3-b83/journal.jsonl: 1 výsledkov
+# <session-dir>/subagents/workflows/wf_b06ec9f3-b83/journal.jsonl: 3 výsledkov
 
 ===== výsledok 1 v2:814f5d7f000e678861149274249edffb87a4a3a5a10019ee31a2a0ead3e3aee4 =====
 vetva fix068b-brana1 commit 2701bf4cc0 pushed True
@@ -944,6 +961,49 @@ V skúšobnej kópii je sieťová časť rodinného prepojenia úplne nečinná.
 
 Kompilácia a cielené testy sphere, safety a family prešli (exit 0). Celé testy a detekt ostávajú na krok 2.
 
+===== výsledok 2 v2:6d4d5ec4ef183bc8569c70e2434d5eddd24d54c083d03a1f2f9234faa3d1c830 =====
+vetva fix068b-brana1 commit 8a646989a8 pushed True
+  + 1. Deskriptory príznakov 4× menšie, zhody bitovo rovnaké (sfera-1)
+  + 2. Rozpočet príznakov podľa počtu záberov
+  + 3. Poistka pri prelínaní (sfera-2, časť skladača)
+  + 4. Testy skladača s rozložením bodov appky (sfera-3)
+  NEDOKONČENÉ: [{"item": "Bitová zhoda celých výstupných JPEG pred a po zmene v StitchSyntheticTest", "why": "Celá pipeline nedáva ani pri nezmenenom kóde z behu na beh bitovo rovnaký výstup. Medzi základným behom a behom po zmene sa líšia aj obrázky, ktorých sa príznaky vôbec netýkajú: f_norefine (refine=false, SIFT sa nevolá) v 198 tis. z 524 tis. px a pravda a_far_main_gt.jpg (len vykreslenie scény) v 93 tis. px. Rozdiel je aj medzi dvoma behmi už po zmene: n_ rms 0,044° → 0,045°, PSNR 33,61 → 33,62. Rovnosť som preto overil priamo na úrovni deskriptorov a BFMatcher (rovnaký vstup aj výstup matchera, test). Celé výsledky som porovnal len číselne, pozri verification. Zdroj nedeterminizmu som nehľadal, je mimo zadania."}]
+  v {"command": "gw.sh :spherecore:test --rerun --no-build-cache (základ pred zmenou, 2701bf4cc)", "exit": "0", "note": "48 testov, súčet časov 148 s, BUILD 2 min 29 s. Čísla: a_ PSNR 31,38 dB, rms 0,025°; b_ 33,68 dB; i_ s k1 33,68 dB; c_ MAE 13,51/17,61; d_ nesúlad 6,324/11,169; j_ 22,20 dB; k_ 22,45 dB. Páry v a_: 0-1 surové 934/ …
+  v {"command": "gw.sh :spherecore:test --rerun --no-build-cache :app:testFossDebugUnitTest :app:detekt :app:lintFossDebug --continue (prvý pokus)", "exit": "1", "note": "Zlyhal len MatchingTest.detectReturnsByteFeatures: SIFT s nfeatures=1000 vrátil 1001 príznakov (retainBest pri zhodnej odozve). Assert som upravil na ≤ 110 % strop …
+  v {"command": "gw.sh :spherecore:test --rerun --no-build-cache :app:testFossDebugUnitTest :app:detekt :app:lintFossDebug --continue (záverečná brána)", "exit": "0", "note": "spherecore 61 testov, 0 zlyhaní, súčet 221 s. App 926 testov, 0 zlyhaní (testFossDebugUnitTest a detekt UP-TO-DATE z prvého pokusu na rovnakých vstupoch, kde  …
+  v {"command": "git status --short app/schemas", "exit": "0", "note": "prázdne"}
+  NEOVERENÉ: ["Skutočná halda a rýchlosť skladania na Xiaomi 15 (limit haldy bez largeHeap, priemerný počet príznakov na reálnych záberoch). V 0.68 sú 2× a tele aj tak skryté (krok 1), takže rozpočet je len poistka.", "Že OpenCV 4.12 pre Android (appka) dáva SIFT deskriptory tiež ako celé čísla 0..255. Test beží na desktopovom OpenCV 4.9.0 (openpnp). Zdroják SIFT (saturate_cast<uchar>) je v 4.x rovnaký, ale na telefóne som to nemeral. Ak by to neplatilo, convertTo zaokrúhli a zhody sa len nepatrne zmenia, appka nespadne.", "Správanie služby pri NO_FRAMES z prelínania som overil len čítaním kódu (SphereStitchService.run/stitchAndPublish), nie na telefóne.", "Kvalitu skladania pri 2× s 1730 príznakmi na reálnych fotkách. Overená je len syntetická scéna."]
+  RIZIKÁ: ["SIFT dodrží strop príznakov len približne (1000 → 1001 pri zhodnej odozve), takže rozpočet je orientačný, nie tvrdý limit.", "descMat pri párovaní stále vytvára prechodné FloatArray kópie podmnožín (≈ do 3 MB na vlákno). Pri menšom strope sú menšie, ale ostávajú na Java halde.", "Pipeline skladania nie je medzi behmi bitovo deterministická ani bez tejto zmeny. Prahy nových testov majú rezervu (PSNR > 27 dB pri nameraných 31–33 dB).", "Ak by sa všetky zábery ocitli mimo panorámy (prázdne ROI), skladanie teraz skončí NO_FRAMES namiesto zapísania čierneho plátna. Je to zámer, no je to zmena správania."]
+  CHANGELOG: ["Sféra: skladanie gule s mnohými zábermi potrebuje menej pamäte.", "Sféra: ak zábery gule počas skladania zmiznú, skladanie skončí chybou namiesto uloženia čiernej alebo neúplnej gule."]
+  zhrnutie: Krok 2 línie brana1 je hotový a pushnutý (8a646989a). Zmeny sú len v app/spherecore.
+- Deskriptory SIFT sú teraz v bajtoch. Testom som overil, že OpenCV 4.9 vracia celé čísla 0..255 a že BFMatcher dá z bajtov rovnaké zhody ako z floatov. Halda na záber klesla z ≈ 1,56 MB na ≈ 0,41 MB.
+- Matching.maxFeaturesFor(n) nechá do 60 záberov 3000 príznakov, nad 60 záberov 180 000/n, najmenej 1000. Pri 238 záberoch je to ≈ 32 MB namiesto 371 MB. Strop sa zapisuje do stitch_log.txt.
+- Ak pri prelínaní chýba záber, skladač pridá varovanie FRAME_UNREADABLE. Keď sa neprelína ani jeden záber, skončí chybou NO_FRAMES a čierna guľa nevznikne. SphereStitchService túto chybu už správne spracuje, preto som ho nemenil.
+- Pribudli testy skladania s rozložením appky (35, 53, ultraširoký 25, výrez 2× so 104 zábermi). Všetky dobehnú s PSNR 31–33 dB. :spherecore:test sa predĺžil o ≈ 73 s, preto test nie je za prepínačom.
+- Záverečná brána skončila exit=0 a app/schemas je čistý.
+- Celé JPEG výstupy sa nedajú porovnať bitovo, lebo pipeline sa líši aj medzi dvoma behmi nezmeneného kódu. Zhodu som preto overil na úrovni deskriptorov a matchera, čísla v testoch sú v rozsahu bežného rozptylu.
+
+===== výsledok 3 v2:e1916dd1c24b455b76ce4c30e3dbe04d7b777493ca913d7e92ee0e72b2b2709d =====
+VERDIKT: ok
+  MEDZERY: ["Voliteľné odstránenie intent-filtra galeriaplus:// z ladiacej zostavy sa nerobilo (zadanie ho nežiadalo). Skener HyperOS bude kópiu ďalej ponúkať, tá však ukáže len vysvetlenie a zavrie sa.", "Porovnanie čísel StitchSyntheticTest pred zmenou a po nej je len v správe programátora, nie v kóde. Bitovú zhodu však drží MatchingTest (NORM_INF = 0 a zhodný knnMatch) a pre n ≤ 60 sa strop príznakov nemení."]
+  zhrnutie: Prešiel som celý diff origin/rel-0.68...HEAD (3 commity, 24 súborov) vrátane okolia a volajúcich. Nenašiel som chybu ani porušenie pravidiel, ktoré by bránili zlúčeniu.
+
+**Rodinné prepojenie v ostrej appke**
+Ostrá appka sa správa ako doteraz. allowsFamily = isLive. Obe produkčné príchute (foss aj gplay) majú applicationId sk.havrila.galeria a príponu „.debug“ má len debug. Všetky nové podmienky sú v ostrej appke true a poradie volaní sa nezmenilo (acquire, hasPartners, isPaired, FamilyClient.pair/openSession).
+
+**Siete v skúšobnej kópii**
+Skúšobná kópia nemá žiadnu sieťovú cestu. FamilyHttp volá iba FamilyClient (post a call, call ide len cez otvorené sedenie). NSD ide iba cez FamilyServer.acquire a FamilyLocator, ktorý žije len vo FamilyClient. PC server rodinné cesty neobsluhuje. release() pri chýbajúcom vlastníkovi nerobí nič.
+
+V PairingActivity sa v kópii preskočia onCreate, onResume, onPause aj onNewIntent. onDestroy len zastaví vlákno. Dialóg ide cez getAlertDialogBuilder + setupDialogStuff, nezrušiteľný.
+
+**Sféra: skryté čipy 2× a tele**
+Mŕtva cesta tam nevznikla. Pred onZoomReady sú chips prázdne a updateUi všetky čipy skryje (GONE). Zapamätaný „2x“/„tele“ prejde cez selectLens(remember=false) a pick a skončí na 1×. Následné selectDensity a applyPlan už nájdu platný kľúč.
+
+Rozrobená guľa len skladá uložené zábery, objektív nepoužíva. Obnova rozrobeného snímania cez savedInstanceState neexistuje.
+
+**Sféra: ochrana skladanej relácie**
+- SphereResume.exclude vracia absol …
+
 ## Priame zmeny vedúceho na rel-0.68 (mimo línií)
 - `f53a47428` Sféra: riadok pod objektívmi pri 2× a tele hovorí „detail zatiaľ ako pri 1×" namiesto „dlhé snímanie"
   (len text `sfera_c_plan_long` + komentár). Dôvod: zložená guľa má pevnú šírku
@@ -954,4 +1014,19 @@ Kompilácia a cielené testy sphere, safety a family prešli (exit 0). Celé tes
   dáta b50ab7895, spracovanie f39afcf3a, rodina e947fb9ae, Sféra – snímanie 9cf55a9c5, skúšobná kópia eb07bbbc5,
   Sféra – skladač a prehliadač d5a495739. Po d5a495739: `:app:testFossDebugUnitTest` 919 testov, `:spherecore:test`
   48 testov, 0 zlyhaní.
-- Línia hľadania (kroky 1–2 + dopracovanie + krok 3) a línia „poistka" (testy) sa zlúčia ako posledné.
+- Hľadanie (kroky 1–2 + dopracovanie + krok 3 + dopracovanie) zlúčené ako cf640c059: `:app:testFossDebugUnitTest` 981 testov,
+  `:spherecore:test` 48 testov, 0 zlyhaní.
+- Poistka (len testy, nastavenie testov v Gradle a docs/testy/poistka.md) zlúčená ako 69a4aee0b.
+  Na zlúčenom strome: 988 testov + 111 dymových s -Pui (41 zo 43 aktivít spustených, Splash sa zavrie sama,
+  EditActivity preskočená pre natívnu knižnicu), detekt čistý.
+- Texty zlúčené ako 8f75c042d (kontrola prekrytí: 163 prekrytí, 45 slovenských súborov, 0 nálezov).
+- Ešte sa zlúči: línia „brana1" (vetva fix068b-brana1; opravy nálezov sfera-1, sfera-2, sfera-3 a rodina-1 z prvej časti
+  záverečnej kontroly, zoznam v zadania/nalezy-brana1.json).
+
+- f034c5723 (lokálne, overuje sa): zlúčená línia „brana1" (Sféra len 0,6× a 1×, ochrana skladanej relácie, pravdivá
+  hláška o pamäti, skladač: príznaky v bajtoch + rozpočet + poistka pri prelínaní, skúšobná kópia bez siete rodinného
+  prepojenia). Kontrola línie bez nálezov.
+- Beží línia „brana2" (wf_070f0730-38a): 5 nálezov časti A krížovej kontroly (vysledok-brana-a.json) –
+  oznámenie o limite pravdivé aj pri vypnutom automatickom spracovaní, „Zastaviť" počas sťahovania modelu nie je chyba,
+  vypnutie automatického spracovania zastaví automatický beh, „Slovo nepoznám" sa neukáže nad presnými zhodami,
+  jedna veľkosť viacjazyčného modelu (~540 MB). Tieto body NEHLÁS ako nové nálezy, kým línia nie je zlúčená.

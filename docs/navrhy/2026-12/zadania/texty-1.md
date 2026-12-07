@@ -1,9 +1,9 @@
 # Línia TEXTY — krok 1 (zdedené texty: tykanie, slovník projektu, úvodzovky)
 Kľúč línie: `texty` · vetva: `fix068b-texty` (nová, z `origin/rel-0.68`) · pracovná kópia:
-/tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/wt/texty (vytvor cez `git worktree add`, ako píše SPOLOCNE.md).
+<scratchpad>/wt/texty (vytvor cez `git worktree add`, ako píše SPOLOCNE.md).
 
 ## Prečo
-Vedúci si prezrel snímky všetkých obrazoviek (/tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/diag/snimky/068/prehlad-*.png – pozri si ich, sú to obrázky).
+Vedúci si prezrel snímky všetkých obrazoviek (<scratchpad>/diag/snimky/068/prehlad-*.png – pozri si ich, sú to obrázky).
 Nové texty Galérie+ (súbory `values/strings_*.xml`) používateľovi tykajú a držia slovník projektu. Zdedené texty
 pôvodnej galérie (`app/src/main/res/values-sk/strings.xml`, 36 miest) a knižnice commons (jej slovenský preklad,
 119 miest) mu však vykajú a znejú cudzo: „Ste si istý, že chcete vyhodiť "foto_1.jpg" (0 KB) do koša?",
@@ -13,9 +13,9 @@ Používateľ sa sťažuje, že appka pôsobí nejednotne. Toto je čisto textov
 
 ## Podklady
 - Slovenské a predvolené texty knižnice commons 6.1.6 (rozbalené z AAR):
-  /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/diag/texty/commons/res/values-sk/values-sk.xml a …/commons/res/values/values.xml
+  <scratchpad>/diag/texty/commons/res/values-sk/values-sk.xml a …/commons/res/values/values.xml
 - Kontrola vedúceho (spúšťaj priebežne, na konci musí skončiť 0 nálezmi):
-  `python3 /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/tools/check_overrides.py <pracovná kópia>` — overí formátovacie parametre prekrytí voči predvolenému
+  `python3 <scratchpad>/tools/check_overrides.py <pracovná kópia>` — overí formátovacie parametre prekrytí voči predvolenému
   textu knižnice, plurály one/few/other a vykanie v slovenských textoch appky. Skript NEMEŇ; ak hlási falošný
   nález, text preformuluj (napr. bez slova „prosím"), alebo to napíš do výsledku.
 - Pravidlá textov projektu (SPOLOCNE.md): tykanie, krátke vety, úvodzovky „…", slovník: Kôš (s veľkým K ako názov

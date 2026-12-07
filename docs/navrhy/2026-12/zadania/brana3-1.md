@@ -1,10 +1,10 @@
 # Línia „brana3", krok 1 z 1 – opravy po krížovej kontrole (časť B1): Sféra, skúšobná kópia, režim dymových testov
 
-Vetva `fix068b-brana3`, pracovná kópia `/tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/wt/brana3`
+Vetva `fix068b-brana3`, pracovná kópia `<scratchpad>/wt/brana3`
 (základ `origin/rel-0.68`, hlava f034c5723 alebo novšia – texty, poistka a brana1 sú už zlúčené).
 Druhá časť záverečnej krížovej kontroly 0.68 (pohľady „Sféra", „texty" a „skúšobná kópia", strom f034c5723)
 potvrdila 4 nálezy P3. Sú celé (scenár, dôkaz, nezávislé overenie, návrh opravy) v
-`/tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/zadania/vysledok-brana-b1.json`
+`<scratchpad>/zadania/vysledok-brana-b1.json`
 (`dims[].confirmed[]`, pri každom aj `verdict.fix`) – PREČÍTAJ ICH CELÉ a každý si najprv over v kóde.
 Žiadny nepoškodzuje dáta. Ide o to, aby appka nemlčala o zlyhaní, nezapísala záber s nesprávnym objektívom,
 aby skúšobná kópia nesiahala na ostrú appku a aby testy obrazoviek naozaj prešli aj cesty ostrej appky.

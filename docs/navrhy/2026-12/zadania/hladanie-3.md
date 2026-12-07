@@ -1,5 +1,5 @@
 # Línia HĽADANIE — krok 3 (doplnky z merania: slovník, skloňovanie, pravidlo zobrazenia)
-Kľúč línie: `hladanie` · vetva: `fix068b-hladanie` · pracovná kópia: /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/wt/hladanie (existuje z krokov 1 a 2; najprv si
+Kľúč línie: `hladanie` · vetva: `fix068b-hladanie` · pracovná kópia: <scratchpad>/wt/hladanie (existuje z krokov 1 a 2; najprv si
 pozri `git log origin/rel-0.68..HEAD` a diff predošlých krokov vrátane dopracovania po kontrole).
 
 ## Stav vetvy pred týmto krokom (prečítaj najprv)
@@ -14,7 +14,7 @@ pozri `git log origin/rel-0.68..HEAD` a diff predošlých krokov vrátane doprac
 - Z dopracovania po kontrole ostalo vedome nedokončené (rieš v bodoch 7 a 8): text v Nastaveniach
   `a3_index_overview_done_no_clip` a anglické slová, ktoré stemmer preloží ako slovenské.
 
-Podklad (prečítaj celý): /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/diag/benchmark/slovnik068/sprava.md — meranie tvojho slovníka z kroku 1
+Podklad (prečítaj celý): <scratchpad>/diag/benchmark/slovnik068/sprava.md — meranie tvojho slovníka z kroku 1
 (predmety 0,149 → 0,838, skloňované tvary 0,027 → 0,826) a pravidla zobrazenia. Doplnky: `sk_en_doplnky.tsv` tamže.
 Rozhodnutia vedúceho sú nižšie; kde sa líšia od správy, platí toto zadanie.
 

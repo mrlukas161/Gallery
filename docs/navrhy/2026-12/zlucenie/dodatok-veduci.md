@@ -64,3 +64,23 @@
   neprekrývajú. Rozdiel brana4 po zlúčení prečíta vedúci + nezávislá kontrola línie.
 - Prijaté rozhodnutie brana3: v skúšobnej kópii ostáva riadok „Skontrolovať aktualizácie" viditeľný, neklikateľný,
   so súhrnom „Verzia X · skúšobná kópia sa neaktualizuje" (len on ukazuje verziu v Nastaveniach).
+
+## Stav po záverečnej kontrole (8. 12. 2026, 00:04)
+- Finálny strom 0.68.0: `796bd5fdc` (rel-0.68, draft PR #7). Po `2c765834b` pribudol jediný commit – šesť opravených viet
+  v položke 0.68.0 zoznamu zmien (posledná krížová kontrola, pohľad „zmeny": 6× P3, všetko len text; pohľad „delta4"
+  na rozdiel línie brana4: 0 nálezov). Výsledok: `zadania/vysledok-brana-fin.json`.
+- Krížová kontrola spolu: 4 (→brana1) + 5 (→brana2) + 4 (→brana3) + 1 a jedno overené pozorovanie (→brana4) + 0 + 0
+  = 15 opráv v kóde; k tomu 6 viet zoznamu zmien.
+- Brána na `796bd5fdc` (JDK 21): kompilácia, unit testy (1 020, z medzipamäte zostavenia – vstupy zhodné s behom línie),
+  dymové testy v oboch režimoch (118 prípadov, 72 vykonaných, 0 zlyhaní, 46 zámerne preskočených), skladač 61/0,
+  schémy bez zmeny, detekt, lint – všetko exit=0 (`overenie/gate-gallery.out`).
+- JDK 17 (ako CI): na `2c765834b` `assembleFossRelease`, `testFossDebugUnitTest` (1 020 vykonaných, 0 zlyhaní), `detekt`,
+  `lintFossDebug`, `kspFossDebugKotlin` + schémy bez zmeny; na `796bd5fdc` `assembleFossRelease` a `assembleFossDebug`.
+- Skúšobná kópia z `796bd5fdc` poslaná Lukášovi (sk.havrila.galeria.debug, 0.68.0 / 94, podpis v2 ladiacim kľúčom
+  tohto kontajnera – ďalšia kópia z iného kontajnera ju nebude vedieť aktualizovať, kópiu bude treba preinštalovať;
+  ostrej appky sa to netýka).
+- GitHub Actions: stále vypnuté (sonda 7. 12. 23:52: „Actions has been disabled for this repository"), posledný beh
+  14. 11. 2026. Vydanie 0.67.4 z 26. 11. vytvoril účet vlastníka, nie Actions – existuje teda aj cesta bez Actions,
+  ale v tejto relácii nie sú podpisové kľúče ani právo vytvárať vydania.
+- Vydanie 0.68.0 čaká na výslovný súhlas Lukáša. Do `main` sa nič neposlalo.
+- 0.69: vetva `rel-0.69` = `796bd5fdc`; beží audit kódu (workflow audit-069, výstup `audit-069/`), potom E0′ časť B.

@@ -1,0 +1,4 @@
+Plán a podklady: výsledok druhej časti krížovej kontroly, zadanie línie „brana3", brána s behom ako ostrá appka
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Thkrk83GD5qsdqS5eb2nne

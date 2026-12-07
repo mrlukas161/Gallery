@@ -1,10 +1,10 @@
 # Línia „brana2", krok 1 z 1 – opravy po krížovej kontrole (časť A): spracovanie knižnice a hľadanie
 
-Vetva `fix068b-brana2`, pracovná kópia `/tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/wt/brana2`
+Vetva `fix068b-brana2`, pracovná kópia `<scratchpad>/wt/brana2`
 (základ `origin/rel-0.68`, hlava 8f75c042d alebo novšia – texty a poistka sú už zlúčené).
 Záverečná krížová kontrola 0.68 (pohľady „spracovanie" a „hľadanie", strom 69a4aee0b) potvrdila 5 nálezov P3.
 Sú celé (scenár, dôkaz, nezávislé overenie, návrh opravy) v
-`/tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/zadania/vysledok-brana-a.json`
+`<scratchpad>/zadania/vysledok-brana-a.json`
 (`dims[].confirmed[]`, pri každom aj `verdict.fix`) – PREČÍTAJ ICH CELÉ a každý si najprv over v kóde.
 Žiadny nepoškodzuje dáta; ide o pravdivosť hlásení a o to, aby appka urobila, čo používateľ práve prikázal.
 

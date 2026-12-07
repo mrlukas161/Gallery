@@ -1,0 +1,14 @@
+Zlúčenie línie „brana4" do 0.68.0 (opravy po krížovej kontrole: oznámenie o dennom limite, pravidlá batérie)
+
+- Oznámenie o dennom limite Androidu má tri texty: „ťukni a pokračuje sa" len keď automatický beh
+  prerušené dobehne hneď aj na batérii; „pokračuje sa, keď appku otvoríš pri nabíjaní" v Ľahkom
+  profile, pri prepočtoch tvárí a pri voľbe „Nové fotky hneď, zvyšok pri nabíjaní"; inak poradí
+  spustiť spracovanie znova v Nastaveniach.
+- Pravidlá batérie (odpojená nabíjačka, slabá batéria) zastavia len úlohu, ktorú spustil automatický
+  beh; ručne spustenú nie – ani keď po skoršom automatickom behu ostal jej záznam o sledovaní.
+
+Nezávislá kontrola línie: bez nálezov.
+Overenie línie: 1020 unit testov, detekt, lint, 0 zlyhaní; app/schemas bez zmeny.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Thkrk83GD5qsdqS5eb2nne

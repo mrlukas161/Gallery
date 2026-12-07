@@ -263,3 +263,13 @@
 - ScreenCapture číta skryté polia WindowManagerGlobal (mViews, mParams) reflexiou. Ak ich budúca verzia Androidu alebo Robolectricu premenuje, padnú len snímky (-Psnimky), brány sa to netýka.
 - Zadanie odporúčalo Roborazzi 1.79.0, no nie je použitý. Dôvody: Maven Central počas práce vracal 429 a SPOLOCNE.md pravidlo 3 zakazuje nové knižnice. Zadanie výslovne pripúšťa vlastné zachytenie.
 - gate.sh je mimo repozitára (scratchpad) a je pozmenený. Ak by ho niekto obnovil zo staršej kópie, krok ui zmizne. Záloha pôvodnej verzie je v scratchpad/diag/snimky/gate.sh.bak.
+
+## brana2, brana3, brana4 (opravy po krížovej kontrole)
+### neoverené
+- brana2: rýchle vypnúť → zapnúť → vypnúť „Automatické spracovanie" počas behu tvárí na nabíjačke; oznámenie o dennom limite (onTimeout, Android 15/16) v Ľahkom profile a pri vypnutom automatickom spracovaní; „Zastaviť" počas sťahovania modelu; obrazovka hľadania („lidl" na bločkoch bez viacjazyčného modelu) je overená len unit testom.
+- brana3: oznámenie „Skladanie zlyhalo" na Androide 16 / HyperOS 3 (zobrazenie, ťuk otvorí výsledok s chybou; pri zamietnutých oznámeniach sa neukáže); ťuk na staré oznámenie počas snímania novej gule; skutočné zlyhanie pre pamäť a časový limit; zrušenie oznámenia o zlyhaní, keď proces medzitým zanikol; zošednutie čipov objektívu a hustoty pri skutočnej spúšti; skúšobná kópia na telefóne (Nastavenia bez prepínača automatickej kontroly, riadok s verziou sa nedá ťuknúť, žiadne spojenie na api.github.com).
+- brana4: skutočný onTimeout služby a text oznámenia, ktorý sa vtedy ukáže; text v Ľahkom profile a pri voľbe „Nové fotky hneď…"; ručné spustenie úlohy po zastavení pravidlami batérie v tej istej inštancii služby.
+### riziká
+- brana2: ručné spustenie hneď po „Zastaviť" (kým predošlý beh dorába fotku) služba ticho preskočí – treba ťuknúť znova. Zastavenie sťahovania modelu ťuknutím na riadok v Nastaveniach zapíše „Chyba: …: zastavené" (starší stav, 0.69).
+- brana3: keď sa ťuk na oznámenie o zlyhaní počas snímania ignoruje, oznámenie zmizne – rozrobená guľa sa dá zložiť z ponuky „Rozrobená guľa". Po „Nová guľa" ťuk na staré oznámenie o zlyhaní na prázdnej kamere nič nespraví a oznámenie zmizne (pozorovanie krížovej kontroly; relácia sa ponúkne pri ďalšom otvorení Sféry).
+- brana4: pri prázdnom zozname prerušených úloh sa stav oznámenia odhaduje ako pri tvárach; pri voľbe „Nové fotky hneď…" s malou zvyšnou dávkou je text „pri nabíjaní" opatrnejší, než treba.

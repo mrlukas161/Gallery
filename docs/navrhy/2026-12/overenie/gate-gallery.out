@@ -1,0 +1,37 @@
+=== compile: :app:compileFossDebugKotlin (22:56:24)
+gw.sh: čakám na zámok (iný agent práve stavia)…
+BUILD SUCCESSFUL in 11s
+gw.sh: exit=0 log=<scratchpad>/tools/logs/gallery-225624-20465.log
+--- compile exit=0 (22:56:36)
+=== unit: :app:testFossDebugUnitTest (22:56:36)
+gw.sh: čakám na zámok (iný agent práve stavia)…
+BUILD SUCCESSFUL in 2s
+gw.sh: exit=0 log=<scratchpad>/tools/logs/gallery-225636-20681.log
+--- unit exit=0 (22:56:39)
+=== ui: :app:testFossDebugUnitTest -Pui --tests org.fossify.gallery.ui.* (22:56:39)
+gw.sh: čakám na zámok (iný agent práve stavia)…
+BUILD SUCCESSFUL in 1m 5s
+gw.sh: exit=0 log=<scratchpad>/tools/logs/gallery-225639-20773.log
+--- ui exit=0 (22:57:44)
+=== ui-ostra: :app:testFossReleaseUnitTest -Pui -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false --tests org.fossify.gallery.ui.* (22:57:44)
+gw.sh: čakám na zámok (iný agent práve stavia)…
+BUILD SUCCESSFUL in 1m 4s
+gw.sh: exit=0 log=<scratchpad>/tools/logs/gallery-225744-22006.log
+--- ui-ostra exit=0 (22:58:49)
+=== sphere: :spherecore:test (22:58:49)
+gw.sh: čakám na zámok (iný agent práve stavia)…
+BUILD SUCCESSFUL in 895ms
+gw.sh: exit=0 log=<scratchpad>/tools/logs/gallery-225849-23097.log
+--- sphere exit=0 (22:58:50)
+--- schemas (prázdne = bez zmeny) ---
+=== detekt: :app:detekt (22:58:50)
+gw.sh: čakám na zámok (iný agent práve stavia)…
+BUILD SUCCESSFUL in 816ms
+gw.sh: exit=0 log=<scratchpad>/tools/logs/gallery-225850-23171.log
+--- detekt exit=0 (22:58:51)
+=== lint: :app:lintFossDebug (22:58:51)
+gw.sh: čakám na zámok (iný agent práve stavia)…
+BUILD SUCCESSFUL in 2m 23s
+gw.sh: exit=0 log=<scratchpad>/tools/logs/gallery-225851-23240.log
+--- lint exit=0 (23:01:14)
+=== HOTOVO 23:01:14

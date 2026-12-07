@@ -8,7 +8,7 @@ export const meta = {
   ],
 }
 
-const SP = '/tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad'
+const SP = '<scratchpad>'
 const Z = SP + '/zadania'
 const A = args
 const WT = SP + '/wt/' + A.key

@@ -1,0 +1,9 @@
+Zlúčenie línie „Hľadanie" do 0.68.0
+
+Hľadanie podľa predmetu po slovensky: slovník s 3 325 heslami a skloňovanie,
+kľúče s diakritikou, zobrazenie „isté / Menej isté / Zobraziť ďalšie",
+stav nad výsledkami s ponukou nápravy, hľadanie v priečinku, „Nájsť podobné
+fotky", kontrola stiahnutých modelov a pravdivý prehľad spracovania bez modelu.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Thkrk83GD5qsdqS5eb2nne

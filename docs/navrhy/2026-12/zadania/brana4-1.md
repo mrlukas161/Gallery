@@ -1,11 +1,11 @@
 # Línia „brana4", krok 1 z 1 – opravy po krížovej kontrole (časť B2a): oznámenie o dennom limite a pravidlá batérie
 
-Vetva `fix068b-brana4`, pracovná kópia `/tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/wt/brana4`
+Vetva `fix068b-brana4`, pracovná kópia `<scratchpad>/wt/brana4`
 (základ `origin/rel-0.68` – línie brana1, brana2 aj brana3 sú už zlúčené).
 Tretia časť záverečnej krížovej kontroly 0.68 (súhra všetkých línií + rozdiel línie brana2, strom 74c33691c)
 potvrdila 1 nález P3 a recenzent pridal jedno pozorovanie, ktoré vedúci overil v kóde. Nález je celý (scenár,
 dôkaz, nezávislé overenie, návrh opravy) v
-`/tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/zadania/vysledok-brana-b2a.json`
+`<scratchpad>/zadania/vysledok-brana-b2a.json`
 (`dims[]` s kľúčom `delta`, `confirmed[0]` aj s `verdict.fix`) – PREČÍTAJ HO CELÝ a over si ho v kóde.
 Nič z toho nepoškodzuje dáta. Ide o to, aby appka nesľubovala niečo, čo nespraví, a aby ručne spustené
 spracovanie nezastavili pravidlá, ktoré platia len pre automatický beh.

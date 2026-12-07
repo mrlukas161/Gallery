@@ -7,10 +7,10 @@ karty a zjednocuje ovládanie. Používateľ Lukáš: Xiaomi 15 (HyperOS 3, Andr
 Lukáš sa sťažuje: „appka je nejednotná, veľa obrazoviek a preklikov". Cieľ: každý cieľ má jedno miesto.
 
 ## Záväzné podklady (čítaj v tomto poradí; pri rozpore platí skorší)
-1. /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/plan-wt/docs/navrhy/2026-12/ux/rozhodnutia-ui.md — rozhodnutia vedúceho (OD-1…14, D1…14, poradie vydaní).
-2. /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/diag/ui-069/audit.md — audit kódu po zlúčení 0.68 (aktuálne čísla riadkov, čo už platí inak). Vznikne v línii e0.
-3. /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/plan-wt/docs/navrhy/2026-12/ux/plan-kritika.md — oponentúra (Z1–Z3, D1–D14, d1–d8).
-4. /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/plan-wt/docs/navrhy/2026-12/ux/plan-etapy.md — realizačný plán (kap. 1 cieľový stav, 1.4 tabuľka „dnes → potom", 2.2 návrh kariet, etapy).
+1. <scratchpad>/plan-wt/docs/navrhy/2026-12/ux/rozhodnutia-ui.md — rozhodnutia vedúceho (OD-1…14, D1…14, poradie vydaní).
+2. <scratchpad>/diag/ui-069/audit.md — audit kódu po zlúčení 0.68 (aktuálne čísla riadkov, čo už platí inak). Vznikne v línii e0.
+3. <scratchpad>/plan-wt/docs/navrhy/2026-12/ux/plan-kritika.md — oponentúra (Z1–Z3, D1–D14, d1–d8).
+4. <scratchpad>/plan-wt/docs/navrhy/2026-12/ux/plan-etapy.md — realizačný plán (kap. 1 cieľový stav, 1.4 tabuľka „dnes → potom", 2.2 návrh kariet, etapy).
    Čísla riadkov v pláne sú spred línií 0.68 — neplatia, ber ich z auditu alebo si ich nájdi.
 
 ## Železné pravidlá (porušenie = práca sa nezlúči)
@@ -40,11 +40,16 @@ Lukáš sa sťažuje: „appka je nejednotná, veľa obrazoviek a preklikov". Ci
 - Dymové testy obrazoviek na Robolectricu: app/src/test/kotlin/org/fossify/gallery/ui/ (bežia len s `-Pui`).
 - Popis: docs/testy/poistka.md. Ku každej zmene navigácie uprav tabuľky (LaunchTable, NavigationMap, FunctionMap)
   a pridaj dymový test. Zoznamy výnimiek v statických testoch smieš len skracovať, nie predlžovať.
+- Dymové testy bežia v DVOCH režimoch. Variant `fossDebug` má balík `sk.havrila.galeria.debug` = **skúšobná kópia**
+  (`safety/TestCopy`: upozornenie namiesto uvítania, bez rodinného prepojenia, bez aktualizácií, automatické
+  spracovanie predvolene vypnuté). Variant `fossRelease` má balík `sk.havrila.galeria` = **ostrá appka**, tú používa Lukáš. Test, ktorého
+  očakávanie závisí od režimu, rieš cez `Assume` podľa `TestCopy.isLive(packageName)` (vzor `ui/ModeSmokeTest.kt`);
+  nikdy neoslabuj kontrolu len preto, aby prešla v kópii. Cesty ostrej appky musia byť pokryté.
 
 ## Git
-- Pracuješ VÝHRADNE vo vlastnej pracovnej kópii /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/wt69/<kľúč> na vetve uvedenej v zadaní.
+- Pracuješ VÝHRADNE vo vlastnej pracovnej kópii <scratchpad>/wt69/<kľúč> na vetve uvedenej v zadaní.
   Prvý krok línie ju vytvorí: `git -C /home/user/gallery fetch origin rel-0.69` a
-  `git -C /home/user/gallery worktree add -b <vetva> /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/wt69/<kľúč> origin/rel-0.69` (ak už existuje, použi ju).
+  `git -C /home/user/gallery worktree add -b <vetva> <scratchpad>/wt69/<kľúč> origin/rel-0.69` (ak už existuje, použi ju).
 - V /home/user/gallery NIČ nemeň (žiadny checkout, commit, stash, reset). Nepushuj do main, rel-0.68 ani rel-0.69.
   Neotváraj PR.
 - Commituj po logických celkoch, po slovensky. Správu ukonči riadkami atribúcie, ktoré máš vo svojich pokynoch
@@ -55,12 +60,15 @@ Lukáš sa sťažuje: „appka je nejednotná, veľa obrazoviek a preklikov". Ci
 
 ## Prostredie a overovanie
 - Linux kontajner, 4 jadrá, 15 GB RAM, bez emulátora a bez telefónu. Android SDK /opt/android-sdk.
-- Gradle VÝHRADNE cez `/tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/tools/gw.sh <pracovná kópia> <úlohy…>` (drží zámok – naraz stavia len jeden agent; beh môže
+- Gradle VÝHRADNE cez `<scratchpad>/tools/gw.sh <pracovná kópia> <úlohy…>` (drží zámok – naraz stavia len jeden agent; beh môže
   čakať aj desiatky minút; vypíše chyby a posledný riadok `gw.sh: exit=<kód> log=<súbor>`). Spúšťaj ho v nástroji
   Bash s `run_in_background: true` a počkaj na oznámenie. NIKDY nespúšťaj ten istý beh druhý raz, kým prvý čaká.
   Počas práce `:app:compileFossDebugKotlin` a cielené testy, spájaj úlohy do jedného volania.
-  Na konci POSLEDNÉHO kroku línie RAZ: `:app:testFossDebugUnitTest :app:detekt :app:lintFossDebug` a potom
-  `:app:testFossDebugUnitTest -Pui --tests 'org.fossify.gallery.ui.*'` — všetko exit=0.
+  Na konci POSLEDNÉHO kroku línie RAZ: `:app:testFossDebugUnitTest :app:detekt :app:lintFossDebug`, potom
+  `:app:testFossDebugUnitTest -Pui --tests 'org.fossify.gallery.ui.*'` (režim skúšobnej kópie) a potom
+  `:app:testFossReleaseUnitTest -Pui -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false --tests 'org.fossify.gallery.ui.*'`
+  (režim ostrej appky; úloha existuje len s týmto prepínačom – AGP 9; výsledky v
+  app/build/test-results/testFossReleaseUnitTest/) — všetko exit=0. Do výsledku napíš počty testov z oboch behov.
 - Ku každej zmene logiky unit test (čistá logika oddelená od Androidu). Ku každej zmene obrazovky dymový test.
 - Čo sa nedá overiť bez telefónu, napíš do not_verified – nevymýšľaj si, že to funguje.
 

@@ -5,7 +5,7 @@ import json, sys, os, glob
 arg = sys.argv[1]
 full = '--full' in sys.argv
 if not os.path.exists(arg):
-    base = '/root/.claude/projects/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/subagents/workflows'
+    base = '<session-dir>/subagents/workflows'
     arg = os.path.join(base, arg, 'journal.jsonl')
 W = 100000 if full else 700
 def cut(x, n=W):

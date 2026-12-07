@@ -1,0 +1,14 @@
+Zlúčenie línie „brana1" do 0.68.0 (opravy po krížovej kontrole: Sféra a skúšobná kópia)
+
+- Sféra ponúka len objektívy 0,6× a 1× (2× a tele ostávajú v kóde, vrátia sa s väčším výstupom).
+- Sféra otvorená počas skladania ukáže priebeh; ponuka „Rozrobená guľa" nesiahne na reláciu, ktorá sa skladá.
+- Nedostatok pamäte pri skladaní (aj natívny z OpenCV) má pravdivú hlášku s postupom.
+- Skladač: príznaky v bajtoch (4× menej pamäte, zhody bitovo rovnaké), rozpočet príznakov pri mnohých
+  záberoch, nečitateľný záber pri prelínaní sa vynechá s varovaním a prázdne plátno sa neuloží.
+- Skúšobná kópia má sieťovú časť rodinného prepojenia úplne nečinnú (server, NSD, klient, „Poslať").
+  Ostrá appka sa nemení.
+
+Nezávislá kontrola línie: bez nálezov.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Thkrk83GD5qsdqS5eb2nne

@@ -1,0 +1,71 @@
+gw.sh: čakám na zámok (iný agent práve stavia)…
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/activities/ViewPagerActivity.kt:218:37 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/activities/ViewPagerActivity.kt:651:17 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/activities/ViewPagerActivity.kt:1012:38 'fun getDrawable(p0: Int): Drawable!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/activities/ViewPagerActivity.kt:1460:15 'fun execute(vararg p0: Void!): AsyncTask<Void!, Void!, ArrayList<ThumbnailItem>!>!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/activities/ViewPagerActivity.kt:1789:21 'fun startActivityForResult(p0: Intent, p1: Int): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/activities/WidgetConfigureActivity.kt:92:37 'fun getColor(p0: Int): Int' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/adapters/CompareStripAdapter.kt:48:19 'static fun with(p0: Activity): RequestManager' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/adapters/DirectoryAdapter.kt:632:38 'fun getDrawable(p0: Int): Drawable!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/adapters/FiltersAdapter.kt:16:54 'fun getDrawable(p0: Int): Drawable!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/adapters/FiltersAdapter.kt:52:38 'val adapterPosition: Int' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/adapters/MediaAdapter.kt:517:38 'fun getDrawable(p0: Int): Drawable!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/adapters/MemoriesAdapter.kt:30:19 'static fun with(p0: Activity): RequestManager' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/adapters/MyPagerAdapter.kt:8:8 'class FragmentStatePagerAdapter : PagerAdapter' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/adapters/MyPagerAdapter.kt:18:110 'constructor(p0: FragmentManager): FragmentStatePagerAdapter' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/adapters/MyPagerAdapter.kt:18:110 'class FragmentStatePagerAdapter : PagerAdapter' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/adapters/PortraitPhotosAdapter.kt:22:54 'fun getDrawable(p0: Int): Drawable!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/asynctasks/GetMediaAsynctask.kt:4:8 'class AsyncTask<Params : Any!, Progress : Any!, Result : Any!> : Any' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/asynctasks/GetMediaAsynctask.kt:19:5 'constructor<Params : Any!, Progress : Any!, Result : Any!>(): AsyncTask<Params, Progress, Result>' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/asynctasks/GetMediaAsynctask.kt:19:5 'class AsyncTask<Params : Any!, Progress : Any!, Result : Any!> : Any' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/asynctasks/GetMediaAsynctask.kt:22:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/asynctasks/GetMediaAsynctask.kt:63:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/asynctasks/GetMediaAsynctask.kt:64:15 'fun onPostExecute(p0: ArrayList<ThumbnailItem>!): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/asynctasks/GetMediaAsynctask.kt:70:9 'fun cancel(p0: Boolean): Boolean' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/clip/ClipDatabase.kt:21:30 'fun fallbackToDestructiveMigration(): RoomDatabase.Builder<ClipDatabase>' is deprecated. Replace by overloaded version with parameter to indicate if all tables should be dropped or not.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/compare/CompareGridAdapter.kt:65:19 'static fun with(p0: Activity): RequestManager' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/compare/ComparePane.kt:79:15 'static fun with(p0: Activity): RequestManager' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/compare/ComparePane.kt:192:42 'static fun with(p0: Activity): RequestManager' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/databases/GalleryDatabase.kt:33:30 'fun fallbackToDestructiveMigration(): RoomDatabase.Builder<GalleryDatabase>' is deprecated. Replace by overloaded version with parameter to indicate if all tables should be dropped or not.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/dialogs/PickDirectoryDialog.kt:118:9 'fun toggleHideOnScroll(hideOnScroll: Boolean): Unit' is deprecated. This feature is broken for now.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/dialogs/PickMediumDialog.kt:60:11 'fun execute(vararg p0: Void!): AsyncTask<Void!, Void!, ArrayList<ThumbnailItem>!>!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/extensions/Activity.kt:600:33 'val defaultDisplay: Display!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/extensions/Activity.kt:603:13 'fun getRealMetrics(p0: DisplayMetrics!): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/extensions/Activity.kt:606:13 'fun getMetrics(p0: DisplayMetrics!): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/extensions/Activity.kt:978:29 'static fun with(p0: Activity): RequestManager' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/extensions/Activity.kt:983:14 'fun into(p0: Int, p1: Int): FutureTarget<Drawable!>!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/extensions/Activity.kt:1009:14 'fun getLatLong(p0: FloatArray!): Boolean' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/extensions/Context.kt:564:11 'fun execute(vararg p0: Void!): AsyncTask<Void!, Void!, ArrayList<ThumbnailItem>!>!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/faces/FaceCropLoader.kt:174:43 'static fun newInstance(p0: String, p1: Boolean): BitmapRegionDecoder' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/faces/GeoDatabase.kt:21:30 'fun fallbackToDestructiveMigration(): RoomDatabase.Builder<GeoDatabase>' is deprecated. Replace by overloaded version with parameter to indicate if all tables should be dropped or not.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/faces/GeoIndexer.kt:63:34 'fun getLatLong(p0: FloatArray!): Boolean' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/faces/OcrDatabase.kt:21:30 'fun fallbackToDestructiveMigration(): RoomDatabase.Builder<OcrDatabase>' is deprecated. Replace by overloaded version with parameter to indicate if all tables should be dropped or not.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/faces/PhashDatabase.kt:21:30 'fun fallbackToDestructiveMigration(): RoomDatabase.Builder<PhashDatabase>' is deprecated. Replace by overloaded version with parameter to indicate if all tables should be dropped or not.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/faces/QrDatabase.kt:21:30 'fun fallbackToDestructiveMigration(): RoomDatabase.Builder<QrDatabase>' is deprecated. Replace by overloaded version with parameter to indicate if all tables should be dropped or not.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/fragments/PhotoFragment.kt:127:44 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/fragments/PhotoFragment.kt:156:29 'fun getSerializable(p0: String?): Serializable?' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/fragments/PhotoFragment.kt:336:21 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/fragments/PhotoFragment.kt:383:34 'val defaultDisplay: Display!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/fragments/PhotoFragment.kt:383:50 'fun getRealMetrics(p0: DisplayMetrics!): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/fragments/PhotoFragment.kt:719:17 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/fragments/PlaybackSpeedFragment.kt:45:18 'fun setBackgroundDrawable(p0: Drawable!): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/fragments/VideoFragment.kt:123:33 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/fragments/VideoFragment.kt:170:29 'fun getSerializable(p0: String?): Serializable?' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/fragments/VideoFragment.kt:960:55 'val defaultDisplay: Display!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/fragments/VideoFragment.kt:965:17 'fun getRealMetrics(p0: DisplayMetrics!): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/fragments/ViewPagerFragment.kt:155:18 'fun getLatLong(p0: FloatArray!): Boolean' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/fragments/ViewPagerFragment.kt:220:35 'fun overridePendingTransition(p0: Int, p1: Int): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/helpers/PicassoRegionDecoder.kt:20:39 'static fun newInstance(p0: InputStream, p1: Boolean): BitmapRegionDecoder?' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/jobs/NewPhotoFetcher.kt:31:28 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt/ci17/app/src/main/kotlin/org/fossify/gallery/views/MediaSideScroll.kt:35:41 'constructor(): Handler' is deprecated. Deprecated in Java.
+BUILD SUCCESSFUL in 1m 53s
+gw.sh: exit=0 log=<scratchpad>/tools/logs/ci17-224803-16495.log
+--- java, ktorou sa stavalo:
+openjdk version "17.0.21.1" 2026-11-17
+total 70144
+drwxr-xr-x 3 root root     4096 Dec  7 22:49 .
+drwxr-xr-x 3 root root     4096 Dec  7 22:07 ..
+drwxr-xr-x 4 root root     4096 Dec  7 22:49 baselineProfiles
+-rw-r--r-- 1 root root 71808926 Dec  7 22:49 gallery-94-foss-release-unsigned.apk
+-rw-r--r-- 1 root root      777 Dec  7 22:49 output-metadata.json
+ci17 release rc=0

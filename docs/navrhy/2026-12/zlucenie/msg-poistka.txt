@@ -1,0 +1,19 @@
+Zlúčenie línie „Poistka" do 0.68.0 (testy pravidiel a dymové testy obrazoviek)
+
+Línia mení len testy, nastavenie testov v Gradle a návod docs/testy/poistka.md;
+produkčný kód, Room schémy ani vydávané APK sa nemenia.
+
+- Statické testy pravidiel (balík conventions, bežia vždy): RecyclerView vo
+  fast-scrolleri má app:layoutManager, každá spúšťaná aktivita a služba je
+  v manifeste, služby v popredí majú typ aj povolenie, každá položka menu má
+  obsluhu, dialógy len cez spoločný vzor, id vo findViewById existujú.
+- Dymové testy obrazoviek na Robolectricu (balík ui, len s -Pui): štart appky,
+  43 aktivít zo zlúčeného manifestu (spustenie, otočenie, zavretie), spodná
+  lišta, 17 položiek hlavného menu, riadky Nastavení. Čakajú aj na vlákna na
+  pozadí, takže neskorý pád sa nestratí.
+- Snímky obrazoviek pre vedúceho (-Pui -Psnimky), nejdú do gitu.
+- Zdroje, manifesty a Kotlin sú vstupom úlohy testov, takže zmena samotného
+  XML testy znova spustí.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Thkrk83GD5qsdqS5eb2nne

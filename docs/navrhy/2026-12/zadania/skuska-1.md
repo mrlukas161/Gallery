@@ -1,5 +1,5 @@
 # Línia SKÚŠKA — skúšobná kópia appky nesmie siahnuť na dáta ostrej appky
-Kľúč línie: `skuska` · vetva: `fix068b-skuska` · pracovná kópia: /tmp/claude-0/-home-user-gallery/6d7318b2-1902-5f16-a88a-0102b2846012/scratchpad/wt/skuska (tento krok ju vytvorí z origin/rel-0.68).
+Kľúč línie: `skuska` · vetva: `fix068b-skuska` · pracovná kópia: <scratchpad>/wt/skuska (tento krok ju vytvorí z origin/rel-0.68).
 
 Prečo: ladiaca zostava (`fossDebug`) má iné ID balíka (`sk.havrila.galeria.debug`), takže sa dá nainštalovať VEDĽA
 ostrej appky a má vlastné databázy. Vedúci ju chce dať Lukášovi ako skúšobnú kópiu, aby si nové veci (Sféra,

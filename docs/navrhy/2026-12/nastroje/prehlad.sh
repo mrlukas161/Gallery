@@ -7,7 +7,7 @@ declare -A WF=( [server]=wf_44dc2a1f-e18 [data]=wf_8e7bc211-d53 [rodina]=wf_7a58
   echo
   echo "Každá línia: kroky implementácie → nezávislá kontrola diffu (VERDIKT + nálezy) → dopracovanie nálezov."
   echo "Zadania línií sú v $SP/zadania/<línia>-<krok>.md, nálezy pôvodnej kontroly 0.68 v $SP/zadania/nalezy-*.json."
-  for k in server data rodina spracovanie hladanie hladanie3 sfera-snimanie sfera-skladac poistka skuska texty brana1 brana2 brana3; do
+  for k in server data rodina spracovanie hladanie hladanie3 sfera-snimanie sfera-skladac poistka skuska texty brana1 brana2 brana3 brana4; do
     echo; echo "## Línia $k"
     python3 "$T/lane_result.py" "${WF[$k]}" 2>/dev/null | cut -c1-2600
   done

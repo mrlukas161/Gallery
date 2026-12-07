@@ -1,0 +1,12 @@
+gw.sh: čakám na zámok (iný agent práve stavia)…
+BUILD SUCCESSFUL in 11s
+gw.sh: exit=0 log=<scratchpad>/tools/logs/ci17-230127-23725.log
+--- java, ktorou sa stavalo:
+openjdk version "17.0.21.1" 2026-11-17
+total 70144
+drwxr-xr-x 3 root root     4096 Dec  7 23:01 .
+drwxr-xr-x 4 root root     4096 Dec  7 22:55 ..
+drwxr-xr-x 4 root root     4096 Dec  7 23:01 baselineProfiles
+-rw-r--r-- 1 root root 71809154 Dec  7 23:01 gallery-94-foss-release-unsigned.apk
+-rw-r--r-- 1 root root      777 Dec  7 23:01 output-metadata.json
+ci17 debug rc=0

@@ -209,8 +209,8 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
   <div class="ver"><h1>Verzia 0.68.0</h1><span class="kod">kód 94 · vetva rel-0.68</span></div>
   <p class="lead">Prešiel som appku od Sféry po hľadanie a opravy sú pripravené. V tvojom telefóne z toho ešte nie je nič: vydanie čaká na tvoje áno.</p>
   <dl class="facts">
-    <div><dt>Opravy</dt><dd id="f-linie">10 okruhov zlúčených<small>každý prešiel nezávislou kontrolou</small></dd></div>
-    <div><dt>Automatické testy</dt><dd id="f-testy">1 000+ prešlo, 0 zlyhalo<small>vo verzii 0.67.4 ich bolo 692</small></dd></div>
+    <div><dt>Opravy</dt><dd id="f-linie">10 okruhov a 4 kolá opráv<small>každý okruh čítal nezávislý kontrolór, celok šesť kôl krížovej kontroly</small></dd></div>
+    <div><dt>Automatické testy</dt><dd id="f-testy">1 081 prešlo, 0 zlyhalo<small>vo verzii 0.67.4 ich bolo 692; k tomu testy, ktoré otvárajú obrazovky</small></dd></div>
     <div><dt>Vydanie</dt><dd>čaká na teba<small>súhlas a zapnuté Actions na GitHube</small></dd></div>
   </dl>
 </header>
@@ -218,7 +218,7 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
 <section class="need" aria-labelledby="need-h">
   <h2 id="need-h">Čo potrebujem od teba</h2>
   <ol>
-    <li><b>Zapni GitHub Actions</b> v repozitári Gallery (Settings → Actions → General → „Allow all actions“ → Save). Bez nich sa vydanie nepostaví; ja ich zapnúť nemôžem.</li>
+    <li><b>Pozri GitHub Actions</b> v repozitári Gallery. GitHub mi stále odpovedá, že sú vypnuté, a posledný beh majú zo 14. 11. Na karte Actions potvrď výzvu na zapnutie, alebo v Settings → Actions → General zvoľ „Allow all actions“ a ulož. Bez nich sa vydanie samo nepostaví. Verziu 0.67.4 už Actions nestavali: vydanie z 26. 11. vytvoril priamo tvoj účet. Ak vieš, ako vtedy APK vzniklo, dá sa tou cestou vydať aj 0.68.0.</li>
     <li><b>Napíš „vydaj 0.68.0“</b>, keď budeš chcieť aktualizáciu ostrej appky. Dovtedy do hlavnej vetvy nič neposielam.</li>
     <li><b>Vyskúšaj a odklikni</b> zoznam nižšie. Sféra a texty sa dajú skúšať hneď v skúšobnej kópii, zvyšok po aktualizácii.</li>
   </ol>
@@ -251,7 +251,7 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
     <div>
       <p class="q">Appka hlásila minutý limit</p>
       <div class="a">
-        <p>Android 15 a novší dovolí appke pracovať na pozadí 6 hodín denne. Galéria+ to ukázala ako chybu. Teraz príde pokojné oznámenie „Spracovanie knižnice je pozastavené“ a po otvorení appky sa hneď pokračuje. Na nabíjačke sa spracúva aj so zhasnutou obrazovkou, takže väčšinu práce spraví cez noc. Najprv idú najnovšie fotky a hľadanie predmetov má prednosť pred textom na fotkách.</p>
+        <p>Android 15 a novší dovolí appke pracovať na pozadí 6 hodín denne. Galéria+ to ukázala ako chybu. Teraz príde pokojné oznámenie „Spracovanie knižnice je pozastavené“, ktoré povie, kedy sa pokračuje: hneď po otvorení appky, alebo (v Ľahkom profile) až keď ju otvoríš pri nabíjaní. Spracovanie, ktoré už beží, pokračuje na nabíjačke aj so zhasnutou obrazovkou, takže väčšinu práce spraví cez noc. Samo sa nabíjačkou nespustí, treba otvoriť appku. Najprv idú najnovšie fotky a hľadanie predmetov má prednosť pred textom na fotkách.</p>
         <span class="pill ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>opravené v 0.68</span>
       </div>
     </div>
@@ -272,7 +272,7 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
     <div>
       <p class="q">Nájdi nefunkčné funkcie a chyby</p>
       <div class="a">
-        <p>Každý okruh opráv čítal ešte jeden nezávislý kontrolór a na konci prešla zlúčenú verziu krížová kontrola. Pribudla poistka: testy, ktoré otvoria 41 zo 43 obrazoviek, prejdú 17 položiek hlavnej ponuky a ťuknú na 88 riadkov Nastavení. Pád pri nich nenašli. Úvodná obrazovka sa zavrie sama a úpravu fotky test otvoriť nevie. Čo sa bez telefónu overiť nedá, je v zozname na vyskúšanie.</p>
+        <p id="qa-chyby">Každý okruh opráv čítal ešte jeden nezávislý kontrolór a zlúčenú verziu potom v šiestich kolách prešla krížová kontrola, v ktorej každý nález musel potvrdiť druhý, nezávislý overovateľ. Našla spolu 15 chýb v appke (žiadna nepoškodzovala dáta) a všetky sú opravené. Posledné kolo už v kóde nenašlo nič, len šesť nepresných viet v zozname zmien, a tie sú prepísané. Pribudla poistka: testy, ktoré otvoria 41 zo 43 obrazoviek, prejdú 17 položiek hlavnej ponuky a ťuknú na 88 riadkov Nastavení (v skúšobnej kópii na 87), raz ako ostrá appka a raz ako skúšobná kópia. Pád pri nich nenašli. Úvodná obrazovka sa zavrie sama a úpravu fotky test otvoriť nevie. Vydanie som si nacvičil na rovnakej Jave, akou ho stavia GitHub: zostavenie prešlo a prešlo na nej aj všetkých 1 020 testov appky. Čo sa bez telefónu overiť nedá, je v zozname na vyskúšanie.</p>
         <span class="pill ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>opravené v 0.68</span>
       </div>
     </div>
@@ -325,6 +325,7 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
   <ul class="dec">
     <li><b>Sféra v 0.68 ponúka len 0,6× a 1×.</b> Krížová kontrola našla, že pri 2× a tele (104 až 238 záberov) by sa skladanie nemuselo zmestiť do pamäte a guľa by po dlhom snímaní skončila chybou. Pamäť skladania som znížil, ale kým guľa nemá väčší výstup, dlhšie objektívy pridajú len čas.</li>
     <li><b>Skúšobná kópia sa neprepája s iným telefónom.</b> Zmeny osôb zo skúšania by sa natrvalo zapísali do ostrej Galérie+ na manželkinom telefóne.</li>
+    <li><b>Skúšobná kópia neponúka aktualizácie.</b> Ponúkala by totiž novú verziu ostrej Galérie+, nie seba, a aktualizovala by ti ju bez toho, že si to chcel. Novú kópiu ti vždy pošlem ako súbor.</li>
     <li><b>Väčší model hľadania až v 0.69.</b> Slovník vyriešil to, čo ti vadilo. Výmena modelu znamená prepočítať celú knižnicu a patrí k veľkej verzii.</li>
     <li><b>Prestavba navigácie až v 0.69.</b> Plán je hotový a rozdelený na kroky, ale do opravnej verzie je priveľký zásah.</li>
     <li><b>Poistka pred každým ďalším vydaním.</b> Testy, ktoré otvárajú obrazovky a preklikajú ponuky, púšťam pred každým zlúčením a pred vydaním.</li>
@@ -367,7 +368,7 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
   </div>
 </section>
 
-<footer>Stav k 7. 12. 2026. Stránku doplním, keď sa niečo zmení.</footer>
+<footer>Stav k 8. 12. 2026, 00:02. Stránku doplním, keď sa niečo zmení.</footer>
 </div>
 
 <script>
@@ -433,16 +434,18 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
       "So zámkom expozície sa zamkne aj ostrenie, takže zábery v jednej guli sú rovnako ostré a rovnako svetlé.",
       "Zvuk spúšte vypneš priamo na lište. Bez zvuku záber potvrdí zavibrovanie a bliknutie krúžku.",
       "Po návrate z inej appky sa už nefotí iným objektívom, než si zvolil.",
-      "Pri zatváraní rozrobenej gule môžeš zvoliť „Zložiť, čo mám“."
+      "Pri zatváraní rozrobenej gule môžeš zvoliť „Zložiť, čo mám“.",
+      "Kým sa ukladá prvý záber, objektív ani hustota bodov sa nedajú prepnúť, takže sa guľa nezačne s nesprávnym objektívom."
     ]],
     ["Sféra – skladanie a prehliadač", [
-      "Prehliadač už nenaťahuje obraz na okrajoch, na výšku ani na šírku.",
+      "Prehliadač naťahuje obraz na okrajoch oveľa menej, na výšku aj na šírku rovnako. Úplne sa to pri takom širokom pohľade odstrániť nedá.",
       "Obraz pri ťahaní ide presne s prstom a pri priblížení je ostrejší.",
       "Guľa sa otvorí pohľadom na prvý záber, nie do nenasnímanej čiernej časti. Platí aj pre staršie gule.",
       "Skladanie opraví zvyškové skreslenie objektívu, švy sú ostrejšie a bez zdvojených hrán.",
       "Nekompletná guľa sa oreže aj po bokoch: menej čiernych plôch a menší súbor.",
       "Opravený občasný pád pri skladaní. Hlásenia po skladaní sú krátke vety.",
-      "Kým sa guľa skladá, Sféra ukáže priebeh a neponúkne jej zahodenie."
+      "Kým sa guľa skladá, Sféra ukáže priebeh a neponúkne jej zahodenie.",
+      "Keď sa guľa na pozadí nepodarí zložiť, príde oznámenie s dôvodom a ťuknutím to skúsiš znova. Nafotené zábery ostanú uložené."
     ]],
     ["Hľadanie", [
       "Hľadanie podľa predmetu rozumie vyše 3 000 slovenským slovám aj ich tvarom („s mikroskopom“, „slúchadiel“, „oviec“).",
@@ -456,21 +459,22 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
     ]],
     ["Spracovanie knižnice", [
       "Začína od najnovších fotiek a hľadanie predmetov ide hneď po tvárach.",
-      "Denný limit Androidu už nie je chyba: pokojné oznámenie a pokračovanie po otvorení appky.",
-      "Na nabíjačke sa spracúva aj so zhasnutou obrazovkou. Na batérii nie.",
+      "Denný limit Androidu už nie je chyba: príde pokojné oznámenie, ktoré pravdivo povie, kedy sa bude pokračovať.",
+      "Spracovanie, ktoré už beží, pokračuje na nabíjačke aj so zhasnutou obrazovkou. Samo sa nabíjačkou nespustí, treba otvoriť appku.",
       "„Zastaviť“ v oznámení zastaví celé spracovanie a nenechá po sebe hlásenie o chybe.",
-      "Vypnutie automatického spracovania zastaví aj automatický beh, ktorý práve ide. Zapnutie ho znova rozbehne.",
+      "Vypnutie automatického spracovania zastaví aj automatický beh, ktorý práve ide. Zapnutie ho znova rozbehne. Ručne spustené spracovanie zastavíš tlačidlom „Zastaviť“ v oznámení.",
+      "Spracovanie, ktoré spustíš ručne, už nezastaví odpojenie nabíjačky ani slabá batéria.",
       "Model sa bez tvojho potvrdenia nikdy nesťahuje cez mobilné dáta.",
       "Rozpoznávanie textu menej zaťažuje procesor."
     ]],
     ["Súkromie a zálohy", [
-      "Posledné na Domove skrývajú aj podpriečinky zamknutých priečinkov a vylúčené priečinky.",
+      "Karta Posledné skrýva aj podpriečinky zamknutých priečinkov a vylúčené priečinky.",
       "Záloha obľúbených nezahŕňa fotky zo zamknutých ani vylúčených priečinkov.",
       "Prázdna alebo výrazne menšia záloha nevytlačí staršie zálohy s pomenovanými osobami.",
       "PIN servera pre PC sa nezobrazí na zamknutej obrazovke."
     ]],
     ["Rodinné prepojenie", [
-      "Osoby, ktoré majú tváre len v zamknutých alebo vylúčených priečinkoch, už neodchádzajú na prepojený telefón.",
+      "Osoby, ktoré majú tváre len v zamknutých alebo vylúčených priečinkoch, už neodchádzajú na prepojený telefón. Tie, ktoré tam odišli už v starších verziách, tam ostanú, kým ich tam nezmažeš (u teba tým vznikne len návrh, samo sa nič nezmaže).",
       "Po novom spárovaní sa vrátia nevybavené návrhy a neposielajú sa znova všetky priradené tváre.",
       "Zlyhaný kúsok veľkého videa už nespôsobí, že sa posiela celé odznova.",
       "Fotky na výšku od telefónu so staršou Galériou+ sa spracujú správne.",
@@ -480,7 +484,7 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
       "Server sa po 30 minútach nečinnosti sám vypne a oznámenie to hovorí pravdivo.",
       "Veľké sťahovanie ZIP-u sa nepreruší, kým dáta tečú. „Skúsiť znova“ stiahne aj zvyšok výberu.",
       "Web po novom spustení servera povie, že treba zadať nový PIN.",
-      "Fotoaparát pre PC sa po 10 minútach bez fotenia uspí a zapne sa tlačidlom „Pokračovať“."
+      "Fotoaparát pre PC sa po 10 minútach bez fotenia, bez ťuknutia a bez pohľadu z PC uspí a zapne sa tlačidlom „Pokračovať“. Kým máš na PC otvorený živý obraz, beží ďalej."
     ]],
     ["Texty", [
       "Appka všade tyká, aj v dialógoch, ktoré zdedila z pôvodnej galérie.",
@@ -490,7 +494,7 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
     ["Skúšobná kópia", [
       "Dá sa nainštalovať vedľa ostrej appky a volá sa „Galéria+ skúška“.",
       "Má vlastné osoby, nastavenia aj priečinok záloh, takže sa ostrej appky nedotkne.",
-      "Sama nespúšťa spracovanie knižnice a neprepája sa s iným telefónom."
+      "Sama nespúšťa spracovanie knižnice, neprepája sa s iným telefónom a neponúka aktualizácie."
     ]]
   ];
   (function drawNews() {
@@ -521,10 +525,16 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
     { id: "kopia-prepojenie", g: "kopia", k: "kopia", t: "Kópia sa neprepája s iným telefónom",
       h: "V kópii otvor Nastavenia → „Prepojiť telefón“.",
       m: "Vysvetlenie, že skúšobná kópia sa neprepája, a návrat späť. Žiadny kód na naskenovanie." },
+    { id: "kopia-aktualizacie", g: "kopia", k: "kopia", t: "Kópia neponúka aktualizácie",
+      h: "V kópii otvor Nastavenia a nájdi riadok „Skontrolovať aktualizácie“.",
+      m: "Pod ním je „Verzia 0.68.0 · skúšobná kópia sa neaktualizuje“ a ťuknutie nič nespraví. Prepínač automatickej kontroly aktualizácií v kópii nie je." },
 
     { id: "sfera-objektivy", g: "sfera1", k: "obe", t: "Výber objektívu a hustoty",
       h: "Otvor Sféru z ponuky („Guľová fotka 360° (Sféra)“).",
       m: "Hore sú len 0,6× a 1×, predvolene 1×. Pod nimi je počet bodov a čas, približne „35 bodov · asi 2 min“. „Detailná“ zvýši počet na približne 53." },
+    { id: "sfera-cipy", g: "sfera1", k: "obe", t: "Objektív sa počas prvého záberu nedá prepnúť",
+      h: "Namier na prvý bod a hneď po zachytení skús ťuknúť na druhý objektív alebo na hustotu.",
+      m: "Počas ukladania prvého záberu sú objektívy aj hustota zošednuté a ťuknutie nič nezmení. Po prvom zábere ostanú zamknuté až do „Nová guľa“." },
     { id: "sfera-zvuk", g: "sfera1", k: "obe", t: "Zvuk spúšte",
       h: "Prepni mobil do tichého režimu a nasnímaj pár bodov. Potom ťukni na ikonu reproduktora na lište.",
       m: "V tichom režime nič necvakne, záber potvrdí krátke zavibrovanie a bliknutie krúžku. Ikona prepína medzi „podľa telefónu“ a „vypnutý“." },
@@ -549,13 +559,16 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
       m: "Ukáže sa priebeh skladania. Ponuka „Rozrobená guľa“ sa pre túto guľu neobjaví." },
     { id: "sfera-prehliadac", g: "sfera2", k: "obe", t: "Prehliadač gule",
       h: "Ťukni na „Zobraziť guľu“, otáčaj prstom, priblíž a otoč mobil na šírku.",
-      m: "Otvorí sa pohľadom na prvý záber. Obraz ide presne s prstom, okraje nie sú roztiahnuté a pri priblížení nie je kockovaný." },
+      m: "Otvorí sa pohľadom na prvý záber. Obraz ide presne s prstom, okraje sú roztiahnuté oveľa menej než v 0.67 (úplne to nezmizne) a pri priblížení nie je kockovaný." },
     { id: "sfera-svy", g: "sfera2", k: "obe", t: "Švy v miestnosti",
       h: "Prezri si guľu z 1× nasnímanú v miestnosti.",
       m: "Rovné hrany (zárubne, police) na seba nadväzujú a nie sú zdvojené. Ak nie, pripíš kde a ulož „Uložiť zdrojové zábery (ZIP)“." },
     { id: "sfera-uw", g: "sfera2", k: "obe", t: "Guľa z 0,6×",
       h: "Nasnímaj a zlož jednu guľu s 0,6×.",
       m: "Bodov je menej, ide to rýchlejšie a guľa sa zloží bez chyby." },
+    { id: "sfera-zlyhanie", g: "sfera2", k: "obe", t: "Keď skladanie zlyhá (len ak sa ti to stane)",
+      h: "Ak sa guľa na pozadí nezloží, pozri oznámenia a ťukni na „Skladanie zlyhalo“.",
+      m: "Oznámenie povie dôvod. Ťuknutie otvorí Sféru s možnosťou „Skúsiť znova“ a nafotené zábery sú stále uložené. Ak práve fotíš novú guľu, ťuknutie ti snímanie nepreruší." },
 
     { id: "hladanie-mikroskop", g: "hladanie", k: "ostra", t: "Mikroskop",
       h: "V hľadaní napíš „mikroskop“, potom „s mikroskopom“.",
@@ -583,11 +596,11 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
       m: "Do pár sekúnd sa ukáže zoznam „Podobné fotky“." },
 
     { id: "spracovanie-noc", g: "spracovanie", k: "ostra", t: "Cez noc na nabíjačke",
-      h: "Večer pripoj nabíjačku s rozbehnutým spracovaním a zhasni obrazovku.",
+      h: "Večer pripoj nabíjačku, otvor appku a v Nastaveniach → Spracovanie knižnice skontroluj, že riadok píše „Spracúvam na pozadí…“ (ak nie, ťukni naň). Potom zhasni obrazovku.",
       m: "V oznámení je „Nabíja sa – spracúva sa aj so zhasnutou obrazovkou“. Ráno je percento v Nastaveniach → Spracovanie knižnice výrazne vyššie." },
     { id: "spracovanie-limit", g: "spracovanie", k: "ostra", t: "Denný limit Androidu",
       h: "Keď príde oznámenie „Spracovanie knižnice je pozastavené“, ťukni naň.",
-      m: "Otvorí sa appka a spracovanie hneď pokračuje. Nikde nie je slovo chyba. Ak máš automatické spracovanie vypnuté, oznámenie namiesto toho radí spustiť ho znova v Nastaveniach." },
+      m: "Otvorí sa appka a spracovanie hneď pokračuje. Nikde nie je slovo chyba. V Ľahkom profile oznámenie hovorí, že sa pokračuje, keď appku otvoríš pri nabíjaní. Ak máš automatické spracovanie vypnuté, radí spustiť ho znova v Nastaveniach." },
     { id: "spracovanie-zastavit", g: "spracovanie", k: "ostra", t: "Zastaviť",
       h: "V trvalom oznámení spracovania ťukni na „Zastaviť“.",
       m: "Oznámenie do pár sekúnd zmizne a nespustí sa ďalšia časť spracovania. Na Domove potom nie je „Chyba: … zastavené“, ani keď sa práve sťahoval model." },
@@ -598,8 +611,8 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
       h: "Odfoť niečo nové, nechaj appku chvíľu spracúvať a vyhľadaj to.",
       m: "Dnešné fotky nájdeš skôr než staré. V oznámení ide po tvárach „Hľadanie predmetov“ a až potom „Text na fotkách“." },
 
-    { id: "sukromie-posledne", g: "sukromie", k: "ostra", t: "Posledné na Domove",
-      h: "Pozri si Posledné na Domove.",
+    { id: "sukromie-posledne", g: "sukromie", k: "ostra", t: "Karta Posledné",
+      h: "Otvor dole kartu Posledné.",
       m: "Nie je tam žiadna fotka zo zamknutého priečinka, z jeho podpriečinkov ani z vylúčených priečinkov." },
     { id: "sukromie-server-pin", g: "sukromie", k: "ostra", t: "PIN na zamknutej obrazovke",
       h: "Spusti Server pre PC a zamkni mobil.",
@@ -610,13 +623,13 @@ footer{color:var(--mut);font-size:.88rem;border-top:1px solid var(--line);paddin
 
     { id: "rodina-sync", g: "rodina", k: "ostra", t: "Synchronizácia s telefónom na 0.67",
       h: "Na oboch telefónoch otvor Nastavenia → „Prepojiť telefón“ a spusti synchronizáciu.",
-      m: "Osoby sa nezdvoja a mená sedia. Osoby, ktoré majú tváre len v zamknutých priečinkoch, na druhom telefóne nepribudnú." },
+      m: "Osoby sa nezdvoja a mená sedia. Osoby, ktoré majú tváre len v zamknutých priečinkoch, na druhom telefóne nepribudnú. Tie, ktoré tam odišli už v 0.67, tam ostanú." },
     { id: "rodina-poslat", g: "rodina", k: "ostra", t: "Poslať fotky a video",
       h: "Pošli do prepojeného telefónu pár fotiek na výšku a jedno dlhšie video.",
       m: "Dorazia celé a fotka na výšku nie je otočená." },
 
     { id: "server-kamera", g: "server", k: "ostra", t: "Fotoaparát pre PC sa sám uspí",
-      h: "Otvor „Fotoaparát pre PC“ a 10 minút nič nerob.",
+      h: "Otvor „Fotoaparát pre PC“, na PC nemaj otvorený živý obraz a 10 minút nič nerob.",
       m: "Ukáže sa vysvetlenie, že fotoaparát je vypnutý, a displej smie zhasnúť. „Pokračovať“ ho znova zapne." },
     { id: "server-web", g: "server", k: "ostra", t: "Web po novom spustení servera",
       h: "Na PC nechaj otvorený web. Na mobile server zastav a spusti znova.",

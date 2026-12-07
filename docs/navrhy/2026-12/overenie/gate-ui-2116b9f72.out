@@ -1,0 +1,27 @@
+=== ui (skúšobná kópia) 22:37:23
+gw.sh: čakám na zámok (iný agent práve stavia)…
+BUILD SUCCESSFUL in 1m 11s
+gw.sh: exit=0 log=<scratchpad>/tools/logs/gallery-223723-10516.log
+--- ui exit=0 22:40:30
+testFossDebugUnitTest tests 118 failures 0 errors 0 skipped 46
+REŽIM: skúšobná kópia (sk.havrila.galeria.debug)
+=== ui-ostra (ostrá appka) 22:40:30
+gw.sh: čakám na zámok (iný agent práve stavia)…
+w: file:///home/user/gallery/app/src/main/kotlin/org/fossify/gallery/activities/MediaActivity.kt:16:8 'class SimpleTarget<Z : Any!> : BaseTarget<Z!>' is deprecated. Deprecated in Java.
+w: file:///home/user/gallery/app/src/main/kotlin/org/fossify/gallery/activities/MediaActivity.kt:136:37 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file:///home/user/gallery/app/src/main/kotlin/org/fossify/gallery/activities/MediaActivity.kt:137:42 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file:///home/user/gallery/app/src/main/kotlin/org/fossify/gallery/activities/MediaActivity.kt:394:27 'fun toggleHideOnScroll(hideOnScroll: Boolean): Unit' is deprecated. This feature is broken for now.
+w: file:///home/user/gallery/app/src/main/kotlin/org/fossify/gallery/activities/MediaActivity.kt:820:26 'fun execute(vararg p0: Void!): AsyncTask<Void!, Void!, ArrayList<ThumbnailItem>!>!' is deprecated. Deprecated in Java.
+w: file:///home/user/gallery/app/src/main/kotlin/org/fossify/gallery/activities/MediaActivity.kt:1039:31 'val wallpaperDesiredMinimumWidth: Int' is deprecated. Deprecated in Java.
+w: file:///home/user/gallery/app/src/main/kotlin/org/fossify/gallery/activities/MediaActivity.kt:1040:32 'val wallpaperDesiredMinimumHeight: Int' is deprecated. Deprecated in Java.
+w: file:///home/user/gallery/app/src/main/kotlin/org/fossify/gallery/activities/MediaActivity.kt:1051:32 'class SimpleTarget<Z : Any!> : BaseTarget<Z!>' is deprecated. Deprecated in Java.
+w: file:///home/user/gallery/app/src/main/kotlin/org/fossify/gallery/activities/SearchActivity.kt:107:28 'fun toggleHideOnScroll(hideOnScroll: Boolean): Unit' is deprecated. This feature is broken for now.
+w: file:///home/user/gallery/app/src/main/kotlin/org/fossify/gallery/activities/SearchActivity.kt:368:26 'fun execute(vararg p0: Void!): AsyncTask<Void!, Void!, ArrayList<ThumbnailItem>!>!' is deprecated. Deprecated in Java.
+w: file:///home/user/gallery/app/src/main/kotlin/org/fossify/gallery/activities/SettingsActivity.kt:1997:29 'fun startActivityForResult(p0: Intent, p1: Int): Unit' is deprecated. Deprecated in Java.
+w: file:///home/user/gallery/app/src/main/kotlin/org/fossify/gallery/activities/SettingsActivity.kt:2053:21 'fun startActivityForResult(p0: Intent, p1: Int): Unit' is deprecated. Deprecated in Java.
+w: file:///home/user/gallery/app/src/main/kotlin/org/fossify/gallery/activities/SettingsActivity.kt:2198:21 'fun startActivityForResult(p0: Intent, p1: Int): Unit' is deprecated. Deprecated in Java.
+BUILD SUCCESSFUL in 1m 20s
+gw.sh: exit=0 log=<scratchpad>/tools/logs/gallery-224030-11992.log
+--- ui-ostra exit=0 22:41:51
+testFossReleaseUnitTest tests 118 failures 0 errors 0 skipped 46
+REŽIM: ostrá appka (sk.havrila.galeria)
