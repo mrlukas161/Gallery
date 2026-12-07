@@ -65,6 +65,19 @@ class CompareGroupsTest {
     }
 
     @Test
+    fun reclaimableTotalSkipsEditedVersionsInExactGroups() {
+        // /a (3 MB) ostane, /e je rovnako veľká kópia, /b (400 kB) je znovu uložená verzia — tú „Upratať“ nezmaže
+        val withCopy = infos + ("/e" to Info("/e", 3_000_000, 4000, 3000, 10))
+        val sizeOf = { p: String -> withCopy.getValue(p).sizeBytes }
+        val exact = CompareGroups.build(CompareKind.EXACT, listOf("/a", "/e", "/b")) { withCopy[it] }!!
+        assertEquals("/a", exact.keeper)
+        assertEquals(3_000_000L, CompareGroups.reclaimableTotal(listOf(exact), sizeOf))
+        // v sérii sa počíta všetko okrem ponechanej fotky, ako doteraz
+        val burst = CompareGroups.build(CompareKind.BURST, listOf("/a", "/e", "/b")) { withCopy[it] }!!
+        assertEquals(3_400_000L, CompareGroups.reclaimableTotal(listOf(burst), sizeOf))
+    }
+
+    @Test
     fun preferredTabHasMostGroups() {
         val burst = group(CompareKind.BURST, "/a", "/b")
         val burst2 = group(CompareKind.BURST, "/c", "/d")

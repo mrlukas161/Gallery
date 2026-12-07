@@ -65,11 +65,19 @@ object CompareGroups {
     }
 
     // Koľko sa dá uvoľniť naprieč skupinami: každá fotka, ktorá v niektorej skupine nie je tá ponechaná,
-    // sa počíta raz (séria a duplikáty sa môžu prekrývať).
+    // sa počíta raz (séria a duplikáty sa môžu prekrývať). V presných kópiách sa „Upratať presné kópie“
+    // maže len súbor rovnako veľký ako ponechaná fotka (CompareBulk.exactDecision), upravená verzia s inou
+    // veľkosťou ostáva — nepočíta sa, aby text v menu nesľuboval viac miesta, než sa naozaj uvoľní.
     fun reclaimableTotal(groups: List<CompareGroup>, sizeOf: (String) -> Long): Long {
         val removable = HashSet<String>()
-        for (g in groups) g.paths.filterTo(removable) { it != g.keeper }
+        for (g in groups) g.paths.filterTo(removable) { it != g.keeper && deletableInGroup(g, it, sizeOf) }
         return removable.sumOf(sizeOf)
+    }
+
+    private fun deletableInGroup(g: CompareGroup, path: String, sizeOf: (String) -> Long): Boolean {
+        if (g.kind != CompareKind.EXACT) return true
+        val size = sizeOf(path)
+        return size > 0L && size == sizeOf(g.keeper)
     }
 
     // záložka, ktorú otvorí karta Domova: tá s najviac skupinami (pri zhode presné kópie, podobné, série)
