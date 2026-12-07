@@ -149,8 +149,9 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
     // Snapshot po novom spárovaní: zverejnená osoba bez vlastného PersonCreate (ohlásil ju iný telefón, napr.
     // predošlý telefón manželky) sa ohlási vlastným PersonCreate s aktuálnym menom. Prenos posiela len vlastné
     // operácie, nový telefón by ju inak nepoznal; kto ju pozná, PersonCreate preskočí (PersonRules.create).
+    // Len osoba s tvárou z povoleného priečinka (spec 2.5), inak by ju dostal aj ďalší nový telefón.
     fun announce(localId: Long, ownCreates: Set<String>) {
-        val uuid = publishedExisting(localId)?.takeIf { it !in ownCreates } ?: return
+        val uuid = SnapshotRules.announced(publishedExisting(localId), ownCreates) { hasAllowedFace(localId) } ?: return
         append(PersonCreate(uuid, people.getPerson(localId)?.name))
     }
 
@@ -169,7 +170,8 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
     // Hranica = aktuálne lamport hodiny: všetky doterajšie vlastné operácie sú ≤, každá nová (append) je vyššia.
     private fun migrateLegacy(): LegacyWithheld {
         val cutoff = meta.get(MetaEntity.KEY_LAMPORT)?.toLongOrNull() ?: 0
-        val creates = family.opDao().getOpsOfType(meta.deviceId(), OpType.PERSON_CREATE)
+        val self = meta.deviceId()
+        val creates = family.opDao().getOpsOfType(self, OpType.PERSON_CREATE)
             .mapNotNull { (OpCodec.decode(it.type, it.payloadJson) as? PersonCreate)?.uuid }
             .distinct()
         // osoba aj cez vlastné zlúčenie (UUID zlúčenej osoby patrí cieľu); zaniknutá osoba sa nezverejní
@@ -177,7 +179,10 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
         val withheld = LegacyPublish.withheld(creates, { meta.get(publishedKey(it)) }) { uuid ->
             state.localPersonId(uuid)?.let { hasAllowedFace(it) } == true
         }
-        val result = LegacyWithheld(withheld, cutoff)
+        // staré premenovania skupín, ktorých všetci členovia sú zadržaní
+        val groupOps = family.opDao().getOpsOfType(self, OpType.GROUP_SET) +
+            family.opDao().getOpsOfType(self, OpType.GROUP_RENAME)
+        val result = LegacyWithheld(withheld, cutoff, LegacyPublish.silentRenames(groupOps, withheld))
         family.runInTransaction(Runnable { LegacyPublish.save(meta, result) })
         return result
     }

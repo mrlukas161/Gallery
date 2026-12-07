@@ -27,11 +27,16 @@ class LegacyPublishTest {
     private val locked = setOf("tajna", "zmazana", "z-logu")
 
     // ako OpRecorder.legacyWithheld: migrácia len vtedy, keď ešte neprebehla
-    private fun legacy(cutoff: Long, allowed: (String) -> Boolean = { it !in locked }): LegacyWithheld =
+    private fun legacy(
+        cutoff: Long,
+        log: List<OpEntity> = emptyList(),
+        allowed: (String) -> Boolean = { it !in locked },
+    ): LegacyWithheld =
         LegacyPublish.load(meta) ?: run {
             val creates = listOf("tajna", "rodic", "nova068", "z-logu", "zmazana")
             val withheld = LegacyPublish.withheld(creates, { meta.get(OpRecorder.publishedKey(it)) }, allowed)
-            val result = LegacyWithheld(withheld, cutoff)
+            val groupOps = log.filter { it.type == OpType.GROUP_SET || it.type == OpType.GROUP_RENAME }
+            val result = LegacyWithheld(withheld, cutoff, LegacyPublish.silentRenames(groupOps, withheld))
             LegacyPublish.save(meta, result)
             result
         }
@@ -64,14 +69,13 @@ class LegacyPublishTest {
         val first = legacy(cutoff = 60)
         assertNotNull(LegacyPublish.load(meta))
         // ďalšie spustenie (iný stav tvárí aj hodín) nič neprepočíta
-        val again = legacy(cutoff = 99) { true }
+        val again = legacy(cutoff = 99, allowed = { true })
         assertEquals(first, again)
         assertEquals(first, LegacyPublish.load(meta))
     }
 
     @Test
     fun newPairingDoesNotSendOldOpsOfWithheldPersons() {
-        val legacy = legacy(cutoff = 8)
         val log = listOf(
             op(1, PersonCreate("tajna", "Milenka")),
             op(2, PersonCreate("rodic", "Otec")),
@@ -82,7 +86,11 @@ class LegacyPublishTest {
             op(7, PersonMerge("zmazana", "rodic")),
             op(8, AnchorsSet("tajna", "m1", listOf(floatArrayOf(1f, 0f)))),
             op(9, GroupRename("Rodina", "Rodina Novákovci")),
+            // skupina len so zadržanými členmi: jej názvy neodídu ani cez staré premenovanie (aj reťazou)
+            op(10, GroupRename("Tajné", "Tajné 2")),
+            op(11, GroupRename("Tajné 2", "Tajné 3")),
         )
+        val legacy = legacy(cutoff = 11, log = log)
         // nové spárovanie: druhý telefón nemá nič (have = 0)
         val (sent, more) = LamportClock.page(log.mapNotNull { legacy.outgoing(it) }, 0, OpExchange.BATCH_LIMIT)
         assertFalse(more)
@@ -90,6 +98,29 @@ class LegacyPublishTest {
         assertEquals("op4", sent[1].opId) // tá istá operácia, len bez zadržaného člena
         assertEquals(GroupSet("Rodina", listOf("rodic")), OpCodec.decode(sent[1].type, sent[1].payloadJson))
         assertTrue(sent.none { it.payloadJson.contains("Milenka") || it.payloadJson.contains("tajna") })
+        assertTrue(sent.none { it.payloadJson.contains("Tajné") })
+        // výsledok migrácie sa pamätá (OpExchange ho načíta pri každej dávke)
+        assertEquals(setOf("op10", "op11"), LegacyPublish.load(meta)?.silentRenames)
+    }
+
+    @Test
+    fun oldRenameOfGroupKnownToOtherPhoneStillGoes() {
+        val log = listOf(
+            op(1, GroupSet("Výlet", listOf("rodic", "tajna"))), // odišla s členom „rodic“
+            op(2, GroupSet("Výlet", listOf("tajna"))), // neskôr už len zadržaná osoba: názov druhý telefón pozná
+            op(3, GroupRename("Výlet", "Výlet 2025")),
+            op(4, GroupRename("Cudzia", "Cudzia 2")), // skupinu založil druhý telefón
+            op(5, GroupSet("Prázdna", emptyList())),
+            op(6, GroupRename("Prázdna", "Prázdna 2")),
+            op(7, GroupSet("Tajné", listOf("tajna"))),
+            op(8, GroupRename("Tajné", "Výlet 2025")), // aj na známy názov: starý názov „Tajné“ neodíde
+        )
+        val legacy = legacy(cutoff = 8, log = log)
+        assertEquals(setOf("op8"), legacy.silentRenames)
+        assertEquals(listOf(1L, 3L, 4L, 5L, 6L), log.mapNotNull { legacy.outgoing(it) }.map { it.lamport })
+        // nové premenovanie (nad hranicou) rozhoduje OpRecorder.groupRenamed, migrácia ho nezadrží
+        val fresh = OpEntity("op8", "ja", 9, OpType.GROUP_RENAME, OpCodec.encode(GroupRename("A", "B")), 1)
+        assertSame(fresh, legacy.outgoing(fresh))
     }
 
     @Test
@@ -108,7 +139,7 @@ class LegacyPublishTest {
 
     @Test
     fun withoutWithheldPersonsEverythingGoesAsIs() {
-        val legacy = legacy(cutoff = 8) { true }
+        val legacy = legacy(cutoff = 8, allowed = { true })
         assertTrue(legacy.uuids.isEmpty())
         val e = op(1, PersonCreate("tajna", "Milenka"))
         assertSame(e, legacy.outgoing(e))

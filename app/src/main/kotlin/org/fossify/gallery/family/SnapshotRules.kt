@@ -16,6 +16,12 @@ object SnapshotRules {
         ownOps.filter { legacy.outgoing(it) != null }
             .mapNotNullTo(HashSet()) { (OpCodec.decode(it.type, it.payloadJson) as? PersonCreate)?.uuid }
 
+    // UUID, ktoré snapshot ohlási vlastným PersonCreate: zverejnená osoba (published), ktorej vlastný PersonCreate
+    // neodíde, a len s tvárou z povoleného priečinka (spec 2.5). Osoba, ktorú založil iný telefón a tu má tváre
+    // len v zamknutom priečinku, sa ďalšiemu telefónu neukáže.
+    fun announced(published: String?, ownCreates: Set<String>, hasAllowedFace: () -> Boolean): String? =
+        published?.takeIf { it !in ownCreates && hasAllowedFace() }
+
     // Meno osoby tak, ako ho druhý telefón pozná: z PersonCreate/PersonRename ľubovoľného telefónu, ktoré nastavilo
     // aktuálnu verziu mena (versions = FamilyPersonEntity.nameVersion*), inak posledné podľa poradia op-logu.
     // Súbežné premenovanie z druhého telefónu, ktoré skončilo ako návrh, verziu nemení, takže sa neprebije.

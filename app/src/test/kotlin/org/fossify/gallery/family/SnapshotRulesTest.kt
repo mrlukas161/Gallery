@@ -2,6 +2,7 @@ package org.fossify.gallery.family
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -30,6 +31,16 @@ class SnapshotRulesTest {
         assertEquals(setOf("dedo"), SnapshotRules.ownCreates(ops, legacy))
         val republished = ops + op(20, PersonCreate("tajna", "Tajná"))
         assertEquals(setOf("dedo", "tajna"), SnapshotRules.ownCreates(republished, legacy))
+    }
+
+    // Kontrola línie: babku ohlási nový PersonCreate len s tvárou z povoleného priečinka. Osobu, ktorú založil iný
+    // telefón a tu má tváre len v zamknutom priečinku, ďalší nový telefón (napr. dcérin) nedostane.
+    @Test
+    fun announcedOnlyPublishedPersonWithAllowedFaceAndWithoutOwnCreate() {
+        assertEquals("babka", SnapshotRules.announced("babka", setOf("dedo")) { true })
+        assertNull(SnapshotRules.announced("x", setOf("dedo")) { false })
+        assertNull(SnapshotRules.announced("dedo", setOf("dedo")) { true }) // vlastný PersonCreate už odíde
+        assertNull(SnapshotRules.announced(null, emptySet()) { true }) // nezverejnená osoba
     }
 
     // Nález 16: babku založila manželka, ja som ju premenoval bez spárovaného telefónu → meno, ktoré pozná druhý

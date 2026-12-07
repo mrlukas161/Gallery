@@ -9,11 +9,14 @@ package org.fossify.gallery.family
 // Jednorazová migrácia (bez zmeny schémy family.db, len značky v tabuľke meta): vlastné staré PersonCreate osôb
 // bez tváre v povolenom priečinku sa ZADRŽIA. Osoba sa zverejní až novým PersonCreate, keď takú tvár dostane
 // (OpRecorder.publishedUuid). Staré operácie s jej UUID (do hranice = lamport hodiny v čase migrácie) neodídu
-// nikdy, ani po jej zverejnení. Čistá logika (LegacyPublishTest), DB dodáva OpRecorder a OpExchange.
+// nikdy, ani po jej zverejnení. Staré premenovanie skupiny, z ktorej neodíde žiadny starý GroupSet (všetci
+// členovia zadržaní), neodíde tiež (silentRenames). Čistá logika (LegacyPublishTest), DB dodáva OpRecorder
+// a OpExchange.
 object LegacyPublish {
     // hodnota = hranica (vlastné lamport hodiny v čase migrácie); bez nej migrácia ešte neprebehla
     private const val KEY_DONE = "f068_legacy_withheld_done"
     private const val KEY_UUIDS = "f068_legacy_withheld"
+    private const val KEY_RENAMES = "f068_legacy_silent_renames"
 
     // hodnota značky f068_published:<uuid>, ktorú zapísal OpRecorder.isPublished podľa op-logu (publish() zapisuje
     // lamport svojho PersonCreate)
@@ -22,7 +25,8 @@ object LegacyPublish {
     // null = migrácia ešte neprebehla (vtedy nesmie odísť nič)
     fun load(meta: MetaDao): LegacyWithheld? {
         val cutoff = meta.get(KEY_DONE)?.toLongOrNull() ?: return null
-        return LegacyWithheld(PublishRules.decodeSet(meta.get(KEY_UUIDS)), cutoff)
+        val uuids = PublishRules.decodeSet(meta.get(KEY_UUIDS))
+        return LegacyWithheld(uuids, cutoff, PublishRules.decodeSet(meta.get(KEY_RENAMES)))
     }
 
     // Zadržané UUID: vlastný starý PersonCreate, osoba nebola zverejnená cez 0.68 (publish) a nemá tvár
@@ -36,11 +40,53 @@ object LegacyPublish {
         (mark == null || mark == FROM_LOG) && !hasAllowedFace(uuid)
     }
 
+    // Staré vlastné GroupRename (opId), ktoré neodídu: premenovaná skupina mala pod starým názvom len vlastné
+    // GroupSet, z ktorých po vynechaní zadržaných osôb nezostal žiadny člen, takže ju druhý telefón nepozná
+    // (pravidlo 0.68, OpRecorder.groupRenamed: premenovanie odíde, len keď má skupina zverejneného člena).
+    // Skupinu, ktorú vlastný op-log nezaložil (GroupSet z druhého telefónu), to neovplyvní.
+    fun silentRenames(ownGroupOps: List<OpEntity>, withheld: Set<String>): Set<String> {
+        val groups = GroupNames(withheld)
+        return ownGroupOps.sortedWith(compareBy<OpEntity> { it.lamport }.thenBy { it.opId })
+            .filter { e -> !groups.goesOut(OpCodec.decode(e.type, e.payloadJson)) }
+            .mapTo(LinkedHashSet()) { it.opId }
+    }
+
+    // Názvy skupín podľa vlastných starých operácií: live = druhý telefón ich pozná, silent = len zadržaní členovia.
+    private class GroupNames(private val withheld: Set<String>) {
+        private val live = HashSet<String>()
+        private val silent = HashSet<String>()
+
+        fun goesOut(op: Op?): Boolean {
+            when (op) {
+                is GroupSet -> set(op)
+                is GroupRename -> return rename(op)
+                else -> Unit
+            }
+            return true
+        }
+
+        private fun set(op: GroupSet) {
+            if (op.memberUuids.isEmpty() || op.memberUuids.any { it !in withheld }) {
+                live += op.name
+                silent -= op.name
+            } else if (op.name !in live) {
+                silent += op.name
+            }
+        }
+
+        private fun rename(op: GroupRename): Boolean = when (op.oldName) {
+            in live -> true.also { live += op.newName }
+            in silent -> false.also { silent += op.newName }
+            else -> true
+        }
+    }
+
     // Zapíše výsledok migrácie (volať v jednej transakcii family.db). Značky „zverejnené podľa op-logu“
     // zadržaných osôb sa zmažú, inak by ich isPublished brala ako zverejnené.
     fun save(meta: MetaDao, result: LegacyWithheld) {
         result.uuids.forEach { meta.delete(OpRecorder.publishedKey(it)) }
         meta.put(MetaEntity(KEY_UUIDS, PublishRules.encodeSet(result.uuids)))
+        meta.put(MetaEntity(KEY_RENAMES, PublishRules.encodeSet(result.silentRenames)))
         meta.put(MetaEntity(KEY_DONE, result.cutoff.toString()))
     }
 
@@ -55,12 +101,15 @@ object LegacyPublish {
     }
 }
 
-// Výsledok migrácie: zadržané UUID a hranica starých operácií (lamport ≤ cutoff).
-data class LegacyWithheld(val uuids: Set<String>, val cutoff: Long) {
+// Výsledok migrácie: zadržané UUID, hranica starých operácií (lamport ≤ cutoff) a staré premenovania skupín,
+// ktoré neodídu (opId, LegacyPublish.silentRenames).
+data class LegacyWithheld(val uuids: Set<String>, val cutoff: Long, val silentRenames: Set<String> = emptySet()) {
     // Vlastná operácia na odoslanie druhému telefónu (formát sa nemení): null = neodíde. Stará operácia so
     // zadržanou osobou neodíde; zo starej skupiny sa zadržaní členovia vynechajú (bez členov neodíde vôbec).
     fun outgoing(e: OpEntity): OpEntity? {
-        if (uuids.isEmpty() || e.lamport > cutoff) return e
+        if (e.lamport > cutoff) return e
+        if (e.opId in silentRenames) return null
+        if (uuids.isEmpty()) return e
         val op = OpCodec.decode(e.type, e.payloadJson) ?: return e
         if (op is GroupSet) {
             val members = op.memberUuids.filter { it !in uuids }

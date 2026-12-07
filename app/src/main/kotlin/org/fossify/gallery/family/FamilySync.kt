@@ -179,7 +179,9 @@ class FamilySync(context: Context) {
         localIds.forEach { recorder.announce(it, own) }
     }
 
-    // ručné priradenia, ktoré nový telefón dostane už z vlastného op-logu (snapshot ich nezapisuje znova)
+    // ručné priradenia, ktoré nový telefón dostane už z vlastného op-logu (snapshot ich nezapisuje znova).
+    // Obmedzenie (nález 16): odmietnutia tvárí z času bez spárovaného telefónu (cannot_links) snapshot ako
+    // UnassignFace nedorovná; druhý telefón môže takú tvár osobe priradiť sám a odmietnuť ju treba aj tam.
     private fun assignedInLog(recorder: OpRecorder): Map<FaceRef, String> {
         val self = deviceId()
         val ops = family.opDao().getOpsOfType(self, OpType.ASSIGN_FACE) +
