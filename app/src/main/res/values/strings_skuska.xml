@@ -2,7 +2,8 @@
 <!-- Stringy línie „skúška“: jednorazové upozornenie v skúšobnej kópii (ladiaca zostava vedľa ostrej appky) -->
 <resources>
     <string name="skuska_notice_title">Skúšobná kópia</string>
-    <string name="skuska_notice_message">Toto je skúšobná kópia Galérie+. Má vlastné osoby, obľúbené, Kôš, nastavenia aj zálohy – ostrej appky sa nedotkne. Fotky sú však tie isté: čo tu zmažeš, zmažeš naozaj, a Kôš tejto kópie zanikne, keď ju odinštaluješ. Zamknuté a vylúčené priečinky tu nie sú nastavené. S iným telefónom sa táto kópia neprepája. Spracovanie celej knižnice tu nespúšťaj, zbytočne by míňalo batériu – na vyskúšanie Sféry a ovládania ho netreba.</string>
+    <string name="skuska_notice_message">Toto je skúšobná kópia Galérie+. Má vlastné osoby, obľúbené, Kôš, nastavenia aj zálohy – ostrej appky sa nedotkne. Fotky sú však tie isté: čo tu zmažeš, zmažeš naozaj, a Kôš tejto kópie zanikne, keď ju odinštaluješ. Zamknuté a vylúčené priečinky tu nie sú nastavené. S iným telefónom sa táto kópia neprepája a sama sa neaktualizuje. Spracovanie celej knižnice tu nespúšťaj, zbytočne by míňalo batériu – na vyskúšanie Sféry a ovládania ho netreba.</string>
     <string name="skuska_notice_ok">Rozumiem</string>
+    <string name="skuska_version_no_update">Verzia %1$s · skúšobná kópia sa neaktualizuje</string>
     <string name="skuska_family_message">V skúšobnej kópii sa telefóny neprepájajú – zmeny osôb by sa zapísali do ostrej Galérie+ na druhom telefóne.</string>
 </resources>

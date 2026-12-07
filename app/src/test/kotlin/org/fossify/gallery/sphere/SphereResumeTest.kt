@@ -56,4 +56,18 @@ class SphereResumeTest {
         assertTrue(SphereResume.showResultOnOpen(State.Failed(dir.absolutePath, "x", false), true))
         assertFalse(SphereResume.showResultOnOpen(State.Idle, showResultExtra = true))
     }
+
+    @Test
+    fun tapOnOldFailureDoesNotInterruptCapture() {
+        val failed = State.Failed(dir.absolutePath, "pamäť", false)
+        // staré „Skladanie zlyhalo" počas snímania novej gule: snímanie pokračuje
+        assertFalse(SphereResume.showResultOnNewIntent(failed, showResultExtra = true, capturing = true))
+        // bez rozrobeného snímania (alebo už vo výsledku): výsledok so starou chybou
+        assertTrue(SphereResume.showResultOnNewIntent(failed, showResultExtra = true, capturing = false))
+        assertTrue(SphereResume.showResultOnNewIntent(done(dir), showResultExtra = true, capturing = false))
+        assertFalse(SphereResume.showResultOnNewIntent(done(dir), showResultExtra = true, capturing = true))
+        // bez EXTRA_SHOW_RESULT alebo bez výsledku sa nič neprepína
+        assertFalse(SphereResume.showResultOnNewIntent(failed, showResultExtra = false, capturing = false))
+        assertFalse(SphereResume.showResultOnNewIntent(State.Idle, showResultExtra = true, capturing = false))
+    }
 }

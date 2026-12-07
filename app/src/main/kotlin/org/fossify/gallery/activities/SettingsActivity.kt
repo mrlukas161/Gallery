@@ -27,6 +27,7 @@ import org.fossify.gallery.faces.FaceIndexer
 import org.fossify.gallery.faces.FacesDatabase
 import org.fossify.gallery.helpers.*
 import org.fossify.gallery.models.AlbumCover
+import org.fossify.gallery.safety.TestCopy
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -836,6 +837,13 @@ class SettingsActivity : SimpleActivity() {
     }
 
     private fun setupCheckForUpdates() {
+        if (!TestCopy.allowsSelfUpdate(packageName)) {
+            // skúšobná kópia sa neaktualizuje (AppUpdater): riadok ostáva len kvôli verzii, ťuknúť sa nedá
+            binding.settingsCheckUpdatesSummary.text =
+                getString(R.string.skuska_version_no_update, BuildConfig.VERSION_NAME)
+            binding.settingsCheckUpdatesHolder.isClickable = false
+            return
+        }
         // nainštalovaná verzia je vidno vždy, aj pred kontrolou
         binding.settingsCheckUpdatesSummary.text = getString(R.string.nt_installed_version, BuildConfig.VERSION_NAME)
         binding.settingsCheckUpdatesHolder.setOnClickListener {
@@ -882,7 +890,10 @@ class SettingsActivity : SimpleActivity() {
     }
 
     // Automatická kontrola (raz denne pri otvorení appky) sa dá vypnúť; ručná kontrola vyššie funguje stále.
+    // Skúšobná kópia sa neaktualizuje: prepínač sa v nej neukáže (ani pri hľadaní – filter berie len
+    // riadky viditeľné na začiatku hľadania a po jeho zmazaní sa znova nastaví cez setupSettingItems).
     private fun setupAutoUpdateCheck() {
+        binding.settingsAutoUpdateCheckHolder.beVisibleIf(TestCopy.allowsSelfUpdate(packageName))
         binding.settingsAutoUpdateCheck.isChecked = config.checkForAppUpdates
         binding.settingsAutoUpdateCheckHolder.setOnClickListener {
             binding.settingsAutoUpdateCheck.toggle()

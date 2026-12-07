@@ -22,6 +22,11 @@ object TestCopy {
     // by mala aj jej ID zariadenia a zoznam prepojení a ohlasovala by sa namiesto nej (family.FamilyNet).
     fun allowsFamily(packageId: String): Boolean = isLive(packageId)
 
+    // Aktualizáciu z GitHubu ponúka len ostrá appka (AppUpdater). Vydávaný APK má balík ostrej appky, takže
+    // „aktualizácia“ zo skúšobnej kópie by nainštalovala novú verziu do OSTREJ appky a kópia by ju ponúkala
+    // každý deň znova. Kópia sa preto kvôli aktualizácii na GitHub vôbec nepripája.
+    fun allowsSelfUpdate(packageId: String): Boolean = isLive(packageId)
+
     // Automatické spracovanie knižnice je v skúšobnej kópii predvolene vypnuté (prázdne DB = celá knižnica
     // by bola „nová“). Zapíše sa len raz, keď ho používateľ ešte nenastavil — v Nastaveniach si ho môže zapnúť.
     // Ostrá appka sa na preferencie ani nepýta.

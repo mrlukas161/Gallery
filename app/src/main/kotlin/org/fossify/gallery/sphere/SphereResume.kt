@@ -32,4 +32,15 @@ object SphereResume {
     fun showResultOnOpen(state: SphereStitchService.State, showResultExtra: Boolean): Boolean =
         state is SphereStitchService.State.Running ||
             showResultExtra && state !is SphereStitchService.State.Idle
+
+    /**
+     * Ťuknutie na oznámenie (EXTRA_SHOW_RESULT), keď je Sféra už otvorená (onNewIntent). Rozrobené snímanie
+     * (aspoň jeden záber alebo práve ukladaný prvý) sa nesmie bez otázky prerušiť: staré oznámenie
+     * „Skladanie zlyhalo" ostáva v lište aj počas snímania novej gule.
+     */
+    fun showResultOnNewIntent(
+        state: SphereStitchService.State,
+        showResultExtra: Boolean,
+        capturing: Boolean,
+    ): Boolean = showResultExtra && state !is SphereStitchService.State.Idle && !capturing
 }

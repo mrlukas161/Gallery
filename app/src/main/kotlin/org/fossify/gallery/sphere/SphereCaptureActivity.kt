@@ -247,9 +247,10 @@ class SphereCaptureActivity : SimpleActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_SHOW_RESULT, false) &&
-            SphereStitchService.state !is SphereStitchService.State.Idle
-        ) {
+        // rozrobené snímanie novej gule nepreruší ťuk na staré oznámenie „Skladanie zlyhalo"
+        val capturing = mode == Mode.CAPTURE && (frames.isNotEmpty() || busy)
+        val showResultExtra = intent.getBooleanExtra(EXTRA_SHOW_RESULT, false)
+        if (SphereResume.showResultOnNewIntent(SphereStitchService.state, showResultExtra, capturing)) {
             showResult()
         }
     }
@@ -292,7 +293,7 @@ class SphereCaptureActivity : SimpleActivity() {
                 setOnMenuItemClickListener { showSourcesDialog(); true }
             }.show()
         }
-        for ((v, key) in lensViews()) v.setOnClickListener { if (frames.isEmpty()) selectLens(key, remember = true) }
+        for ((v, key) in lensViews()) v.setOnClickListener { if (canChangePlan()) selectLens(key, remember = true) }
         binding.sphereDensityStandard.setOnClickListener { selectDensity(SphereDensity.STANDARD) }
         binding.sphereDensityDetailed.setOnClickListener { selectDensity(SphereDensity.DETAILED) }
         binding.sphereLockExposure.setOnCheckedChangeListener { _, _ -> /* platí od prvého záberu */ }
@@ -672,8 +673,9 @@ class SphereCaptureActivity : SimpleActivity() {
         if (!cameraOpen) return // kamera je zatvorená: priblíženie sa nastaví znova, keď sa otvorí
         if (gate.zoomFailed()) {
             handler.postDelayed({ if (gate.isCurrent(token)) applyZoom(gate.requestZoom(gate.zoom)) }, ZOOM_RETRY_MS)
-        } else if (frames.isEmpty() && lensKey != SphereLenses.KEY_MAIN) {
-            // záloha: hlavný objektív (selectLens začne s čerstvými pokusmi)
+        } else if (canChangePlan() && lensKey != SphereLenses.KEY_MAIN) {
+            // záloha: hlavný objektív (selectLens začne s čerstvými pokusmi); nie počas ukladania prvého záberu,
+            // relácia musí niesť objektív, ktorým bol nafotený (potom sa skúsi znova spúšťou)
             Toast.makeText(this, R.string.sfera_c_lens_failed, Toast.LENGTH_SHORT).show()
             selectLens(SphereLenses.KEY_MAIN, remember = false)
         } else {
@@ -703,6 +705,11 @@ class SphereCaptureActivity : SimpleActivity() {
 
     private fun onBaseFromResult() {
         if (isDestroyed || !zoomInit || frames.isNotEmpty()) return
+        if (!canChangePlan()) {
+            // prvý záber sa ukladá: zorné pole sa spresní až po ňom (ak sa neuložil), relácia nesie to z expozície
+            handler.postDelayed({ onBaseFromResult() }, STITCH_WAIT_MS)
+            return
+        }
         val before = baseFov
         refreshLenses()
         if (before != baseFov) selectLens(lensKey, remember = false) else updateUi()
@@ -779,11 +786,14 @@ class SphereCaptureActivity : SimpleActivity() {
     }
 
     private fun selectDensity(d: SphereDensity) {
-        if (frames.isNotEmpty()) return
+        if (!canChangePlan()) return
         density = d
         prefs().edit().putString(PREF_DENSITY, d.name).apply()
         chips.firstOrNull { it.key == lensKey }?.let { applyPlan(it) }
     }
+
+    /** Objektív a hustota sa menia len pred prvým záberom a nie počas jeho ukladania. */
+    private fun canChangePlan() = SphereLenses.canChangePlan(frames.isEmpty(), busy)
 
     /** Zorné pole a body navádzania pre zvolený objektív a hustotu (pevné rady, výpočet je okamžitý). */
     private fun applyPlan(chip: LensChip) {
@@ -814,6 +824,7 @@ class SphereCaptureActivity : SimpleActivity() {
         val ic = imageCapture ?: run { guide.abortCapture(); return }
         if (busy) return
         busy = true
+        updateUi() // čipy objektívu a hustoty zošednú, kým sa prvý záber uloží
         val dir = ensureSessionDir()
         val file = File(dir, "f_%03d.jpg".format(frames.size))
         var shutterR = curR
@@ -839,6 +850,7 @@ class SphereCaptureActivity : SimpleActivity() {
                 guide.abortCapture()
                 busy = false
                 dropEmptySession()
+                updateUi()
                 Toast.makeText(this@SphereCaptureActivity, R.string.sfera_c_save_failed, Toast.LENGTH_SHORT).show()
             }
         })
@@ -871,6 +883,7 @@ class SphereCaptureActivity : SimpleActivity() {
             file.delete()
             busy = false
             dropEmptySession()
+            updateUi()
             Toast.makeText(this, R.string.sfera_c_moved, Toast.LENGTH_SHORT).show()
             return
         }
@@ -1057,16 +1070,17 @@ class SphereCaptureActivity : SimpleActivity() {
         binding.sphereDone.alpha = if (frames.size >= 2) 1f else 0.35f
         binding.sphereMore.visibility = if (started) View.GONE else View.VISIBLE
         binding.sphereLockExposure.isEnabled = !started
+        val planEnabled = canChangePlan()
         for ((v, key) in lensViews()) {
             val chip = chips.firstOrNull { it.key == key }
             v.visibility = if (chip == null) View.GONE else View.VISIBLE
             if (chip != null) {
                 v.text = chip.label
-                styleChip(v, key == lensKey, !started)
+                styleChip(v, key == lensKey, planEnabled)
             }
         }
-        styleChip(binding.sphereDensityStandard, density == SphereDensity.STANDARD, !started)
-        styleChip(binding.sphereDensityDetailed, density == SphereDensity.DETAILED, !started)
+        styleChip(binding.sphereDensityStandard, density == SphereDensity.STANDARD, planEnabled)
+        styleChip(binding.sphereDensityDetailed, density == SphereDensity.DETAILED, planEnabled)
         updatePlanInfo()
     }
 

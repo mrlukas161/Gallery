@@ -36,8 +36,20 @@ Pri `DialogPatternTest` je to počet výskytov v súbore – menej je v poriadku
 ## B. Dymové testy obrazoviek (Robolectric, `-Pui`)
 
 ```
+# skúšobná kópia (balík sk.havrila.galeria.debug)
 ./gradlew :app:testFossDebugUnitTest -Pui --tests 'org.fossify.gallery.ui.*'
+# ostrá appka (balík sk.havrila.galeria), výsledky v app/build/test-results/testFossReleaseUnitTest/
+./gradlew :app:testFossReleaseUnitTest -Pui -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false \
+    --tests 'org.fossify.gallery.ui.*'
 ```
+
+**Dva režimy.** Robolectric berie ID balíka zo zlúčeného manifestu varianty. `fossDebug` má
+`applicationIdSuffix = ".debug"`, takže dymové testy v ňom bežia ako **skúšobná kópia** (`TestCopy`): párovanie
+ukáže len vysvetlenie, namiesto uvítania sa ukáže upozornenie „Skúšobná kópia", aktualizácie sa neponúkajú.
+`fossRelease` (bez prípony) overuje **ostrú appku** – jej cesty párovania, uvítania a kontroly aktualizácií.
+Treba spúšťať oba. Prepínač `-Pandroid.onlyEnableUnitTestForTheTestedBuildType=false` je potrebný, lebo AGP 9
+inak vytvára úlohu unit testov len pre testovaný typ zostavy (debug) a `:app:testFossReleaseUnitTest` neexistuje.
+`build.gradle.kts` sa kvôli tomu nemení a kód appky nemá žiadny testovací prepínač režimu.
 
 Bez `-Pui` sa balík `org.fossify.gallery.ui` vylúči a `isIncludeAndroidResources` je vypnuté, takže bežné unit
 testy sa nespomalia zlučovaním zdrojov. S `-Pui` má testovací JVM najviac 3 GB.
@@ -49,6 +61,7 @@ Pri prvom behu si Robolectric stiahne `android-all-instrumented` pre SDK 36 (~15
 | `ActivityLaunchSmokeTest` | parametrizovaný cez **všetky** aktivity zo zlúčeného manifestu (appka + commons): spustiť → RESUMED → vyprázdniť hlavný looper → `recreate()` (otočenie) → zavrieť. Druhý test overí, že zoznam sedí s `PackageManager.getPackageInfo(…, GET_ACTIVITIES)` |
 | `MainScreenSmokeTest` | ťuk na každú položku spodnej lišty prepne stránku; režim výberu pre inú appku (`ACTION_PICK image/*`, `GET_CONTENT`) skryje lištu a nechá Priečinky |
 | `MainMenuSmokeTest` | parametrizovaný cez položky `res/menu/menu_main.xml`: každá v čerstvých dátach cez `performIdentifierAction` – musí mať obsluhu a nič nezhodiť; zaznamená, čo spustila (aktivita/dialóg) |
+| `ModeSmokeTest` | vypíše `REŽIM: ostrá appka (…)` alebo `REŽIM: skúšobná kópia (…)`; každý ďalší test si cez `Assume` vyberie svoj režim: párovanie (ostrá appka obsah párovania, kópia len vysvetlenie a bez rodinného servera), prvé spustenie (ostrá appka uvítanie, kópia upozornenie), Nastavenia (ostrá appka „Skontrolovať aktualizácie" a automatickú kontrolu, kópia len verziu a prepínač ani pri hľadaní) |
 | `SettingsSmokeTest` | Nastavenia sa otvoria a `performClick` na každý **viditeľný** riadok `…_holder` s obsluhou nehodí výnimku (skryté sa len vypíšu – napr. „Použiť angličtinu" je od Androidu 13 skrytá a ukončí proces); dialógy sa zavrú bez potvrdenia, iné obrazovky a systémový výber súboru sa len zaznamenajú |
 
 Prostredie (`SmokeEnv`): udelené oprávnenia (`READ_MEDIA_*`, `POST_NOTIFICATIONS`, „Prístup ku všetkým súborom"
@@ -104,6 +117,9 @@ daj `Entry(resumes = true) { … }` – test potom zlyhá, keď sa sama zavrie (
 
 ```
 ./gradlew :app:testFossDebugUnitTest -Pui -Psnimky --tests 'org.fossify.gallery.ui.ScreenshotsTest'
+# ostrá appka (uvítanie a párovanie tak, ako ich vidí Lukáš)
+./gradlew :app:testFossReleaseUnitTest -Pui -Psnimky -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false \
+    --tests 'org.fossify.gallery.ui.ScreenshotsTest'
 ```
 
 `ScreenshotsTest` (balík `ui`) vykreslí kľúčové obrazovky v Robolectricu s natívnou grafikou
@@ -132,7 +148,9 @@ scratchpad/tools/gate.sh <pracovná kópia>     # bez argumentu /home/user/galle
 ```
 
 Kroky: `compile` → `unit` (`:app:testFossDebugUnitTest`, statické pravidlá A) → `ui`
-(`:app:testFossDebugUnitTest -Pui --tests 'org.fossify.gallery.ui.*'`, dymové testy B) → `sphere` → kontrola
+(`:app:testFossDebugUnitTest -Pui --tests 'org.fossify.gallery.ui.*'`, dymové testy B v režime skúšobnej kópie) →
+`ui-ostra` (`:app:testFossReleaseUnitTest -Pui -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false --tests
+'org.fossify.gallery.ui.*'`, dymové testy B v režime ostrej appky) → `sphere` → kontrola
 `git status --short app/schemas` (musí byť prázdna) → `detekt` → `lint`. Každý krok musí skončiť `exit=0`.
 Snímky (C) v bráne nie sú – spúšťajú sa ručne, keď ich vedúci chce vidieť.
 
