@@ -1,0 +1,16 @@
+Zlúčenie línie „brana2" do 0.68.0 (opravy po krížovej kontrole: spracovanie knižnice a hľadanie)
+
+- Oznámenie o dennom limite Androidu sľúbi „ťukni a pokračuje sa" len vtedy, keď automatický beh
+  prerušené úlohy naozaj dobehne (zapnuté automatické spracovanie, úloha v jeho rozsahu, aj podľa
+  profilu); inak poradí spustiť spracovanie znova v Nastaveniach.
+- „Zastaviť" počas sťahovania modelu už nenechá na Domove chybu „zastavené".
+- Vypnutie „Automatického spracovania" zastaví automaticky spustené úlohy (ručné bežia ďalej),
+  zapnutie ich hneď znova rozbehne; úloha, ktorá ešte dobieha zastavenie, sa nespustí druhý raz.
+- Hľadanie: „Slovo … nepoznám" sa neukáže nad presnými zhodami; veľkosť viacjazyčného modelu
+  je všade ~540 MB.
+
+Nezávislá kontrola línie: 2 medzery P3 (rýchle vypnúť → zapnúť, Ľahký profil) dopracované v ea2ab0601.
+Overenie línie: 1005 unit testov, detekt, lint, 111 dymových testov (-Pui), 0 zlyhaní.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Thkrk83GD5qsdqS5eb2nne

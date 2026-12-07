@@ -25,3 +25,42 @@
   oznámenie o limite pravdivé aj pri vypnutom automatickom spracovaní, „Zastaviť" počas sťahovania modelu nie je chyba,
   vypnutie automatického spracovania zastaví automatický beh, „Slovo nepoznám" sa neukáže nad presnými zhodami,
   jedna veľkosť viacjazyčného modelu (~540 MB). Tieto body NEHLÁS ako nové nálezy, kým línia nie je zlúčená.
+
+## Nácvik vydania s Javou 17 (7. 12. 2026, 23:07)
+- GitHub stavia vydanie s JDK 17 (`build-apk.yml`: `./gradlew assembleFossRelease --stacktrace`), v kontajneri sa
+  celý čas stavalo s JDK 21 a Actions sú vypnuté, takže strom 0.68 Javu 17 ešte nevidel. Doinštalované
+  `openjdk-17-jdk-headless` (predvolená Java ostáva 21) a skript `tools/ci17.sh <pracovná kópia> [úlohy]`
+  (JAVA_HOME=17, `--no-daemon`, kompilátor Kotlinu v procese).
+- Strom f034c5723: `assembleFossRelease` s JDK 17 → BUILD SUCCESSFUL (3 min 41 s), nepodpísaný
+  `gallery-94-foss-release-unsigned.apk` (71,8 MB). `:spherecore:compileKotlin`, `:app:kspFossReleaseKotlin`,
+  `:app:compileFossReleaseKotlin` aj `compileFossReleaseJavaWithJavac` sa naozaj vykonali (nie z cache).
+- Na finálnom strome zopakovať: `assembleFossRelease` + to, čo by pustilo PR (`:app:testFossDebugUnitTest`,
+  `:app:detekt`, `:app:lintFossDebug`, `:app:kspFossDebugKotlin` + porovnanie schém) – všetko s JDK 17.
+  Skúšobnú kópiu (`:app:assembleFossDebug`) stavať tiež s JDK 17, nech je bajtkód rovnaký ako vo vydaní.
+- Dymové testy (-Pui) v režime ostrej appky: `:app:testFossReleaseUnitTest -Pui
+  -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false --tests 'org.fossify.gallery.ui.*'` → na f034c5723
+  111 testov, 0 zlyhaní, PairingActivity SPUSTENÁ. Krok `ui-ostra` pridaný do `tools/gate.sh`.
+- Druhá časť krížovej kontroly (B1, strom f034c5723): 4× P3 (zadania/vysledok-brana-b1.json) → línia „brana3"
+  (wf_1544fe79-e6f, zadanie zadania/brana3-1.md). Kontrola línie brana2 našla 2 medzery P3 (rýchle vypnúť → zapnúť,
+  Ľahký profil pri oznámení o limite) → dopracúva ich tá istá línia.
+
+## Stav po zlúčení brana2 a brana3 (7. 12. 2026, 23:35)
+- rel-0.68 = 2116b9f72 (pushnuté): brana2 (74c33691c) + brana3 (línia c609b710a). Zlúčený strom: 1016 unit testov,
+  0 zlyhaní, detekt OK, `app/schemas` bez zmeny. Plná brána (lint, `-Pui` v oboch režimoch, spherecore, nácvik JDK 17)
+  až na finálnom strome po brana4.
+- Krížová kontrola B2a (strom 74c33691c): súhra línií čistá (0 nálezov); rozdiel brana2: 1× P3 – oznámenie o dennom
+  limite sľúbi „ťukni a pokračuje sa", aj keď sa po ťuknutí na batérii len odloží na nabíjanie. Výsledok:
+  `zadania/vysledok-brana-b2a.json`.
+- Overené pozorovanie recenzenta (vedúci čítal `IndexingService`): `watched` sa čistí až vo `finish()`, takže po tom,
+  čo brana2 pridala `policyStopped.remove(task)` do `done`, mohli pravidlá batérie zastaviť aj ručne spustenú úlohu
+  (a `allowedNow` ju v reťazi preskočiť). Užší variant existoval už predtým.
+- Oboje opravuje línia brana4 (`zadania/brana4-1.md`, wf_144a260d-ae6): tri stavy oznámenia (pokračuje hneď /
+  pokračuje, keď appku otvoríš pri nabíjaní / spusti znova v Nastaveniach) a pravidlá batérie len pre automaticky
+  spustené behy (`autoRunning`). Rozhodnutie: `watched` sa v `done` nemaže (iné automatické spustenie môže mať
+  úlohu ešte v reťazi). Text stavu „pri nabíjaní" neznie „ťukni a pokračuje pri nabíjaní", lebo spracovanie sa samo
+  nespustí – pokračuje až pri otvorení appky na nabíjačke (`autoScanIfStale`: `deferredNow`), okno `FamilySyncJob`
+  službu z pozadia väčšinou spustiť nesmie.
+- Krížová kontrola B2b (rozdiel brana3, strom 2116b9f72, wf_f34e91af-80c) beží súbežne; súbory brana4 a brana3 sa
+  neprekrývajú. Rozdiel brana4 po zlúčení prečíta vedúci + nezávislá kontrola línie.
+- Prijaté rozhodnutie brana3: v skúšobnej kópii ostáva riadok „Skontrolovať aktualizácie" viditeľný, neklikateľný,
+  so súhrnom „Verzia X · skúšobná kópia sa neaktualizuje" (len on ukazuje verziu v Nastaveniach).

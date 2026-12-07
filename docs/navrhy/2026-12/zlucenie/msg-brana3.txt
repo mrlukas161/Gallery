@@ -1,0 +1,15 @@
+Zlúčenie línie „brana3" do 0.68.0 (opravy po krížovej kontrole: Sféra a skúšobná kópia)
+
+- Sféra: keď sa guľa na pozadí nepodarí zložiť, príde oznámenie s dôvodom; ťuknutím sa dá skúsiť znova.
+  Ťuk na staré oznámenie o zlyhaní nepreruší snímanie novej gule.
+- Sféra: počas ukladania prvého záberu sa nedá prepnúť objektív ani hustota bodov (záber sa nezapíše
+  s nesprávnym objektívom ani zorným poľom).
+- Skúšobná kópia neponúka ani nesťahuje aktualizácie (ostrá appka bez zmeny).
+- Dymové testy obrazoviek bežia v dvoch režimoch: fossDebug ako skúšobná kópia, fossRelease ako ostrá
+  appka (ModeSmokeTest, návod v docs/testy/poistka.md).
+
+Nezávislá kontrola línie: 1 nález P3 (ťuk na staré oznámenie počas snímania) dopracovaný v c609b710a.
+Overenie línie: 1004 unit testov, detekt, lint, 118 dymových testov (-Pui) v oboch režimoch, 0 zlyhaní.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Thkrk83GD5qsdqS5eb2nne
