@@ -153,6 +153,7 @@ import org.fossify.gallery.helpers.PATH
 import org.fossify.gallery.helpers.PICKED_PATHS
 import org.fossify.gallery.helpers.PathTransfer
 import org.fossify.gallery.helpers.RECYCLE_BIN
+import org.fossify.gallery.helpers.RecentPaths
 import org.fossify.gallery.helpers.SET_WALLPAPER_INTENT
 import org.fossify.gallery.helpers.SMART_ALBUM_PATHS
 import org.fossify.gallery.helpers.getSmartAlbumName
@@ -164,6 +165,7 @@ import org.fossify.gallery.helpers.TYPE_IMAGES
 import org.fossify.gallery.helpers.TYPE_RAWS
 import org.fossify.gallery.helpers.TYPE_SVGS
 import org.fossify.gallery.helpers.TYPE_VIDEOS
+import org.fossify.gallery.helpers.Visibility
 import org.fossify.gallery.helpers.getDefaultFileFilter
 import org.fossify.gallery.helpers.getPermissionToRequest
 import org.fossify.gallery.helpers.getPermissionsToRequest
@@ -1106,39 +1108,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
         rows.sortByDescending { it.second }
 
-        // vylúčené / skryté / zamknuté priečinky sa na Posledných nesmú objaviť
-        val excluded = if (config.temporarilyShowExcluded) emptySet() else config.excludedFolders
-        val showHidden = config.shouldShowHidden
-        val noMediaFolders = if (showHidden) {
-            emptyList<String>()
-        } else {
-            try {
-                getNoMediaFoldersSync()
-            } catch (ignored: Throwable) {
-                emptyList<String>()
-            }
-        }
-
-        // rozhodnutie per PRIEČINOK sa cachuje — v jednom priečinku bývajú stovky fotiek
-        val allowedParents = HashMap<String, Boolean>()
-        val list = ArrayList<String>()
-        for ((path, _) in rows) {
-            // pri veľkých knižniciach stačí najnovších 3000 položiek
-            if (list.size >= 3000) {
-                break
-            }
-
-            val parent = path.getParentPath()
-            val allowed = allowedParents.getOrPut(parent) {
-                excluded.none { parent.startsWith(it) }
-                        && (showHidden || (!parent.contains("/.") && noMediaFolders.none { parent.startsWith(it) }))
-                        && !config.isFolderProtected(parent)
-            }
-            if (allowed) {
-                list.add(path)
-            }
-        }
-        return list
+        // spoločný filter viditeľnosti: zamknuté (aj podpriečinky), vylúčené a skryté sa na Posledných nesmú objaviť
+        val visibility = Visibility(this)
+        return RecentPaths.visible(rows.map { it.first }, visibility::isVisible)
     }
 
     // Zneplatnenie cache Posledných — volá sa pri zmene knižnice (nové/zmazané médiá).

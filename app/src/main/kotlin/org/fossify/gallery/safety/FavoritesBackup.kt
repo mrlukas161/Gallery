@@ -7,14 +7,24 @@ import java.util.Locale
 // Tabuľka favorites je v gallery.db (prestavateľná, fallbackToDestructiveMigration) — schéma sa nemení,
 // do ZIP-u automatickej zálohy sa pridá textový súbor ENTRY s jednou cestou na riadok (rovnaký formát
 // ako ručný export obľúbených v Nastaveniach). Obnova len dopĺňa chýbajúce obľúbené k fotkám, ktoré
-// na telefóne existujú; nič neodoberá. Fotky zo zamknutých priečinkov sa do zálohy nedávajú (súbor leží
-// v Documents a súkromie má prednosť).
+// na telefóne existujú; nič neodoberá. Fotky zo zamknutých priečinkov (aj z ich podpriečinkov)
+// a z vylúčených priečinkov sa do zálohy nedávajú (súbor leží v Documents a súkromie má prednosť).
 object FavoritesBackup {
     const val ENTRY = "oblubene.txt"
 
     fun encode(paths: Collection<String>): String = clean(paths).joinToString("") { it + "\n" }
 
     fun decode(text: String): List<String> = clean(text.split('\n'))
+
+    // cesty, ktoré smú do zálohy: allows = spoločný rozsah (Visibility.allows — zamknuté aj s podpriečinkami
+    // a vylúčené nie, skryté áno). Chyba pri overení = cesta nejde (súkromie má prednosť).
+    fun shareable(paths: Collection<String>, allows: (String) -> Boolean): List<String> = paths.filter { path ->
+        try {
+            allows(path)
+        } catch (ignored: RuntimeException) {
+            false
+        }
+    }
 
     // cesty zo zálohy, ktoré v súčasných obľúbených chýbajú (porovnanie bez ohľadu na veľkosť písmen
     // ako COLLATE NOCASE v FavoritesDao) a ktorých fotka existuje

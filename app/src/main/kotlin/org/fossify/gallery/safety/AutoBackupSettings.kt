@@ -54,14 +54,23 @@ class AutoBackupSettings(
         view.text = text + omitted + failed + healthNote(s)
     }
 
-    // N8: automatická záloha čaká na obnovu poškodenej DB, alebo posledná má výrazne menej osôb
-    private fun healthNote(s: AutoBackup.Status): String = when {
-        !s.enabled -> ""
-        s.lastSkippedAt > s.lastAt && s.lastSkippedAt >= s.lastFailedAt ->
-            " " + activity.getString(R.string.fix068_auto_backup_skipped)
-
-        s.lastAt > 0L && s.lastSuspect -> " " + activity.getString(R.string.fix068_auto_backup_suspect)
-        else -> ""
+    // N8: automatická záloha čaká na obnovu poškodenej DB, alebo posledná nie je dobrá (poškodenie, prázdna, pokles)
+    private fun healthNote(s: AutoBackup.Status): String {
+        val corruptionOpen = s.lastSuspect && DbSafetyState(app).corruptions().any { it.dbName in DbFiles.BACKED_UP }
+        val note = AutoBackupGuard.note(
+            s.enabled, s.lastAt, s.lastFailedAt, s.lastSkippedAt, s.lastSuspect, s.lastPersons, corruptionOpen,
+            s.lastUnverified,
+        )
+        val text = when (note) {
+            AutoBackupGuard.Note.NONE -> return ""
+            AutoBackupGuard.Note.SKIPPED -> R.string.fix068_auto_backup_skipped
+            AutoBackupGuard.Note.CORRUPTED -> R.string.fix068b_auto_backup_corrupted
+            AutoBackupGuard.Note.EMPTY -> R.string.fix068b_auto_backup_empty
+            AutoBackupGuard.Note.UNVERIFIED_EMPTY -> R.string.fix068b_auto_backup_unverified_empty
+            AutoBackupGuard.Note.UNVERIFIED -> R.string.fix068b_auto_backup_unverified
+            AutoBackupGuard.Note.SUSPECT -> R.string.fix068_auto_backup_suspect
+        }
+        return " " + activity.getString(text)
     }
 
     private fun showOptions() {
