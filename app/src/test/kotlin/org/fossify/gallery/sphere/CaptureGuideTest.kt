@@ -192,28 +192,28 @@ class CaptureGuideTest {
     @Test
     fun stillThresholdFollowsExposure() {
         val g = guideWithFirst()
-        assertEquals(CaptureGuide.DEFAULT_STILL_RAD_S, g.stillThreshold(0L), 1e-9)
+        assertEquals(CaptureGuide.DEFAULT_STILL_RAD_S, g.steadiness.threshold(0L), 1e-9)
         // 1/30 s pri 1×: 2 px rozmazania pri 3000 px na 58,9° ≈ 0,021 rad/s (dnes 0,15 ≈ 15 px)
         g.exposureS = 1.0 / 30
-        val t = g.stillThreshold(0L)
+        val t = g.steadiness.threshold(0L)
         val blurPx = t * (1.0 / 30) * 3000 / Math.toRadians(fovH)
         assertEquals(CaptureGuide.MAX_BLUR_PX, blurPx, 0.01)
         // veľmi krátka expozícia: nie voľnejšie než pôvodný prah
         g.exposureS = 1.0 / 2000
-        assertEquals(CaptureGuide.STILL_RAD_S, g.stillThreshold(0L), 1e-9)
+        assertEquals(CaptureGuide.STILL_RAD_S, g.steadiness.threshold(0L), 1e-9)
         // veľmi dlhá: nie prísnejšie, než sa dá v ruke udržať
         g.exposureS = 0.5
-        assertEquals(CaptureGuide.MIN_STILL_RAD_S, g.stillThreshold(0L), 1e-9)
+        assertEquals(CaptureGuide.MIN_STILL_RAD_S, g.steadiness.threshold(0L), 1e-9)
     }
 
     @Test
     fun stillThresholdRelaxesAfterLongWait() {
         val g = guideWithFirst()
-        val base = g.stillThreshold(0L)
-        assertEquals(base, g.stillThreshold(CaptureGuide.RELAX_AFTER_MS), 1e-9)
-        val mid = g.stillThreshold(CaptureGuide.RELAX_AFTER_MS + 1500L)
+        val base = g.steadiness.threshold(0L)
+        assertEquals(base, g.steadiness.threshold(CaptureGuide.RELAX_AFTER_MS), 1e-9)
+        val mid = g.steadiness.threshold(CaptureGuide.RELAX_AFTER_MS + 1500L)
         assertEquals((base + CaptureGuide.STILL_RAD_S) / 2, mid, 1e-9)
-        assertEquals(CaptureGuide.STILL_RAD_S, g.stillThreshold(60_000L), 1e-9)
+        assertEquals(CaptureGuide.STILL_RAD_S, g.steadiness.threshold(60_000L), 1e-9)
     }
 
     @Test

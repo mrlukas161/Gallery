@@ -52,16 +52,24 @@ class CaptureGuide(
     private val stack = ArrayList<Int>() // poradie záberov: index cieľa alebo −1 (ručný záber)
     private var holdStartMs = -1L
     private var capturing = false
-    private var startR: Mat3? = null
-    private var startMs = -1L
-    private var exposureEndR: Mat3? = null
-    private var waitSinceMs = -1L
+    private val exposure = ExposureWatch()
+
+    /** Prah pokoja podľa expozície a času mierenia na cieľ. */
+    val steadiness = Steadiness(hFovDeg)
 
     /** Expozičný čas snímok (s) podľa kamery, null = neznámy. Určuje prah pokoja a dĺžku merania pohybu. */
-    var exposureS: Double? = null
+    var exposureS: Double?
+        get() = steadiness.exposureS
+        set(v) {
+            steadiness.exposureS = v
+        }
 
     /** Šírka záberu na výšku v pixeloch (prepočet uhlovej rýchlosti na rozmazanie). */
-    var imageWidthPx: Int = DEFAULT_IMAGE_WIDTH_PX
+    var imageWidthPx: Int
+        get() = steadiness.imageWidthPx
+        set(v) {
+            steadiness.imageWidthPx = v
+        }
 
     val hasFirstFrame: Boolean get() = panoFrame != null
     val capturedCount: Int get() = stack.size
@@ -84,6 +92,7 @@ class CaptureGuide(
         if (panoFrame != null) return
         hFov = hFovDeg
         vFov = vFovDeg
+        steadiness.hFovDeg = hFovDeg
         targets = newTargets
         captured = BooleanArray(targets.size)
     }
@@ -98,48 +107,17 @@ class CaptureGuide(
         stack.clear()
         stack.add(0)
         holdStartMs = -1L
-        waitSinceMs = -1L
+        steadiness.resetAim()
         capturing = false
     }
 
-    /**
-     * Prah pokoja (rad/s), aby sa záber počas expozície rozmazal najviac o [MAX_BLUR_PX]; pri neznámej expozícii
-     * [DEFAULT_STILL_RAD_S]. Keď mobil mieri na cieľ dlhšie než [RELAX_AFTER_MS], prah sa postupne (za
-     * [RELAX_SPAN_MS]) uvoľní až na [STILL_RAD_S], aby sa záber dal spraviť aj v ruke.
-     */
-    fun stillThreshold(waitedMs: Long): Double {
-        val t = exposureS
-        val base = if (t == null || t <= 0.0) DEFAULT_STILL_RAD_S else {
-            val pxPerRad = imageWidthPx / Math.toRadians(hFov)
-            (MAX_BLUR_PX / (t * pxPerRad)).coerceIn(MIN_STILL_RAD_S, STILL_RAD_S)
-        }
-        if (waitedMs <= RELAX_AFTER_MS) return base
-        val k = ((waitedMs - RELAX_AFTER_MS) / RELAX_SPAN_MS).coerceAtMost(1.0)
-        return base + (STILL_RAD_S - base) * k
-    }
-
-    private fun exposureWindowMs(): Double =
-        (exposureS?.let { it * MS_PER_S } ?: DEFAULT_EXPOSURE_MS) + EXPOSURE_MARGIN_MS
-
-    private fun inExposure(nowMs: Long) = startMs >= 0 && nowMs - startMs <= exposureWindowMs()
-
-    /** Ako dlho (ms) mobil nepretržite mieri na cieľ (pred prvým záberom: na horizont); 0, ak nemieri. */
-    private fun waited(ok: Boolean, nowMs: Long): Long {
-        if (!ok) {
-            waitSinceMs = -1L
-            return 0L
-        }
-        if (waitSinceMs < 0) waitSinceMs = nowMs
-        return nowMs - waitSinceMs
-    }
-
     fun update(rCw: Mat3, angularSpeedRadS: Double, nowMs: Long): GuideState {
-        if (capturing && inExposure(nowMs)) exposureEndR = rCw
+        if (capturing) exposure.track(rCw, nowMs, exposureS)
         val axis = SphereGeo.opticalAxis(rCw)
         val pitch = Math.toDegrees(asin(axis[2].coerceIn(-1.0, 1.0)))
         if (panoFrame == null) {
             val level = abs(pitch) < MAX_FIRST_PITCH_DEG
-            val still = angularSpeedRadS < stillThreshold(waited(level, nowMs))
+            val still = steadiness.isStill(angularSpeedRadS, level, nowMs)
             val hint = when {
                 !level -> GuideHint.AIM_HORIZON
                 !still -> GuideHint.SLOWER
@@ -163,7 +141,7 @@ class CaptureGuide(
         val posOk = dist <= ALIGN_DEG
         val rollOk = targets[nearest].isPole || abs(SphereGeo.rollDeg(rCw)) <= MAX_ROLL_DEG
         val aligned = posOk && rollOk
-        val still = angularSpeedRadS < stillThreshold(waited(aligned, nowMs))
+        val still = steadiness.isStill(angularSpeedRadS, aligned, nowMs)
         var progress = 0f
         var trigger = false
         if (capturing) {
@@ -195,32 +173,20 @@ class CaptureGuide(
      * Pohyb sa potom meria len počas expozície (expozičný čas + rezerva), nie počas kódovania a zápisu JPEG.
      */
     fun onCaptureStarted(rCw: Mat3, nowMs: Long) {
-        startR = rCw
-        exposureEndR = rCw
-        startMs = nowMs
+        exposure.start(rCw, nowMs)
         capturing = true
     }
 
     /** Záber je uložený: vráti, o koľko stupňov sa mobil pohol počas expozície; nad [MAX_MOVE_DEG] ho treba zahodiť. */
     fun onCaptureFinished(rCw: Mat3, nowMs: Long): Double {
-        if (inExposure(nowMs)) exposureEndR = rCw
-        val s = startR
-        val e = exposureEndR
         capturing = false
-        clearExposure()
-        return if (s == null || e == null) 0.0 else (e * s.transpose()).angleDeg()
-    }
-
-    private fun clearExposure() {
-        startR = null
-        exposureEndR = null
-        startMs = -1L
+        return exposure.finish(rCw, nowMs, exposureS)
     }
 
     /** Záber sa nekonal (chyba, zahodený, kamera ešte nie je pripravená). */
     fun abortCapture() {
         capturing = false
-        clearExposure()
+        exposure.clear()
         holdStartMs = -1L
     }
 
@@ -230,7 +196,7 @@ class CaptureGuide(
         stack.add(index)
         capturing = false
         holdStartMs = -1L
-        waitSinceMs = -1L
+        steadiness.resetAim()
     }
 
     /** Vráti späť posledný záber a vráti jeho cieľ (−1 = ručný), null ak nie je čo. Po prvom zábere zruší aj rám. */
@@ -265,13 +231,90 @@ class CaptureGuide(
         const val DEFAULT_EXPOSURE_MS = 100.0
         const val EXPOSURE_MARGIN_MS = 30.0
         const val DEFAULT_IMAGE_WIDTH_PX = 3000
-        private const val MS_PER_S = 1000.0
         const val HOLD_MS = 400f
         const val MAX_MOVE_DEG = 2.0
         const val MAX_FIRST_PITCH_DEG = 25.0
         const val NEAR_SLOWER_DEG = 10.0
     }
 }
+
+/**
+ * Prah pokoja (rad/s, B7), aby sa záber počas expozície rozmazal najviac o [CaptureGuide.MAX_BLUR_PX]; pri neznámej
+ * expozícii [CaptureGuide.DEFAULT_STILL_RAD_S]. Keď mobil mieri na cieľ dlhšie než [CaptureGuide.RELAX_AFTER_MS],
+ * prah sa postupne (za [CaptureGuide.RELAX_SPAN_MS]) uvoľní až na [CaptureGuide.STILL_RAD_S], aby sa záber dal
+ * spraviť aj v ruke.
+ */
+class Steadiness(var hFovDeg: Double) {
+    var exposureS: Double? = null
+    var imageWidthPx: Int = CaptureGuide.DEFAULT_IMAGE_WIDTH_PX
+    private var aimSinceMs = -1L
+
+    /** Prah pokoja po [waitedMs] nepretržitého mierenia na cieľ. */
+    fun threshold(waitedMs: Long): Double {
+        val t = exposureS
+        val base = if (t == null || t <= 0.0) CaptureGuide.DEFAULT_STILL_RAD_S else {
+            val pxPerRad = imageWidthPx / Math.toRadians(hFovDeg)
+            (CaptureGuide.MAX_BLUR_PX / (t * pxPerRad)).coerceIn(CaptureGuide.MIN_STILL_RAD_S, CaptureGuide.STILL_RAD_S)
+        }
+        if (waitedMs <= CaptureGuide.RELAX_AFTER_MS) return base
+        val k = ((waitedMs - CaptureGuide.RELAX_AFTER_MS) / CaptureGuide.RELAX_SPAN_MS).coerceAtMost(1.0)
+        return base + (CaptureGuide.STILL_RAD_S - base) * k
+    }
+
+    /** Je mobil dosť v pokoji? [aiming] = mieri na cieľ (pred prvým záberom na horizont); čas mierenia sa meria. */
+    fun isStill(speedRadS: Double, aiming: Boolean, nowMs: Long): Boolean {
+        if (!aiming) {
+            aimSinceMs = -1L
+            return speedRadS < threshold(0L)
+        }
+        if (aimSinceMs < 0) aimSinceMs = nowMs
+        return speedRadS < threshold(nowMs - aimSinceMs)
+    }
+
+    fun resetAim() {
+        aimSinceMs = -1L
+    }
+}
+
+/**
+ * Pohyb počas expozície (B3): natočenie pri spustení a na konci expozície (expozičný čas + rezerva),
+ * nie počas kódovania a zápisu JPEG.
+ */
+private class ExposureWatch {
+    private var startR: Mat3? = null
+    private var endR: Mat3? = null
+    private var startMs = -1L
+
+    fun start(r: Mat3, nowMs: Long) {
+        startR = r
+        endR = r
+        startMs = nowMs
+    }
+
+    /** Natočenie počas expozície; po jej skončení sa ďalší pohyb nepočíta. */
+    fun track(r: Mat3, nowMs: Long, exposureS: Double?) {
+        val windowMs = (exposureS?.let { it * MS_PER_S } ?: CaptureGuide.DEFAULT_EXPOSURE_MS) +
+            CaptureGuide.EXPOSURE_MARGIN_MS
+        if (startMs >= 0 && nowMs - startMs <= windowMs) endR = r
+    }
+
+    /** O koľko stupňov sa mobil pohol počas expozície; meranie sa potom vynuluje. */
+    fun finish(r: Mat3, nowMs: Long, exposureS: Double?): Double {
+        track(r, nowMs, exposureS)
+        val s = startR
+        val e = endR
+        clear()
+        return if (s == null || e == null) 0.0 else (e * s.transpose()).angleDeg()
+    }
+
+    fun clear() {
+        startR = null
+        endR = null
+        startMs = -1L
+    }
+}
+
+private const val MS_PER_S = 1000.0
 
 /**
  * Plynulé presúvanie natočenia k cieľu (rýchlosť ~45 °/s so spomalením pred cieľom).

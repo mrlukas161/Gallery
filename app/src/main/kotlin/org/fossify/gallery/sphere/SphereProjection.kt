@@ -33,6 +33,7 @@ object SphereProjection {
 
     /** Na koľko dlaždíc (v každom smere) sa miniatúra rozdelí, keď je časť za kamerou. */
     const val THUMB_TILES = 6
+    private const val XYZ = 3 // výstup project(): x, y a hĺbka
 
     /** Cieľ dlaždice: rám náhľadu (vľavo, hore, šírka, výška) a jeho natočenie a zorné pole. */
     class ViewRect(
@@ -55,7 +56,7 @@ object SphereProjection {
         val tx = tan(Math.toRadians(thumbH / 2))
         val ty = tan(Math.toRadians(thumbV / 2))
         val pts = arrayOfNulls<FloatArray>((n + 1) * (n + 1))
-        val o = DoubleArray(3)
+        val o = DoubleArray(XYZ)
         for (j in 0..n) for (i in 0..n) {
             val w = rThumb.mul(doubleArrayOf((2.0 * i / n - 1) * tx, (2.0 * j / n - 1) * ty, 1.0))
             val len = sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2])
