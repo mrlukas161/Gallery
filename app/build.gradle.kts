@@ -131,6 +131,15 @@ android {
             val snimkyDir = project.layout.buildDirectory.dir("snimky").get().asFile.absolutePath
             isIncludeAndroidResources = ui
             all {
+                // Statické testy (balík conventions) čítajú zdrojáky priamo zo súborov. Bez týchto vstupov by
+                // Gradle po zmene samotného XML (layout, menu, manifest) alebo textu kódu nechal úlohu UP-TO-DATE.
+                it.inputs.dir("src/main/res").withPropertyName("poistkaRes")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                it.inputs.dir("src/main/kotlin").withPropertyName("poistkaKotlin")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                it.inputs.files(fileTree("src") { include("*/AndroidManifest.xml") })
+                    .withPropertyName("poistkaManifest").withPathSensitivity(PathSensitivity.RELATIVE)
+                it.inputs.property("poistkaAppId", project.property("APP_ID").toString())
                 if (ui) {
                     it.maxHeapSize = "3g"
                 } else {

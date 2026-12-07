@@ -24,6 +24,11 @@ Pri zlyhaní vypíšu `súbor:riadok`, čo je zle a ako to opraviť.
 | `DialogPatternTest` | v `src/main/kotlin` nie je `AlertDialog.Builder(` ani `DatePickerDialog(` | železné pravidlo 4 (len `getAlertDialogBuilder` + `setupDialogStuff`) |
 | `LayoutBindingIdsTest` | `findViewById(R.id.x)` (R appky) mieri na id, ktoré je v niektorom `res/layout*/*.xml` | ViewBinding to stráži pri kompilácii, `findViewById` nie |
 
+**Vstupy Gradle:** testy čítajú `src/main/res`, `src/main/kotlin`, `src/*/AndroidManifest.xml` a `APP_ID` priamo
+zo súborov, preto sú v `app/build.gradle.kts` (`testOptions.unitTests.all`) deklarované ako vstupy úlohy testov.
+Zmena samotného XML (layout, menu, manifest) tak úlohu spustí znova – inak by ju Gradle preskočil ako UP-TO-DATE
+a brána by prešla bez kontroly.
+
 **Zoznamy výnimiek (dlh):** dnešné porušenia sú v pomenovanom zozname `DEBT` priamo v teste (s komentárom
 „dlh, rieši sa v 0.69"). Test stráži, aby nepribúdali nové; keď dlh opravíš, záznam zo zoznamu vymaž.
 Pri `DialogPatternTest` je to počet výskytov v súbore – menej je v poriadku, viac nie.
@@ -48,8 +53,20 @@ Pri prvom behu si Robolectric stiahne `android-all-instrumented` pre SDK 36 (~15
 
 Prostredie (`SmokeEnv`): udelené oprávnenia (`READ_MEDIA_*`, `POST_NOTIFICATIONS`, „Prístup ku všetkým súborom"
 cez AppOps), vypnuté automatické spracovanie (`auto_index=false`), uvítanie videné, bez kontroly aktualizácií
-a bez dialógu „Čo je nové", **bez siete** (všetko okrem localhostu ide na mŕtvy proxy). Výnimka na vlákne
-na pozadí (napr. `ensureBackgroundThread`) test zhodí, lebo na telefóne by zhodila appku.
+a bez dialógu „Čo je nové", **bez siete** (všetko okrem localhostu ide na mŕtvy proxy).
+
+**Vlákna na pozadí.** `ensureBackgroundThread` je obyčajný `Thread`, výsledok sa vracia cez `runOnUiThread`.
+Jedno vyprázdnenie hlavného looperu nestačí (vlákno ešte beží), preto testy po spustení, po `recreate()`, po
+každom ťuku v Nastaveniach a v menu volajú `SmokeEnv.settle()`: opakovane vyprázdni hlavný looper (posúva aj
+hodiny Robolectricu) a čaká, kým neskončia vlákna založené počas testu – nečinné vlákna zásobníkov (Glide,
+Room, korutiny, loopery, server čakajúci na spojenie) a daemon vlákna (napr. dobeh servera rodinného
+prepojenia) sa nečakajú, ich výnimku však zachytávač zachytí, kým beží. Až potom sa spustia callbacky ako `gotDirectories`, takže pád v nich test
+zachytí. `assertNoBackgroundCrash` aj `tearDown` volajú `settle()` najprv, výnimka z vlákna na pozadí test zhodí.
+Limit čakania je **3 s reálneho času**: vlákno, ktoré beží dlhšie, sa vypíše (`DYM settle: vlákna bežia aj po…`)
+a zachytávač výnimiek ostane zapnutý – ak vlákno spadne neskôr, zlyhá `setUp` ďalšieho testu s textom
+„výnimka z vlákna predošlého testu". Čo kontrola nepokryje: vlákna, ktoré vzniknú ešte pred `setUp`
+(v `App.onCreate` pri úplne prvom teste v JVM), a práca v zásobníkoch vlákien (Glide, Room), na ktorú sa
+nečaká (jej výsledok sa spustí, ak dobehne do konca `settle`). Samotnú poistku stráži `SmokeEnvTest`.
 Artefakty Robolectricu sú ošetrené v teste, nie v appke: natívne knižnice dekodérov (Glide WebP,
 android-gif-drawable) majú shadow statického inicializátora (`NativeLibraryShadows`, zapnuté v
 `src/test/resources/org/fossify/gallery/ui/robolectric.properties`), veľkosť tapety dopĺňa `WallpaperSizeShadow`,
@@ -67,8 +84,12 @@ doplň do `LaunchTable.entries` riadok s rovnakými extras, aké jej posiela app
 ```
 
 `SmokeFixtures` ponúka priečinok `dir` s tromi JPEG fotkami (`photos`, `photo`) a guľovú fotku `sphere` (2 : 1).
+Lambda beží s kontextom appky ako príjemcom (`this`), takže vie urobiť aj `content://` cez FileProvider – tak
+otvárajú fotku iné appky (`PhotoActivity`, `PhotoVideoActivity`). Vstup, ktorý ide mimo intentu (napr.
+`PathTransfer.forCompare` pre `ComparatorActivity`), nastav v tej istej lambde.
 Preskočiť smieš len so zdôvodnením: `Entry(skip = "vyžaduje skutočnú kameru")`. Že sa aktivita bez vstupu hneď
-sama zavrie, je v poriadku (vo výstupe `SAMA SA ZAVRELA`).
+sama zavrie, je v poriadku (vo výstupe `SAMA SA ZAVRELA`). Ak má so vstupom obrazovka naozaj zostať otvorená,
+daj `Entry(resumes = true) { … }` – test potom zlyhá, keď sa sama zavrie (vstup prestal sedieť).
 
 ### Čo znamená zlyhanie
 

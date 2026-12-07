@@ -74,7 +74,7 @@ class SettingsSmokeTest {
                 return@withActivity
             }
             view.performClick()
-            SmokeEnv.idle()
+            SmokeEnv.settle()
             val effects = SmokeEnv.drainStarted(activity) + SmokeEnv.dismissDialogs().map { "dialóg $it" }
             println("DYM nastavenie $name: " +
                 effects.ifEmpty { listOf("bez novej obrazovky/dialógu") }.joinToString(", "))
@@ -103,5 +103,5 @@ class SettingsSmokeTest {
     }
 
     private fun launch(): ActivityScenario<SettingsActivity> =
-        ActivityScenario.launch(SettingsActivity::class.java).also { SmokeEnv.idle() }
+        ActivityScenario.launch(SettingsActivity::class.java).also { SmokeEnv.settle() }
 }

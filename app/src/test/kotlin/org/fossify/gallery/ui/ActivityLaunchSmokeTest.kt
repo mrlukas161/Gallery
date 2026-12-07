@@ -45,11 +45,12 @@ class ActivityLaunchSmokeTest(private val className: String) {
         assumeTrue("PRESKOČENÁ $className: $skip", skip == null)
         val intent = LaunchTable.intentFor(app, className, fixtures)
         val outcome = ActivityScenario.launch<Activity>(intent).use { scenario ->
-            SmokeEnv.idle()
+            // počkať aj na načítanie na pozadí a jeho callback na hlavnom vlákne (napr. gotDirectories)
+            SmokeEnv.settle()
             val state = scenario.state
             if (state == Lifecycle.State.RESUMED) {
                 scenario.recreate()
-                SmokeEnv.idle()
+                SmokeEnv.settle()
             }
             SmokeEnv.dismissDialogs()
             if (state == Lifecycle.State.RESUMED) "SPUSTENÁ" else "SAMA SA ZAVRELA ($state)"
@@ -57,6 +58,9 @@ class ActivityLaunchSmokeTest(private val className: String) {
         SmokeEnv.idle()
         println("DYM ${className.substringAfterLast('.')}: $outcome")
         SmokeEnv.assertNoBackgroundCrash(className)
+        if (LaunchTable.mustResume(className)) {
+            assertEquals("$className so vstupom z LaunchTable sa má otvoriť, nie zavrieť", "SPUSTENÁ", outcome)
+        }
     }
 
     @Test

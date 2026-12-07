@@ -39,7 +39,7 @@ class MainMenuSmokeTest(private val itemName: String) {
     fun polozkaMenuMaObsluhuANespadne() {
         val id = R.id::class.java.getField(itemName).getInt(null)
         ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java)).use { scenario ->
-            SmokeEnv.idle()
+            SmokeEnv.settle()
             scenario.onActivity { activity ->
                 val atStart = SmokeEnv.drainStarted(activity) + SmokeEnv.dismissDialogs().map { "dialóg $it" }
                 if (atStart.isNotEmpty()) {
@@ -48,7 +48,7 @@ class MainMenuSmokeTest(private val itemName: String) {
                 val menu = activity.findViewById<MySearchMenu>(R.id.main_menu).requireToolbar().menu
                 assertTrue("položka $itemName nie je v menu hlavnej obrazovky", menu.findItem(id) != null)
                 val handled = menu.performIdentifierAction(id, 0)
-                SmokeEnv.idle()
+                SmokeEnv.settle()
                 assertTrue("položka menu $itemName nemá obsluhu (onMenuItemClick vrátil false)", handled)
                 val effects = SmokeEnv.drainStarted(activity) + SmokeEnv.dismissDialogs().map { "dialóg $it" }
                 println("DYM menu $itemName: " +

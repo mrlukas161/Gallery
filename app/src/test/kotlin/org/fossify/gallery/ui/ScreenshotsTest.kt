@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
-import android.os.Looper
 import android.view.View
 import android.widget.EditText
 import androidx.core.widget.NestedScrollView
@@ -39,10 +38,8 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.Duration
 
 // Snímky kľúčových obrazoviek pre vedúceho (NIE brána – pixely sa medzi strojmi líšia, PNG sa necommitujú).
 // Beží len s -Pui -Psnimky; výstup app/build/snimky/<nn>-<obrazovka>-<svetla|tmava>.png.
@@ -173,11 +170,7 @@ class ScreenshotsTest(private val theme: String) {
 
     // Nechá dobehnúť načítanie na pozadí (Glide, ensureBackgroundThread) a animácie (hodiny hlavného vlákna).
     private fun settle() {
-        repeat(SETTLE_ROUNDS) {
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(SETTLE_STEP_MS))
-            Thread.sleep(SETTLE_STEP_MS)
-        }
-        SmokeEnv.idle()
+        SmokeEnv.settle(minFakeMs = SETTLE_MIN_FAKE_MS)
     }
 
     // poloha pohľadu v obsahu rolovacieho pohľadu (súčet top cez rodičov)
@@ -194,8 +187,7 @@ class ScreenshotsTest(private val theme: String) {
     companion object {
         private const val LIGHT = "svetla"
         private const val DARK = "tmava"
-        private const val SETTLE_ROUNDS = 6
-        private const val SETTLE_STEP_MS = 150L
+        private const val SETTLE_MIN_FAKE_MS = 900L
         private const val SETTINGS_SECTION_SHOTS = 3
         private const val PAGE_PERCENT = 90
         private const val PERCENT = 100

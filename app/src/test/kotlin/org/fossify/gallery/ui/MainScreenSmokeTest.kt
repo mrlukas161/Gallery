@@ -44,7 +44,7 @@ class MainScreenSmokeTest {
                 assertEquals(4, ids.size)
                 for (id in ids) {
                     activity.findViewById<View>(id).performClick()
-                    SmokeEnv.idle()
+                    SmokeEnv.settle()
                     assertEquals(activity.resources.getResourceEntryName(id), id, nav.selectedItemId)
                     println("DYM lišta ${activity.resources.getResourceEntryName(id)}: " +
                         "stránka ${activity.findViewById<ViewPager>(R.id.main_pager).currentItem}")
@@ -75,5 +75,5 @@ class MainScreenSmokeTest {
     }
 
     private fun launch(intent: Intent): ActivityScenario<MainActivity> =
-        ActivityScenario.launch<MainActivity>(intent).also { SmokeEnv.idle() }
+        ActivityScenario.launch<MainActivity>(intent).also { SmokeEnv.settle() }
 }
