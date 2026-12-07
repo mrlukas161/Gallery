@@ -1,6 +1,7 @@
 package org.fossify.gallery.safety
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import android.util.Log
 import androidx.room.RoomDatabase
@@ -99,26 +100,23 @@ object AutoBackup {
                 prefs(app).edit().putLong(KEY_LAST_SKIPPED_AT, now).apply()
                 throw SkippedException()
             }
+            // metadáta existujúcich záloh z preferencií aj zo ZIP-ov (po vymazaní dát appky sú preferencie prázdne)
+            val existing = store.list()
+            val known = AutoBackupMeta.metasFor(app, store, existing)
             val summary = store.write(AutoBackupNames.f6Name(stamp), PeopleBackupFormat.MIME_TYPE) {
                 PeopleBackup(app).write(it)
             }
             val favorites = AutoBackupFavorites.paths(app)
             val p = prefs(app)
-            // východisko = posledná zdravá záloha; pred zavedením metadát počet osôb poslednej zálohy
-            val baseline = AutoBackupHealth.baseline(
-                AutoBackupMeta.metas(app).values,
-                p.getInt(KEY_BASE_PERSONS, p.getInt(KEY_LAST_PERSONS, 0)),
-                p.getInt(KEY_BASE_ASSIGNMENTS, -1),
-            )
             val isCorrupted = corrupted.any { it in DbFiles.BACKED_UP }
-            val persons = summary.persons
-            val assignments = summary.assignments
-            val healthy = AutoBackupHealth.isHealthy(baseline, persons, assignments, manual, isCorrupted)
-            val meta = AutoBackupHealth.Meta(stamp, persons, assignments, favorites.size, healthy)
+            val healthy = healthOf(p, existing.map { it.name }, known, summary, manual, isCorrupted)
+            val meta = AutoBackupHealth.Meta(stamp, summary.persons, summary.assignments, favorites.size, healthy)
             writeDatabases(app, store, AutoBackupNames.dbName(stamp), meta, favorites)
             AutoBackupMeta.save(app, meta)
-            if (healthy) p.edit().putInt(KEY_BASE_PERSONS, persons).putInt(KEY_BASE_ASSIGNMENTS, assignments).apply()
-            rotate(app, store)
+            if (healthy) {
+                p.edit().putInt(KEY_BASE_PERSONS, meta.persons).putInt(KEY_BASE_ASSIGNMENTS, meta.assignments).apply()
+            }
+            rotate(app, store, known + (stamp to meta))
             p.edit()
                 .putLong(KEY_LAST_AT, now)
                 .putInt(KEY_LAST_PERSONS, summary.persons)
@@ -135,6 +133,26 @@ object AutoBackup {
             prefs(app).edit().putLong(KEY_LAST_FAILED_AT, now).apply()
             throw IOException(e)
         }
+    }
+
+    // východisko = posledná zdravá záloha (preferencie aj ZIP-y); pred zavedením metadát počet osôb poslednej zálohy
+    private fun healthOf(
+        p: SharedPreferences,
+        existing: List<String>,
+        known: Map<String, AutoBackupHealth.Meta>,
+        summary: PeopleBackup.Summary,
+        manual: Boolean,
+        corrupted: Boolean,
+    ): Boolean {
+        val baseline = AutoBackupHealth.baseline(
+            known.values,
+            p.getInt(KEY_BASE_PERSONS, p.getInt(KEY_LAST_PERSONS, 0)),
+            p.getInt(KEY_BASE_ASSIGNMENTS, -1),
+        )
+        val unknownOlder = AutoBackupHealth.hasUnknown(existing, known)
+        return AutoBackupHealth.isHealthyNew(
+            baseline, unknownOlder, summary.persons, summary.assignments, manual, corrupted,
+        )
     }
 
     private fun writeDatabases(
@@ -208,10 +226,11 @@ object AutoBackup {
         throw IOException("kópiu ${source.name} sa nepodarilo vytvoriť")
     }
 
-    // posledná zdravá záloha sa nikdy nezmaže (AutoBackupHealth.toRotate); metadáta zmazaných záloh sa upracú
-    private fun rotate(app: Context, store: AutoBackupStore) {
+    // posledná zdravá záloha sa nikdy nezmaže (AutoBackupHealth.toRotate); metadáta zmazaných záloh sa upracú.
+    // metas = preferencie aj ZIP-y, inak by po vymazaní dát appky staršia podozrivá záloha bez záznamu
+    // v preferenciách mohla dostať ochranu namiesto zdravej.
+    private fun rotate(app: Context, store: AutoBackupStore, metas: Map<String, AutoBackupHealth.Meta>) {
         val items = store.list()
-        val metas = AutoBackupMeta.metas(app)
         val drop = AutoBackupHealth.toRotate(items.map { it.name }, metas).toSet()
         val deleted = HashSet<String>()
         items.filter { it.name in drop }.forEach {

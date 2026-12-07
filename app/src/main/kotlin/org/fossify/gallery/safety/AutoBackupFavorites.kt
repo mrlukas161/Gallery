@@ -2,9 +2,9 @@ package org.fossify.gallery.safety
 
 import android.content.Context
 import android.util.Log
-import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.favoritesDB
 import org.fossify.gallery.extensions.mediaDB
+import org.fossify.gallery.helpers.Visibility
 import org.fossify.gallery.models.Favorite
 import java.io.File
 import java.io.IOException
@@ -14,7 +14,8 @@ import java.io.IOException
 object AutoBackupFavorites {
     private const val TAG = "AutoBackupFavorites"
 
-    // obľúbené z gallery.db; fotky zo zamknutých priečinkov nie (záloha leží v Documents)
+    // obľúbené z gallery.db cez spoločný filter (Visibility.allows): bez zamknutých priečinkov aj ich
+    // podpriečinkov a bez vylúčených (záloha leží v Documents); skryté (.nomedia) sa zálohujú
     @Suppress("TooGenericExceptionCaught")
     fun paths(context: Context): List<String> {
         val app = context.applicationContext
@@ -24,15 +25,8 @@ object AutoBackupFavorites {
             Log.w(TAG, "obľúbené sa nepodarilo načítať", e)
             return emptyList()
         }
-        val config = app.config
-        return all.filter { path ->
-            try {
-                !config.isFolderProtected(path.substringBeforeLast('/'))
-            } catch (e: RuntimeException) {
-                Log.w(TAG, "zámok priečinka sa nepodarilo overiť", e)
-                false
-            }
-        }
+        val visibility = Visibility(app)
+        return FavoritesBackup.shareable(all) { visibility.allows(it) }
     }
 
     // obľúbené zo ZIP-u zálohy (null = záloha ich neobsahuje, napr. zo staršej verzie appky)

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 0.68 línia „data“: poznámky k automatickej zálohe osôb v Nastaveniach -->
+    <string name="fix068b_auto_backup_corrupted">· databáza osôb je poškodená, preto sa posledná záloha nepočíta ako dobrá a staršie sa ponechajú. Ďalšie „Zálohovať teraz“ nepomôže – najprv obnov databázu zo zálohy (ponuka sa ukáže pri ďalšom spustení appky).</string>
+    <string name="fix068b_auto_backup_empty">· posledná záloha neobsahuje žiadne osoby, staršie zálohy sa ponechajú. Osoby vrátiš cez „Obnoviť zo zálohy“.</string>
+</resources>

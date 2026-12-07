@@ -1,5 +1,6 @@
 package org.fossify.gallery.safety
 
+import org.fossify.gallery.helpers.VisibilityRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -7,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // N8: po poškodení DB nesmie záloha vytlačiť dobré a obnova nesmie ponúknuť zálohu po poškodení.
-// N13: obľúbené v zálohe.
+// N13: obľúbené v zálohe. 0.68 (data): prázdna záloha po vymazaní dát appky nevytlačí dobré.
 class AutoBackupHealthTest {
     private fun f6(stamp: String) = AutoBackupNames.f6Name(stamp)
     private fun db(stamp: String) = AutoBackupNames.dbName(stamp)
@@ -165,7 +166,191 @@ class AutoBackupHealthTest {
         assertEquals(db("20261108-000000"), AutoBackupHealth.recommended(c)?.name)
     }
 
+    // --- 0.68: nová záloha po vymazaní dát appky / preinštalovaní (východisko aj zo ZIP-ov) ---
+
+    private fun healthyNew(
+        baseline: AutoBackupHealth.Meta?,
+        persons: Int,
+        assignments: Int = persons * 10,
+        unknownOlder: Boolean = false,
+        manual: Boolean = false,
+        corrupted: Boolean = false,
+    ) = AutoBackupHealth.isHealthyNew(baseline, unknownOlder, persons, assignments, manual, corrupted)
+
+    @Test
+    fun emptyDbAfterDataClearIsNotHealthy() {
+        // preferencie prázdne, východisko z metadát v ZIP-e staršej zálohy
+        val zipMetas = listOf(meta("20261101-000000", 25, 1200), meta("20261108-000000", 26, 1250))
+        val baseline = AutoBackupHealth.baseline(zipMetas, 0, -1)
+        assertEquals(26, baseline?.persons)
+        assertFalse(healthyNew(baseline, 0))
+        // ani ručná „Zálohovať teraz“ hneď po preinštalovaní prázdnou zálohou dobrú nenahradí
+        assertFalse(healthyNew(baseline, 0, manual = true))
+    }
+
+    @Test
+    fun emptyDbWithOlderBackupsWithoutMetaIsNotHealthy() {
+        // staršie zálohy spred metadát (alebo nečitateľný ZIP) a prázdne preferencie: nie je s čím porovnať
+        assertFalse(healthyNew(null, 0, unknownOlder = true))
+        // vedomé potvrdenie bez východiska (telefón bez pomenovaných osôb) je zdravé
+        assertTrue(healthyNew(null, 0, unknownOlder = true, manual = true))
+        // neprázdna záloha bez východiska sa nemá s čím porovnať
+        assertTrue(healthyNew(null, 3, unknownOlder = true))
+    }
+
+    @Test
+    fun freshInstallWithoutBackupsIsHealthy() {
+        assertTrue(healthyNew(null, 0))
+        assertTrue(healthyNew(null, 0, manual = true))
+        assertTrue(healthyNew(null, 4))
+    }
+
+    @Test
+    fun emptyBaselineDoesNotBlockEmptyBackup() {
+        // telefón, kde nikdy neboli osoby: prázdna záloha po prázdnej je v poriadku (aj pri starých neznámych)
+        val empty = meta("20261101-000000", 0, 0)
+        assertTrue(healthyNew(empty, 0, unknownOlder = true))
+        assertTrue(healthyNew(empty, 0))
+    }
+
+    @Test
+    fun corruptedDbIsNeverHealthy() {
+        val base = meta("a", 25, 1200)
+        assertFalse(healthyNew(base, 25, corrupted = true))
+        assertFalse(healthyNew(base, 0, manual = true, corrupted = true))
+        assertFalse(healthyNew(null, 10, manual = true, corrupted = true))
+    }
+
+    @Test
+    fun normalGrowthIsHealthy() {
+        val base = meta("a", 25, 1200)
+        assertTrue(healthyNew(base, 25, 1200))
+        assertTrue(healthyNew(base, 30, 1500))
+        // zlúčenie pár osôb nie je pokles
+        assertTrue(healthyNew(base, 23, 1180))
+    }
+
+    @Test
+    fun legitimateDeletionNeedsManualConfirmation() {
+        val base = meta("a", 25, 1200)
+        // automatická záloha po veľkom upratovaní je podozrivá (nevytlačí poslednú zdravú)
+        assertFalse(healthyNew(base, 8, 400))
+        // ručná „Zálohovať teraz“ ju potvrdí a stane sa novým východiskom
+        assertTrue(healthyNew(base, 8, 400, manual = true))
+        // zmazanie úplne všetkých osôb ani ručne nevytlačí poslednú zálohu s osobami
+        assertFalse(healthyNew(base, 0, 0, manual = true))
+    }
+
+    @Test
+    fun unknownStampsAreDetected() {
+        val names = listOf(f6("20261101-000000"), db("20261101-000000"), f6("20261108-000000"), "ina.zip")
+        assertTrue(AutoBackupHealth.hasUnknown(names, mapOf("20261101-000000" to meta("20261101-000000", 5))))
+        val all = listOf("20261101-000000", "20261108-000000").associateWith { meta(it, 5) }
+        assertFalse(AutoBackupHealth.hasUnknown(names, all))
+        assertFalse(AutoBackupHealth.hasUnknown(emptyList(), emptyMap()))
+    }
+
+    @Test
+    fun rotationAfterDataClearKeepsGoodBackupForMonths() {
+        // na disku 4 dobré zálohy (metadáta len v ZIP-och, preferencie po vymazaní dát prázdne)
+        val good = (1..4).map { "202610%02d-000000".format(it) }
+        val zipMetas = good.associateWith { meta(it, 25, 1200) }
+        var names = good.flatMap { listOf(f6(it), db(it)) }
+        var metas: Map<String, AutoBackupHealth.Meta> = zipMetas
+        // 8 týždňov automatických záloh s prázdnou DB
+        (1..8).forEach { week ->
+            val stamp = "202611%02d-000000".format(week)
+            val baseline = AutoBackupHealth.baseline(metas.values, 0, -1)
+            val healthy = healthyNew(baseline, 0, 0, unknownOlder = AutoBackupHealth.hasUnknown(names, metas))
+            assertFalse(healthy)
+            metas = metas + (stamp to meta(stamp, 0, 0, healthy = healthy))
+            names = names + f6(stamp) + db(stamp)
+            val drop = AutoBackupHealth.toRotate(names, metas).toSet()
+            names = names.filter { it !in drop }
+        }
+        // najnovšia dobrá záloha ostala (F6 aj ZIP)
+        assertTrue(f6(good.last()) in names)
+        assertTrue(db(good.last()) in names)
+    }
+
+    @Test
+    fun rotationWithoutZipMetaWouldProtectOlderSuspect() {
+        // prečo rotácia potrebuje metadáta aj zo ZIP-ov: staršia podozrivá (po dávnom poškodení) je novšia
+        // než posledná zdravá; bez jej metadát by ochranu dostala ona a zdravá by vypadla
+        val goodStamp = "20261001-000000"
+        val suspect = (2..5).map { "202610%02d-000000".format(it) }
+        val newStamp = "20261101-000000"
+        val names = (listOf(goodStamp) + suspect + newStamp).flatMap { listOf(f6(it), db(it)) }
+        val zipMetas = mapOf(goodStamp to meta(goodStamp, 25)) + suspect.associateWith { meta(it, 0, healthy = false) }
+        val withZip = zipMetas + (newStamp to meta(newStamp, 0, healthy = false))
+        assertFalse(AutoBackupHealth.toRotate(names, withZip).contains(db(goodStamp)))
+        val prefsOnly = mapOf(newStamp to meta(newStamp, 0, healthy = false))
+        assertTrue(AutoBackupHealth.toRotate(names, prefsOnly).contains(db(goodStamp)))
+    }
+
+    // --- 0.68: poznámka v Nastaveniach ---
+
+    private fun note(
+        lastSuspect: Boolean,
+        lastPersons: Int = 25,
+        corruptionOpen: Boolean = false,
+        enabled: Boolean = true,
+        lastAt: Long = 2_000L,
+        lastFailedAt: Long = 0L,
+        lastSkippedAt: Long = 0L,
+    ) = AutoBackupHealth.note(enabled, lastAt, lastFailedAt, lastSkippedAt, lastSuspect, lastPersons, corruptionOpen)
+
+    @Test
+    fun settingsNoteDuringCorruptionAsksForRestore() {
+        // ručná záloha počas poškodenia: nie „daj Zálohovať teraz“, ale najprv obnova
+        assertEquals(AutoBackupHealth.Note.CORRUPTED, note(lastSuspect = true, corruptionOpen = true))
+        assertEquals(AutoBackupHealth.Note.CORRUPTED, note(lastSuspect = true, lastPersons = 0, corruptionOpen = true))
+        assertEquals(AutoBackupHealth.Note.SUSPECT, note(lastSuspect = true))
+        assertEquals(AutoBackupHealth.Note.EMPTY, note(lastSuspect = true, lastPersons = 0))
+        // poškodenie bez podozrivej zálohy nič nepíše (vyriešené alebo záloha je zdravá)
+        assertEquals(AutoBackupHealth.Note.NONE, note(lastSuspect = false, corruptionOpen = true))
+    }
+
+    @Test
+    fun settingsNoteSkippedAndDisabled() {
+        assertEquals(AutoBackupHealth.Note.SKIPPED, note(lastSuspect = true, lastSkippedAt = 3_000L))
+        // zlyhanie po vynechaní: poznámka o vynechaní už neplatí
+        assertEquals(
+            AutoBackupHealth.Note.SUSPECT,
+            note(lastSuspect = true, lastSkippedAt = 3_000L, lastFailedAt = 4_000L),
+        )
+        assertEquals(AutoBackupHealth.Note.NONE, note(lastSuspect = true, enabled = false))
+        assertEquals(AutoBackupHealth.Note.NONE, note(lastSuspect = true, lastAt = 0L))
+    }
+
     // --- N13: obľúbené ---
+
+    @Test
+    fun favoritesSkipLockedSubfoldersAndExcluded() {
+        val root = "/storage/emulated/0"
+        val rules = VisibilityRules(
+            lockedFolders = listOf("$root/DCIM/Sukromne"),
+            excludedFolders = listOf("$root/Pictures/Vylucene"),
+            includedFolders = emptyList(),
+            showHidden = false,
+            hasNoMedia = { it == "$root/Pictures/Skryte" },
+        )
+        val favorites = listOf(
+            "$root/DCIM/Camera/a.jpg",
+            "$root/DCIM/Sukromne/b.jpg",
+            "$root/DCIM/Sukromne/2026/c.jpg",
+            "$root/Pictures/Vylucene/d.jpg",
+            "$root/Pictures/Vylucene/Pod/e.jpg",
+            "$root/Pictures/Skryte/f.jpg",
+        )
+        // skryté (.nomedia) sa zálohujú, zamknuté (aj podpriečinky) a vylúčené nie
+        assertEquals(
+            listOf("$root/DCIM/Camera/a.jpg", "$root/Pictures/Skryte/f.jpg"),
+            FavoritesBackup.shareable(favorites) { rules.allows(it) },
+        )
+        // chyba pri overení = nezálohovať
+        assertTrue(FavoritesBackup.shareable(favorites) { throw IllegalStateException("x") }.isEmpty())
+    }
 
     @Test
     fun favoritesRoundTrip() {
