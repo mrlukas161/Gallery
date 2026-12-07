@@ -120,7 +120,7 @@ class StitchSyntheticTest {
         return StitchOptions(outWidth = width, debugDir = dbg)
     }
 
-    private fun checkFarScene(s: SynthSession, name: String, minPsnr: Double) {
+    private fun checkFarScene(s: SynthSession, name: String, minPsnr: Double): StitchResult {
         val res = stitch(s, name, opts(name = name))
         val gtFrame = s.groundTruthPano(res.panoFrame!!)
         val gt = farRoom.renderEquirect(s.pivot, gtFrame, res.fullWidth)
@@ -152,9 +152,12 @@ class StitchSyntheticTest {
         assertTrue(xd.phaseSeconds.keys.containsAll(listOf("load", "features", "matching", "refine", "blend")))
         val log = File(File(SynthEval.outDir, "${name}_dbg"), "stitch_log.txt").readText()
         assertTrue(log.contains("ZHRNUTIE SKLADANIA"))
+        return res
     }
 
-    @Test fun a_farSceneMainLens() = checkFarScene(farMain, "a_far_main", 27.0)
+    @Test fun a_farSceneMainLens() {
+        checkFarScene(farMain, "a_far_main", 27.0)
+    }
 
     @Test fun b_farSceneUltraWide() {
         val s = SyntheticSession.generate(farRoom, SynthEval.fresh("far_uw"), SynthParams(hFovDeg = 85.6, vFovDeg = 102.0, armM = 0.25, sensorNoiseDeg = 1.5, seed = 12, pivot = FAR_PIVOT))
@@ -354,5 +357,89 @@ class StitchSyntheticTest {
         assertTrue("PSNR ${cmp.psnr}", cmp.psnr > 20.0)
         // pokrytá je takmer celá šírka výrezu (len okraje záberov naklonené rolovaním)
         assertTrue(cmp.covered > 0.6 * res.width * res.height)
+    }
+
+    // ---------- rozloženie bodov, aké sníma appka (TargetLayout.forDensity) ----------
+
+    private fun appLayout(density: SphereDensity): (Double, Double) -> List<Target> =
+        { h, v -> TargetLayout.forDensity(h, v, density) }
+
+    private fun stitchLog(name: String) = File(File(SynthEval.outDir, "${name}_dbg"), "stitch_log.txt").readText()
+
+    /** Relácia s rozložením appky: všetky zábery použité a doladené, plný strop príznakov, PSNR a pokrytie ako a_. */
+    private fun checkAppLayout(s: SynthSession, name: String, frames: Int, minPsnr: Double) {
+        assertEquals(frames, s.session.frames.size)
+        val res = checkFarScene(s, name, minPsnr)
+        val d = res.diagnostics!!
+        println("[$name] ${res.framesUsed} záberov, dvojíc ${d.pairs}, fázy ${d.phaseText()}")
+        assertEquals(frames, res.framesUsed)
+        assertEquals(frames, res.framesRefined)
+        assertTrue(stitchLog(name).contains("strop príznakov na záber ${Matching.MAX_FEATURES},"))
+    }
+
+    @Test fun l_appLayoutMainStandard() {
+        val s = SyntheticSession.generate(
+            farRoom, SynthEval.fresh("far_main_std"),
+            SynthParams(armM = 0.25, sensorNoiseDeg = 1.5, seed = 19, pivot = FAR_PIVOT, layout = appLayout(SphereDensity.STANDARD)),
+        )
+        checkAppLayout(s, "l_main_standard", 35, 27.0)
+    }
+
+    @Test fun m_appLayoutMainDetailed() {
+        val s = SyntheticSession.generate(
+            farRoom, SynthEval.fresh("far_main_det"),
+            SynthParams(armM = 0.25, sensorNoiseDeg = 1.5, seed = 20, pivot = FAR_PIVOT, layout = appLayout(SphereDensity.DETAILED)),
+        )
+        checkAppLayout(s, "m_main_detailed", 53, 27.0)
+    }
+
+    @Test fun n_appLayoutUltraWideStandard() {
+        val s = SyntheticSession.generate(
+            farRoom, SynthEval.fresh("far_uw_std"),
+            SynthParams(
+                hFovDeg = 85.6, vFovDeg = 102.0, armM = 0.25, sensorNoiseDeg = 1.5, seed = 21, pivot = FAR_PIVOT,
+                layout = appLayout(SphereDensity.STANDARD),
+            ),
+        )
+        checkAppLayout(s, "n_uw_standard", s.session.frames.size, 27.0)
+    }
+
+    /**
+     * Výrez 2× (≈ 31,5×41,2°) s pevnými radmi: 100+ záberov, menšie obrázky kvôli času. Skladanie musí dobehnúť
+     * so zníženým stropom príznakov ([Matching.maxFeaturesFor]); čas a počet dvojíc sú východisko pre meranie na mobile.
+     */
+    @Test fun o_narrowLensManyFrames() {
+        val tg = System.nanoTime()
+        val s = SyntheticSession.generate(
+            farRoom, SynthEval.fresh("far_2x"),
+            SynthParams(
+                hFovDeg = 31.5, vFovDeg = 41.2, imageWidth = 600, imageHeight = 800, armM = 0.25, sensorNoiseDeg = 1.5,
+                seed = 22, pivot = FAR_PIVOT, layout = appLayout(SphereDensity.STANDARD),
+            ),
+        )
+        val n = s.session.frames.size
+        val genS = (System.nanoTime() - tg) / 1e9
+        assertTrue("záberov $n", n >= 100)
+        val name = "o_narrow_2x"
+        val ts = System.nanoTime()
+        val res = stitch(s, name, opts(name = name))
+        val stitchS = (System.nanoTime() - ts) / 1e9
+        val gt = farRoom.renderEquirect(s.pivot, s.groundTruthPano(res.panoFrame!!), res.fullWidth)
+        val cmp = SynthEval.compare(res, gt, blur = 1.5)
+        val d = res.diagnostics!!
+        val cap = Matching.maxFeaturesFor(n)
+        println(
+            "[$name] záberov $n, strop príznakov $cap, dvojíc ${d.pairs}, doladených ${res.framesRefined}, " +
+                "rms ${"%.3f".format(res.rmsErrorDeg)}°, PSNR ${"%.2f".format(cmp.psnr)} dB, pokrytie ${"%.4f".format(res.coverage)}, " +
+                "generovanie ${"%.1f".format(genS)} s, skladanie ${"%.1f".format(stitchS)} s, fázy ${d.phaseText()}",
+        )
+        assertTrue(cap < Matching.MAX_FEATURES)
+        assertTrue(stitchLog(name).contains("strop príznakov na záber $cap,"))
+        assertEquals(n, res.framesUsed)
+        assertTrue("doladených ${res.framesRefined}", res.framesRefined >= n - 2)
+        // namerané: pokrytie 0,9998, PSNR 32,4 dB (prahy s rezervou ako pri a_)
+        assertTrue("pokrytie ${res.coverage}", res.coverage > 0.995)
+        assertTrue("PSNR ${cmp.psnr}", cmp.psnr > 27.0)
+        assertTrue(d.pairs >= n)
     }
 }

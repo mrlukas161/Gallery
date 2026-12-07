@@ -325,6 +325,11 @@ class SynthParams(
     val seed: Long = 42,
     /** Filter cieľov (napr. len horizont). */
     val targetFilter: (Target) -> Boolean = { true },
+    /**
+     * Rozloženie cieľov pre zorné pole (h, v). Predvolené je staršie [TargetLayout.generate] (na ňom sú nastavené
+     * prahy testov a_ až k_); rozloženie appky je [TargetLayout.forDensity].
+     */
+    val layout: (Double, Double) -> List<Target> = { h, v -> TargetLayout.generate(h, v) },
     val panoYawDeg: Double = 30.0,
     val jpegQuality: Int = 95,
     /** Radiálne skreslenie objektívu ako posun v rohu záberu (podiel, 0,05 = 5 %; > 0 súdkovité). */
@@ -349,7 +354,7 @@ object SyntheticSession {
         val right = Vec.normalize(Vec.cross(fwd, SphereGeo.UP))
         val truePano = PanoFrame(fwd, right, SphereGeo.UP)
         val f = SphereGeo.focalPx(p.hFovDeg, p.imageWidth.toDouble())
-        val targets = TargetLayout.generate(p.hFovDeg, p.vFovDeg).filter(p.targetFilter)
+        val targets = p.layout(p.hFovDeg, p.vFovDeg).filter(p.targetFilter)
         val frames = ArrayList<SphereFrame>()
         val trueR = ArrayList<Mat3>()
         val pos = ArrayList<DoubleArray>()
