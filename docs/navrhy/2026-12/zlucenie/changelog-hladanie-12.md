@@ -1,0 +1,24 @@
+## kroky
+- Hľadanie podľa predmetu rozumie oveľa viac slovenským slovám, vyše 3 000 (napríklad mikroskop, ďalekohľad, kalkulačka, žiarovka), aj ich tvarom ako „s mikroskopom“ či „lyžice“.
+- Predložky a spojky v hľadaní sa už nestrácajú, takže dopyt „pes na pláži“ či „bicykel pri lavičke“ sa hľadá celý.
+- Keď slovo nie je v slovníku a máš stiahnutý slovenský model, hľadanie ho samo použije.
+- Hľadanie podľa predmetu sa spustí aj vtedy, keď sa nájde text na fotke alebo QR kód.
+- Hľadanie v otvorenom priečinku ukáže najpodobnejšie fotky práve z tohto priečinka.
+- Hľadanie „alza.sk“, dátumu alebo čísla faktúry už nevracia kopu nesúvisiacich fotiek s QR kódom.
+- Modely pre hľadanie podľa predmetu sa sťahujú z overenej adresy a po stiahnutí sa kontrolujú.
+- Hľadanie ukazuje najprv presné zhody a pod nimi oddiel „Podobné podľa popisu“, zoradený od najpodobnejšej fotky.
+- Nad výsledkami hľadania sa dozvieš, prečo hľadanie podľa popisu nič nenašlo: chýba model (ťuknutím ho stiahneš), slovo nepozná (môžeš si stiahnuť slovenské hľadanie) alebo ešte nie sú spracované všetky fotky.
+- V prehliadači fotky pribudlo v ponuke „Nájsť podobné fotky“.
+- Domov a Nastavenia už nehlásia „Hotovo“, keď chýba model na hľadanie predmetov. Percento spracovania sa počíta len z priečinkov, ktoré sa spracúvajú.
+## po dopracovaní
+- Hľadanie podľa predmetu rozumie oveľa viac slovenským slovám, vyše 3 000 (napríklad mikroskop, ďalekohľad, kalkulačka, žiarovka), aj ich tvarom ako „s mikroskopom“, „lyžice“ či „kociek“.
+- Predložky a spojky v hľadaní sa už nestrácajú, takže dopyt „pes na pláži“ či „bicykel pri lavičke“ sa hľadá celý.
+- Hľadanie ukazuje najprv presné zhody a pod nimi oddiel „Podobné podľa popisu“, zoradený od najpodobnejšej fotky. Hľadá sa aj vtedy, keď sa nájde text na fotke alebo QR kód.
+- Hľadanie v otvorenom priečinku ukáže najpodobnejšie fotky práve z tohto priečinka.
+- Nad výsledkami hľadania sa dozvieš, prečo hľadanie podľa popisu nič nenašlo. Chýba model (ťuknutím ho stiahneš), slovo nepozná (môžeš si stiahnuť slovenské hľadanie) alebo ešte nie sú spracované fotky (ťuknutím sa spracujú).
+- Pri hľadaní mena osoby sa už neukazuje hlásenie o nepoznanom slove ani ponuka stiahnuť slovenské hľadanie.
+- Keď slovo nie je v slovníku a máš stiahnutý slovenský model, hľadanie ho samo použije.
+- Hľadanie „alza.sk“, dátumu alebo čísla faktúry už nevracia kopu nesúvisiacich fotiek s QR kódom.
+- V prehliadači fotky pribudlo v ponuke „Nájsť podobné fotky“.
+- Domov a Nastavenia už nehlásia „Hotovo“, keď chýba model na hľadanie predmetov. Ťuknutím na Domove sa model stiahne a na mobilných dátach sa najprv spýta. Percento spracovania sa počíta len z priečinkov, ktoré sa spracúvajú.
+- Modely pre hľadanie podľa predmetu sa sťahujú z overenej adresy a po stiahnutí sa kontrolujú. Pri sťahovaní cez mobilné dáta sa ukáže skutočná veľkosť, asi 600 MB.

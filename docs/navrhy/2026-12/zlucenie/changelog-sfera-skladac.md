@@ -1,0 +1,22 @@
+## kroky
+- Sféra: prehliadač gule už nenaťahuje obraz na okrajoch – zorné pole sa počíta podľa dlhšej strany displeja, na výšku aj na šírku.
+- Sféra: obraz pri ťahaní prstom ide presne s prstom a pri priblížení je ostrejší.
+- Sféra: guľa sa otvorí pohľadom na prvý záber na horizonte, nie na sever do nenasnímanej čiernej časti (platí aj pre staršie gule).
+- Sféra: opravený občasný pád pri skladaní gule a po zrušení skladania sa hneď uvoľní pamäť.
+- Sféra: zložená guľa sa v galérii zaradí podľa času snímania, nie podľa času skladania.
+- Sféra: hlásenia po skladaní sú krátke a zrozumiteľné, bez technických textov; keď Android skladanie zastaví alebo ho nedovolí spustiť, appka to povie.
+- Sféra: skladanie opraví zvyškové skreslenie objektívu, švy medzi zábermi sú ostrejšie a bez zdvojených hrán.
+- Sféra: ak sa zábery nekryjú, lebo si mobil otáčal okolo ruky, po zložení dostaneš radu, ako ho nabudúce držať.
+- Sféra: nekompletná guľa sa oreže aj po bokoch – menej čiernych plôch a menší súbor.
+- Sféra: guľa si nesie krátke technické zhrnutie skladania, ktoré pomôže pri riešení problémov.
+## po dopracovaní
+- Sféra: prehliadač gule už nenaťahuje obraz na okrajoch – zorné pole sa počíta podľa dlhšej strany displeja, na výšku aj na šírku.
+- Sféra: obraz pri ťahaní prstom ide presne s prstom a pri priblížení je ostrejší.
+- Sféra: guľa sa otvorí pohľadom na prvý záber na horizonte, nie na sever do nenasnímanej čiernej časti (platí aj pre staršie gule).
+- Sféra: opravený občasný pád pri skladaní gule a po zrušení skladania sa hneď uvoľní pamäť.
+- Sféra: zložená guľa sa v galérii zaradí podľa času snímania, nie podľa času skladania.
+- Sféra: hlásenia po skladaní sú krátke a zrozumiteľné, každé na vlastnom riadku; keď Android skladanie zastaví alebo ho nedovolí spustiť, appka to povie.
+- Sféra: skladanie opraví zvyškové skreslenie objektívu, švy medzi zábermi sú ostrejšie a bez zdvojených hrán.
+- Sféra: ak sa zábery nekryjú, lebo si mobil otáčal okolo ruky, po zložení dostaneš radu, ako ho nabudúce držať.
+- Sféra: nekompletná guľa sa oreže aj po bokoch, aj keď si snímal len jedným smerom – menej čiernych plôch a menší súbor.
+- Sféra: guľa si nesie krátke technické zhrnutie skladania, ktoré pomôže pri riešení problémov.

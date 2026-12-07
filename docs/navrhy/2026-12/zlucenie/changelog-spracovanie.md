@@ -1,0 +1,28 @@
+## kroky
+- Hľadanie predmetov sa pri spracovaní knižnice dostane na rad hneď po tvárach, text na fotkách až po ňom.
+- Spracovanie knižnice začína od najnovších fotiek, takže čerstvé fotky sú vyhľadateľné ako prvé.
+- Keď Android po 6 hodinách za deň pozastaví prácu na pozadí, dostaneš pokojné oznámenie a po otvorení appky sa hneď pokračuje. Nič sa nestratí a nezobrazí sa to ako chyba.
+- Na nabíjačke sa knižnica spracúva aj so zhasnutou obrazovkou, napríklad cez noc. Na batérii sa so zhasnutou obrazovkou nespracúva.
+- Rozpoznávanie textu na fotkách menej zaťažuje procesor a nespomaľuje ostatné spracovanie.
+- Ak model na hľadanie predmetov chýba (napríklad po vysypaní Koša vo verzii 0.67.4), na Wi-Fi sa sám stiahne znova.
+- Opravené: ak Android nedovolí spustiť spracovanie na pozadí, appka nespadne a spracovanie sa odloží na neskôr.
+- Upratať presné kópie: odhad uvoľneného miesta v ponuke už nezapočítava upravené verzie, ktoré sa pri upratovaní nemažú.
+- Spracovanie knižnice: rozpoznávanie textu po aktualizácii už neprechádza zamknuté ani vylúčené priečinky a šetrí pamäť. Prvé spracovanie po aktualizácii môže trvať dlhšie, lebo sa znovu prejdú fotky na výšku.
+- Spracovanie knižnice: prepočet hľadania podľa obsahu fotiek po prerušení pokračuje bez toho, aby sa fotky prechádzali odznova, takže ďalšie spracovanie je rýchlejšie.
+- Mapa: fotky zhluku sa po rýchlom otočení telefónu nestratia a mriežka ostane naplnená.
+- Mapa: zmena filtra je rýchlejšia.
+## po dopracovaní
+- Hľadanie predmetov sa pri spracovaní knižnice dostane na rad hneď po tvárach, text na fotkách až po ňom.
+- Spracovanie knižnice začína od najnovších fotiek, takže čerstvé fotky sú vyhľadateľné ako prvé.
+- Keď Android po 6 hodinách za deň pozastaví prácu na pozadí, dostaneš pokojné oznámenie a po otvorení appky sa hneď pokračuje. Nič sa nestratí a nezobrazí sa to ako chyba.
+- Na nabíjačke sa knižnica spracúva aj so zhasnutou obrazovkou, napríklad cez noc. Na batérii sa so zhasnutou obrazovkou nespracúva.
+- Rozpoznávanie textu na fotkách menej zaťažuje procesor a nespomaľuje ostatné spracovanie.
+- Ak modely na hľadanie predmetov chýbajú (napríklad po vysypaní Koša vo verzii 0.67.4), na Wi-Fi sa samy stiahnu znova. Model hľadania po slovensky sa stiahne, len ak ho máš zapnutý.
+- Model na hľadanie sa bez tvojho potvrdenia nikdy nesťahuje cez mobilné dáta, ani keď sa telefón počas spracovania prepne z Wi-Fi.
+- Opravené: tlačidlo Zastaviť v oznámení zastaví celé spracovanie knižnice a po zastavení sa už nespustí ani hľadanie predmetov, ani text na fotkách.
+- Opravené: ak Android nedovolí spustiť spracovanie na pozadí, appka nespadne a spracovanie sa odloží na neskôr. Ak to bolo pre denný limit, pokračuje sa hneď po otvorení appky.
+- Upratať presné kópie: odhad uvoľneného miesta v ponuke presne sedí s tým, čo upratovanie naozaj zmaže. Upravené verzie a originály z fotoaparátu sa nezapočítavajú.
+- Spracovanie knižnice: rozpoznávanie textu po aktualizácii už neprechádza zamknuté ani vylúčené priečinky a šetrí pamäť. Prvé spracovanie po aktualizácii môže trvať dlhšie, lebo sa znovu prejdú fotky na výšku.
+- Spracovanie knižnice: prepočet hľadania podľa obsahu fotiek po prerušení pokračuje bez toho, aby sa fotky prechádzali odznova, takže ďalšie spracovanie je rýchlejšie.
+- Mapa: fotky zhluku sa po rýchlom otočení telefónu nestratia a mriežka ostane naplnená.
+- Mapa: zmena filtra je rýchlejšia.

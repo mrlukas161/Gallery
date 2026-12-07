@@ -1,0 +1,26 @@
+## kroky
+- Osoby pomenované pred touto verziou, ktoré majú tváre len v zamknutých alebo vylúčených priečinkoch, sa už neukážu na prepojenom telefóne, ani po novom spárovaní. Ukážu sa až vtedy, keď dostanú tvár z povoleného priečinka.
+- Po zrušení a novom spárovaní toho istého telefónu sa vrátia nevybavené návrhy „rovnaké meno“ a „zlúčiť“.
+- „Zlúčiť s rovnakým menom“ funguje aj vtedy, keď si medzitým svoju osobu zlúčil alebo zmazal: osoba z druhého telefónu sa prepojí s inou osobou s rovnakým menom, alebo vznikne ako nová.
+- Členovia skupiny z druhého telefónu sa už nestratia, keď skupinu upravíš skôr, než vybavíš návrhy.
+- Keď druhý telefón premenuje skupinu, člen, ktorého si z nej odobral, sa do nej už nevráti.
+- Rodinné prepojenie: po spárovaní nového telefónu dostane aj osoby, ktoré predtým pridal iný telefón, a zmeny mien a zlúčenia z času, keď nebol prepojený žiadny telefón.
+- Rodinné prepojenie: opätovné spárovanie už znova neposiela všetky ručne priradené tváre.
+- Poslať do prepojeného telefónu: jeden neúspešný kúsok veľkého videa už nespôsobí, že sa celé video posiela odznova.
+- Fotky na výšku od prepojeného telefónu so staršou Galériou+ si appka spracuje sama, takže doklady na nich nájdeš v Dokumentoch aj v hľadaní.
+- Prepojiť telefón → „Naskenovať kód“: bez povolenia fotoaparátu appka povie, čo sa stalo, a otvorí nastavenia.
+- Prepojiť telefón: keď je druhý telefón nedostupný, appka radí otvoriť na ňom Nastavenia → Prepojiť telefón. Pri overovacom kóde vysvetlí, že telefón so staršou Galériou+ kód neukáže.
+- Úprava vety o rodinnom prepojení v zozname zmien 0.68.0: „…stav prepojenia (fronta, zlyhané, „Synchronizovať teraz“ – na druhom telefóne treba mať otvorené Prepojiť telefón alebo sa oba nabíjajú na Wi-Fi)…“
+## po dopracovaní
+- Rodinné prepojenie: mená a zmeny osôb, ktoré majú tváre len v zamknutých alebo vylúčených priečinkoch, už neodchádzajú na prepojený telefón (ani po novom spárovaní). Odíde ani názov skupiny, v ktorej sú len takéto osoby. Na telefóne, ktorý ich dostal skôr, ostanú, kým ich tam nezmažeš. Osoba sa na prepojenom telefóne ukáže až vtedy, keď dostane tvár z povoleného priečinka.
+- Po zrušení a novom spárovaní toho istého telefónu sa vrátia nevybavené návrhy „rovnaké meno“ a „zlúčiť“.
+- „Zlúčiť s rovnakým menom“ funguje aj vtedy, keď si medzitým svoju osobu zlúčil alebo zmazal. Osoba z druhého telefónu sa prepojí s inou osobou s rovnakým menom, alebo vznikne ako nová.
+- Členovia skupiny z druhého telefónu sa už nestratia, keď skupinu upravíš skôr, než vybavíš návrhy.
+- Keď druhý telefón premenuje skupinu, člen, ktorého si z nej odobral, sa do nej už nevráti.
+- Rodinné prepojenie: nový spárovaný telefón dostane aj osoby, ktoré predtým pridal iný telefón (len ak tu majú tvár z povoleného priečinka). Dostane aj zmeny mien a zlúčenia z času, keď nebol prepojený žiadny telefón.
+- Rodinné prepojenie: opätovné spárovanie už znova neposiela všetky ručne priradené tváre.
+- Poslať do prepojeného telefónu: jeden neúspešný kúsok veľkého videa už nespôsobí, že sa celé video posiela odznova.
+- Fotky na výšku od prepojeného telefónu so staršou Galériou+ si appka spracuje sama, takže doklady na nich nájdeš v Dokumentoch aj v hľadaní.
+- Prepojiť telefón → „Naskenovať kód“: bez povolenia fotoaparátu appka povie, čo sa stalo, a otvorí nastavenia.
+- Prepojiť telefón: keď je druhý telefón nedostupný, appka radí otvoriť na ňom Nastavenia → Prepojiť telefón. Pri overovacom kóde vysvetlí, že telefón so staršou Galériou+ kód neukáže.
+- Úprava vety o rodinnom prepojení v zozname zmien 0.68.0: „…stav prepojenia (fronta, zlyhané, „Synchronizovať teraz“ – na druhom telefóne treba mať otvorené Prepojiť telefón alebo sa oba nabíjajú na Wi-Fi)…“

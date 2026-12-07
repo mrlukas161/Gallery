@@ -1,0 +1,26 @@
+## kroky
+- Sféra: predvolene sa fotí hlavným objektívom (1×) a bodov je viac, takže sa zábery viac prekrývajú a guľa je menej roztiahnutá.
+- Sféra: môžeš si vybrať objektív, ktorý tvoj telefón naozaj má (0,6×, 1×, 2×, tele), a hustotu bodov „Štandard“ alebo „Detailná“. Voľba sa pamätá a vidíš počet bodov a približný čas snímania.
+- Sféra: po návrate z inej appky sa už nefotí iným objektívom, než si zvolil.
+- Sféra: menej zbytočných hlásení „Pohol si sa“ a ostrejšie zábery; ak chvíľu nevieš udržať mobil úplne v pokoji, Sféra po pár sekundách povolí.
+- Sféra: nasnímané zábery pri okraji obrazovky už nemiznú celé.
+- Sféra: opravený pád pri opätovnom spustení fotoaparátu.
+- Sféra: na lište snímania je prepínač zvuku spúšte (podľa telefónu alebo vypnutý). Keď je mobil v tichom režime alebo je zvuk vypnutý, záber sa potvrdí jemným zavibrovaním a bliknutím krúžku.
+- Sféra: so zámkom expozície sa po prvom zábere zamkne aj ostrenie, aby mali všetky zábery rovnakú ostrosť.
+- Sféra: keď zatváraš rozrobenú guľu, môžeš ju rovno zložiť z toho, čo máš nasnímané („Zložiť, čo mám“).
+- Sféra: dialógy na obrazovke snímania majú farby a vzhľad ako zvyšok appky.
+- Sféra: nová rada, ako sa pri snímaní otáčať, aby sa blízke predmety spojili presne.
+- Sféra: k nasnímaným záberom sa ukladajú technické údaje o fotoaparáte, ktoré pomôžu ďalej zlepšovať skladanie.
+## po dopracovaní
+- Sféra: predvolene sa fotí hlavným objektívom (1×) a bodov je viac, takže sa zábery viac prekrývajú a guľa je menej roztiahnutá.
+- Sféra: môžeš si vybrať objektív, ktorý tvoj telefón naozaj má (0,6×, 1×, 2×, tele), a hustotu bodov „Štandard“ alebo „Detailná“. Voľba sa pamätá a pod objektívmi vidíš počet bodov a približný čas snímania.
+- Sféra: po návrate z inej appky sa už nefotí iným objektívom, než si zvolil, ani skôr, než sa fotoaparát znova pripraví.
+- Sféra: keď sa objektív nepodarí nastaviť, stačí ťuknúť na spúšť a skúsi sa to znova.
+- Sféra: menej zbytočných hlásení „Pohol si sa“ a ostrejšie zábery; ak chvíľu nevieš udržať mobil úplne v pokoji, Sféra po pár sekundách povolí.
+- Sféra: so zámkom expozície sa zamkne aj ostrenie, takže zábery v jednej guli sú rovnako ostré a rovnako svetlé.
+- Sféra: „Nová guľa“ začína s novou expozíciou a vyvážením bielej, nie s tými z predchádzajúcej gule.
+- Sféra: zvuk spúšte môžeš vypnúť priamo na lište; bez zvuku ti záber potvrdí zavibrovanie a bliknutie krúžku.
+- Sféra: pri zatváraní rozrobenej gule môžeš zvoliť „Zložiť, čo mám“.
+- Sféra: nová rada, ako sa pri snímaní otáčať, aby sa blízke predmety spojili presne.
+- Sféra: nasnímané zábery pri okraji obrazovky už nemiznú celé a ich kreslenie je plynulejšie aj pri veľkom počte bodov.
+- Sféra: opravený pád pri opätovnom spustení fotoaparátu.
