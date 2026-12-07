@@ -23,6 +23,8 @@ data class GPanoInfo(
     val firstPhotoDate: String = "",
     val lastPhotoDate: String = "",
     val software: String = SFERA_SOFTWARE,
+    /** Zhrnutie skladania vo vlastnom mennom priestore Galérie+ (null = nezapisovať / v súbore nie je). */
+    val diagnostics: StitchDiagnostics? = null,
 ) {
     /** Celá guľa 360° × 180° (nie výrez). */
     val isFullSphere: Boolean
@@ -65,6 +67,8 @@ data class GPanoInfo(
 /**
  * Zápis a čítanie XMP GPano v JPEG. XMP ide do segmentu APP1 s hlavičkou "http://ns.adobe.com/xap/1.0/\u0000",
  * hneď za SOI/APP0/EXIF. Čítanie rozumie atribútovému aj elementovému zápisu (staré fotky z Photo Sphere).
+ * Zhrnutie skladania ([GPanoInfo.diagnostics]) ide do samostatného rdf:Description s menným priestorom
+ * [DIAG_NS] (predpona GSfera), ktorý prehliadače tretích strán ignorujú.
  */
 object XmpGPano {
     /** Vloží (alebo nahradí existujúci) XMP paket s GPano do JPEG súboru na mieste. */
@@ -77,4 +81,7 @@ object XmpGPano {
     fun read(head: ByteArray): GPanoInfo? = XmpGPanoImpl.read(head)
 
     fun buildPacket(info: GPanoInfo): String = XmpGPanoImpl.buildPacket(info)
+
+    /** Menný priestor zhrnutia skladania Galérie+ (doména .invalid je vyhradená, nikdy nebude skutočná). */
+    const val DIAG_NS = "http://galeria-plus.invalid/ns/sfera/1.0/"
 }

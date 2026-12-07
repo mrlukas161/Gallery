@@ -77,7 +77,8 @@ internal class Blender(val w: Int, val h: Int, val bands: Int, val margin: Int) 
         mcur.release()
     }
 
-    class Output(val image: Mat, val rowCoverage: IntArray, val coveredPixels: Long)
+    /** rowCoverage / colCoverage = počet pokrytých bodov v riadku / stĺpci výstupu. */
+    class Output(val image: Mat, val rowCoverage: IntArray, val colCoverage: IntArray, val coveredPixels: Long)
 
     /** Normalizuje, zloží pyramídu, vyreže stĺpce bez okraja a riadky do výšky h. Uvoľní vnútorné matice. */
     fun finish(): Output {
@@ -142,13 +143,18 @@ internal class Blender(val w: Int, val h: Int, val bands: Int, val margin: Int) 
         covCrop.release()
         val rs = Mat()
         Core.reduce(ones, rs, 1, Core.REDUCE_SUM, CvType.CV_32S)
-        ones.release()
         val rc = IntArray(h)
         rs.get(0, 0, rc)
         rs.release()
+        val cs = Mat()
+        Core.reduce(ones, cs, 0, Core.REDUCE_SUM, CvType.CV_32S)
+        ones.release()
+        val cc = IntArray(w)
+        cs.get(0, 0, cc)
+        cs.release()
         var tot = 0L
         for (v in rc) tot += v
-        return Output(res, rc, tot)
+        return Output(res, rc, cc, tot)
     }
 
     fun release() {

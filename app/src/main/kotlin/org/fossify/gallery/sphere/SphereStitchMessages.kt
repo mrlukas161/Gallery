@@ -19,6 +19,9 @@ object SphereStitchMessages {
 
         /** Nepodarilo sa spojiť nič, celá guľa je podľa senzorov. */
         SENSORS_ONLY,
+
+        /** Zábery sa presne nekryjú (paralaxa) – rada, ako držať mobil nabudúce. */
+        PARALLAX,
     }
 
     /** Chyby pre používateľa. */
@@ -32,6 +35,7 @@ object SphereStitchMessages {
         StitchWarning.Kind.FRAME_UNREADABLE, StitchWarning.Kind.FRAME_OUTSIDE -> Notice.MISSING_FRAMES
         StitchWarning.Kind.FRAME_REVERTED, StitchWarning.Kind.FRAMES_UNREFINED -> Notice.WEAK_MATCHES
         StitchWarning.Kind.NO_MATCHES -> Notice.SENSORS_ONLY
+        StitchWarning.Kind.PARALLAX -> Notice.PARALLAX
         StitchWarning.Kind.FOV_MISMATCH -> null
     }
 

@@ -20,6 +20,11 @@ class SphereStitchMessagesTest {
         assertEquals(listOf(Notice.WEAK_MATCHES, Notice.MISSING_FRAMES), SphereStitchMessages.notices(list))
         assertEquals(listOf(Notice.SENSORS_ONLY), SphereStitchMessages.notices(listOf(w(Kind.NO_MATCHES))))
         assertEquals(emptyList<Notice>(), SphereStitchMessages.notices(listOf(w(Kind.FOV_MISMATCH))))
+        // paralaxa = rada pre nabudúce, popri iných upozorneniach
+        assertEquals(
+            listOf(Notice.WEAK_MATCHES, Notice.PARALLAX),
+            SphereStitchMessages.notices(listOf(w(Kind.FRAMES_UNREFINED), w(Kind.PARALLAX), w(Kind.PARALLAX)))
+        )
     }
 
     @Test fun everyWarningKindIsHandled() {

@@ -10,9 +10,10 @@ import org.opencv.imgproc.Imgproc
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
-/** Kamera záberu v súradniciach panorámy: R_cp = svet→panoráma · R_cw; f a rozmery plného záberu. */
-internal class FrameCam(val rCp: Mat3, val f: Double, val w: Int, val h: Int)
+/** Kamera záberu v súradniciach panorámy: R_cp = svet→panoráma · R_cw; f, rozmery plného záberu a skreslenie k1. */
+internal class FrameCam(val rCp: Mat3, val f: Double, val w: Int, val h: Int, val k1: Double = 0.0)
 
 /** Obdĺžnik na plátne (stĺpce môžu byť v rozšírených súradniciach). */
 internal class Roi(val x0: Int, val y0: Int, val w: Int, val h: Int)
@@ -23,7 +24,8 @@ internal object Warp {
     /**
      * Mapy plátno → zdrojový obraz pre výrez (x0,y0,w,h) rozšíreného plátna (stĺpce posunuté o offX).
      * Počíta sa na hrubej mriežke po STEP px a zväčší sa bilineárne. Súradnice sú indexy pixelov zdroja,
-     * zdroj je zmenšený o `sc` oproti plnému záberu.
+     * zdroj je zmenšený o `sc` oproti plnému záberu. Lúč sa do obrazu premieta so skreslením [FrameCam.k1]
+     * (opačný smer modelu [Distortion]); lúč, ktorý sa do obrazu premietnuť nedá, padne ďaleko mimo zdroja.
      */
     fun coarseMaps(cam: FrameCam, sc: Double, canvasW: Int, canvasH: Int, offX: Int, r: Roi, mapX: Mat, mapY: Mat) {
         val gw = r.w / STEP + 3
@@ -54,8 +56,14 @@ internal object Warp {
                 val c1 = m[1] * dx + m[4] * dy + m[7] * dz
                 var c2 = m[2] * dx + m[5] * dy + m[8] * dz
                 if (c2 < 1e-3) c2 = 1e-3
-                val px = (fs * c0 / c2 + cxs - 0.5).coerceIn(-1e6, 1e6)
-                val py = (fs * c1 / c2 + cys - 0.5).coerceIn(-1e6, 1e6)
+                var xn = c0 / c2
+                var yn = c1 / c2
+                if (cam.k1 != 0.0) {
+                    val q = Distortion.distortRatio(cam.k1, sqrt(xn * xn + yn * yn))
+                    if (q.isNaN()) { xn = -1e6; yn = -1e6 } else { xn *= q; yn *= q }
+                }
+                val px = (fs * xn + cxs - 0.5).coerceIn(-1e6, 1e6)
+                val py = (fs * yn + cys - 0.5).coerceIn(-1e6, 1e6)
                 cx[gy * gw + gx] = px.toFloat()
                 cy[gy * gw + gx] = py.toFloat()
             }
@@ -172,8 +180,10 @@ internal object Warp {
         val nx = extW / step + 1
         val ny = canvasH / step + 1
         val m = cam.rCp.m
-        val tw = (cam.w / 2.0) / cam.f * 1.03
-        val th = (cam.h / 2.0) / cam.f * 1.03
+        // súdkovité skreslenie (k1 > 0) rozširuje záber najviac v rohu: obal 1 + k1·r_c²
+        val grow = 1.0 + maxOf(0.0, Distortion.cornerShift(cam.k1, cam.w, cam.h, cam.f))
+        val tw = (cam.w / 2.0) / cam.f * 1.03 * grow
+        val th = (cam.h / 2.0) / cam.f * 1.03 * grow
         val colAny = BooleanArray(nx)
         val colMin = IntArray(nx) { Int.MAX_VALUE }
         val colMax = IntArray(nx) { -1 }

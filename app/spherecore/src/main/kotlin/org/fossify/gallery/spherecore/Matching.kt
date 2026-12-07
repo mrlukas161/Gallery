@@ -16,8 +16,8 @@ import kotlin.math.tan
 /** Príznaky jedného záberu; súradnice sú spojité v pixeloch PLNÉHO záberu (stred pixela = +0,5). */
 internal class FrameFeat(val n: Int, val u: FloatArray, val v: FloatArray, val desc: FloatArray)
 
-/** Rozmery a ohnisko záberu v pixeloch plného záberu. */
-internal class FrameGeom(val w: Int, val h: Int, val f: Double) {
+/** Rozmery a ohnisko záberu v pixeloch plného záberu; k1 = radiálne skreslenie (pozri [Distortion]). */
+internal class FrameGeom(val w: Int, val h: Int, val f: Double, val k1: Double = 0.0) {
     val tanHalfW get() = (w / 2.0) / f
     val tanHalfH get() = (h / 2.0) / f
 }
@@ -59,9 +59,13 @@ internal object Matching {
         }
     }
 
+    /** Smer lúča v kamere pre pixel (u, v) plného záberu, vrátane skreslenia [FrameGeom.k1]. */
     fun bearing(g: FrameGeom, u: Double, v: Double): DoubleArray {
-        val x = (u - g.w / 2.0) / g.f
-        val y = (v - g.h / 2.0) / g.f
+        val xd = (u - g.w / 2.0) / g.f
+        val yd = (v - g.h / 2.0) / g.f
+        val sc = Distortion.undistortScale(g.k1, xd, yd)
+        val x = xd * sc
+        val y = yd * sc
         val n = sqrt(x * x + y * y + 1.0)
         return doubleArrayOf(x / n, y / n, 1.0 / n)
     }

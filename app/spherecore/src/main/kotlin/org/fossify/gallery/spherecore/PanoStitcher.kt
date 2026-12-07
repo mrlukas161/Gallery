@@ -15,13 +15,20 @@ class StitchOptions(
     /** Počet pásiem viacpásmového prelínania; 0 = jednoduché plynulé prelínanie. */
     val blendBands: Int = 5,
     val jpegQuality: Int = 92,
-    /** Orezať úplne nepokryté riadky hore a dole (čiastočná panoráma s GPano CroppedArea). */
+    /** Doladiť aj radiálne skreslenie objektívu (k1); false = ideálna dierková kamera. */
+    val fitDistortion: Boolean = true,
+    /**
+     * Orezať úplne nepokryté riadky hore a dole a stĺpce po bokoch (čiastočná panoráma s GPano CroppedArea).
+     * Stĺpce sa orežú, len ak nepokrytá časť obsahuje šev ±180° (výrez nikdy nepretečie cez okraj plnej panorámy).
+     */
     val cropUncovered: Boolean = true,
     /** Priebeh: názov fázy (pre používateľa po slovensky rieši volajúci podľa kľúča) a podiel 0..1 celku. */
     val onProgress: (stage: String, fraction: Float) -> Unit = { _, _ -> },
     val isCancelled: () -> Boolean = { false },
     /** Kam zapísať diagnostiku (stitch_log.txt, voliteľne medzivýsledky); null = nikam. */
     val debugDir: File? = null,
+    /** Verzia appky do zhrnutia skladania ([StitchDiagnostics]). */
+    val appVersion: String = "",
 )
 
 class StitchResult(
@@ -55,6 +62,8 @@ class StitchResult(
     val gains: List<Double> = emptyList(),
     /** Stredný rozdiel farby (0..255) medzi susednými zábermi pozdĺž švov; NaN ak sa nemeral. */
     val seamMismatch: Double = Double.NaN,
+    /** Zhrnutie skladania (to isté je v XMP výstupu a v stitch_log.txt). */
+    val diagnostics: StitchDiagnostics? = null,
 )
 
 class StitchCancelledException : RuntimeException("cancelled")
@@ -79,6 +88,12 @@ class StitchWarning(val kind: Kind, val detail: String) {
 
         /** Záber nepadá do panorámy, vynechaný. */
         FRAME_OUTSIDE,
+
+        /**
+         * Zábery sa nekryjú ani po doladení (ohnisko ušlo o 5 % a viac a zvyšková chyba je nad 0,2°):
+         * mobil sa pravdepodobne otáčal okolo ruky, nie okolo objektívu (paralaxa).
+         */
+        PARALLAX,
     }
 
     override fun toString() = "$kind: $detail"

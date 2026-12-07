@@ -223,6 +223,57 @@ class XmpGPanoTest {
         assertTrue(above.initialViewPitchDeg() > 28.0)
     }
 
+    private val diag = StitchDiagnostics(
+        appVersion = "0.68.0", zoomRatio = 0.6, fovSource = "characteristics", hFovDeg = 85.6, vFovDeg = 102.0,
+        refinedHFovDeg = 85.9, refinedVFovDeg = 102.3, k1 = 0.0213, distortionCornerPct = 5.07,
+        framesTotal = 20, framesUsed = 19, framesSensorOnly = 2, rmsDeg = 0.047, pairs = 41, outWidth = 8192,
+        phaseSeconds = linkedMapOf("load" to 1.2, "features" to 6.3, "refine" to 0.4, "blend" to 20.3),
+    )
+
+    @Test fun diagnosticsRoundTrip() {
+        val f = File(tmpDir(), "diag.jpg")
+        testJpeg(f)
+        XmpGPano.write(f, info.copy(diagnostics = diag))
+        val r = XmpGPano.read(f)!!
+        assertEquals(diag, r.diagnostics)
+        assertEquals(listOf("load", "features", "refine", "blend"), r.diagnostics!!.phaseSeconds.keys.toList())
+        // GPano polia sú rovnaké ako bez zhrnutia
+        assertEquals(XmpGPano.read(XmpGPano.buildPacket(info).toByteArray())!!, r.copy(diagnostics = null))
+        // bez doladenia sa zvyšková chyba nezapisuje
+        XmpGPano.write(f, info.copy(diagnostics = diag.copy(rmsDeg = Double.NaN)))
+        assertTrue(XmpGPano.read(f)!!.diagnostics!!.rmsDeg.isNaN())
+        // bez zhrnutia (staršie gule, cudzie súbory)
+        XmpGPano.write(f, info)
+        assertNull(XmpGPano.read(f)!!.diagnostics)
+        assertEquals(1, countXmp(f.readBytes()))
+    }
+
+    @Test fun diagnosticsAreSeparateValidXmp() {
+        val plain = XmpGPano.buildPacket(info)
+        val withDiag = XmpGPano.buildPacket(info.copy(diagnostics = diag))
+        // GPano časť paketu sa nemení; zhrnutie je samostatný rdf:Description za ňou
+        val gpano = plain.substringBefore("</rdf:RDF>")
+        assertTrue(withDiag.startsWith(gpano))
+        // platné XML s mennými priestormi (ako ho číta bežný XMP parser)
+        val dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        val doc = dbf.newDocumentBuilder().parse(org.xml.sax.InputSource(java.io.StringReader(withDiag)))
+        val rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+        val descs = doc.getElementsByTagNameNS(rdf, "Description")
+        assertEquals(2, descs.length)
+        val g = descs.item(0) as org.w3c.dom.Element
+        val d = descs.item(1) as org.w3c.dom.Element
+        assertEquals("equirectangular", g.getAttributeNS("http://ns.google.com/photos/1.0/panorama/", "ProjectionType"))
+        assertEquals("", g.getAttributeNS(XmpGPano.DIAG_NS, "AppVersion"))
+        assertEquals("0.68.0", d.getAttributeNS(XmpGPano.DIAG_NS, "AppVersion"))
+        assertEquals("load=1.2;features=6.3;refine=0.4;blend=20.3", d.getAttributeNS(XmpGPano.DIAG_NS, "PhaseSeconds"))
+        assertEquals("0.021300", d.getAttributeNS(XmpGPano.DIAG_NS, "DistortionK1"))
+        // čitateľná podoba do stitch_log.txt
+        val text = diag.toLogText()
+        assertTrue(text, text.contains("ultraširoký, zoom 0.60×"))
+        assertTrue(text, text.contains("k1 = 0.02130, v rohu 5.07 %"))
+        assertTrue(text, text.contains("19 použitých z 20, len podľa senzorov 2"))
+    }
+
     @Test fun rejectsNonPanoramas() {
         val f = File(tmpDir(), "h.jpg")
         testJpeg(f)

@@ -78,18 +78,27 @@ object SphereViewerLoader {
             }
         }
 
-        val fw = info.fullPanoWidth.toDouble()
-        val fh = info.fullPanoHeight.toDouble()
-        val region = SphereRegion(
-            lonStart = (info.croppedLeft / fw - 0.5) * 360.0,
-            lonEnd = ((info.croppedLeft + info.croppedWidth) / fw - 0.5) * 360.0,
-            latTop = (0.5 - info.croppedTop / fh) * 180.0,
-            latBottom = (0.5 - (info.croppedTop + info.croppedHeight) / fh) * 180.0,
-        )
+        val region = regionOf(info)
         // GPano: azimuty sú kompasové, stred obrázka = PoseHeading; staršie gule zo Sféry → prvý záber.
         // InitialHorizontalFOV sa nepoužíva: Sféra tam mala 75° pre kratšiu stranu, prehliadač počíta s dlhšou.
         return SphereViewerMeta(
             w, h, region, info.initialViewYawDeg(), info.initialViewPitchDeg(), SphereViewMath.DEFAULT_FOV_LONG
+        )
+    }
+
+    /**
+     * Časť gule, ktorú pokrýva výrez GPano (CroppedArea* v plnej panoráme FullPano*), rovnako ako ho zapisuje
+     * skladač: stĺpec x výrezu leží na lon = ((CroppedAreaLeft + x) / FullPanoWidth − 0,5)·360°,
+     * riadok y na lat = (0,5 − (CroppedAreaTop + y) / FullPanoHeight)·180°.
+     */
+    fun regionOf(info: GPanoInfo): SphereRegion {
+        val fw = info.fullPanoWidth.toDouble()
+        val fh = info.fullPanoHeight.toDouble()
+        return SphereRegion(
+            lonStart = (info.croppedLeft / fw - 0.5) * 360.0,
+            lonEnd = ((info.croppedLeft + info.croppedWidth) / fw - 0.5) * 360.0,
+            latTop = (0.5 - info.croppedTop / fh) * 180.0,
+            latBottom = (0.5 - (info.croppedTop + info.croppedHeight) / fh) * 180.0,
         )
     }
 

@@ -12,6 +12,7 @@
     <!-- Sféra: hlásenia skladania (technické detaily sú len v stitch_log.txt v priečinku relácie) -->
     <string name="sphere_stitch_notice_missing">niektoré zábery sa nedali načítať alebo umiestniť, v guli chýbajú</string>
     <string name="sphere_stitch_notice_weak">pár záberov sa nepodarilo presne spojiť (málo detailov, napr. hladká stena), na švoch môžu byť posuny</string>
+    <string name="sphere_stitch_notice_parallax">Zábery sa presne nekryjú. Nabudúce drž mobil nad jedným miestom a otáčaj sa okolo neho, nie mobilom okolo seba.</string>
     <string name="sphere_stitch_notice_sensors">zábery sa nepodarilo spojiť podľa obsahu, guľa je zložená len podľa senzorov a švy môžu byť viditeľné</string>
     <string name="sphere_stitch_err_no_frames">V relácii nie sú použiteľné zábery. Skús guľu nasnímať znova.</string>
     <string name="sphere_stitch_err_session">Reláciu snímania sa nepodarilo načítať (chýba alebo je poškodená).</string>

@@ -13,6 +13,7 @@ import org.opencv.core.Mat
 import org.opencv.core.Rect
 import org.opencv.imgcodecs.Imgcodecs
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.log10
 
 object SynthEval {
@@ -40,7 +41,7 @@ object SynthEval {
         val h = img.rows()
         val a = ByteArray(w * h * 3)
         img.get(0, 0, a)
-        val sub = gt.submat(Rect(0, res.cropTop, w, h))
+        val sub = gt.submat(Rect(res.cropLeft, res.cropTop, w, h))
         val b = ByteArray(w * h * 3)
         sub.get(0, 0, b)
         var sa = 0.0
@@ -140,6 +141,17 @@ class StitchSyntheticTest {
         assertEquals(res.fullWidth, info.fullPanoWidth)
         assertEquals(2 * info.fullPanoHeight, info.fullPanoWidth)
         assertEquals(res.height, res.fullHeight)
+        // bez skreslenia ostane k1 pri nule; zhrnutie skladania je v XMP aj v logu
+        val d = res.diagnostics!!
+        assertTrue("skreslenie ${d.distortionCornerPct} %", abs(d.distortionCornerPct) < 0.6)
+        val xd = info.diagnostics!!
+        assertEquals(res.framesUsed, xd.framesUsed)
+        assertEquals(res.fullWidth, xd.outWidth)
+        assertEquals(d.k1, xd.k1, 1e-6)
+        assertTrue(xd.pairs > 0)
+        assertTrue(xd.phaseSeconds.keys.containsAll(listOf("load", "features", "matching", "refine", "blend")))
+        val log = File(File(SynthEval.outDir, "${name}_dbg"), "stitch_log.txt").readText()
+        assertTrue(log.contains("ZHRNUTIE SKLADANIA"))
     }
 
     @Test fun a_farSceneMainLens() = checkFarScene(farMain, "a_far_main", 27.0)
@@ -174,6 +186,10 @@ class StitchSyntheticTest {
         SynthEval.saveSmall(off.outFile, File(SynthEval.outDir, "d_near_off_small.jpg"))
         assertTrue(on.coverage > 0.995)
         assertTrue("nesúlad zap ${on.seamMismatch} vs vyp ${off.seamMismatch}", on.seamMismatch <= off.seamMismatch)
+        // mobil 25 cm pred osou otáčania v izbe: upozornenie na paralaxu, skreslenie sa pri nej nedolaďuje
+        println("[blízka izba] ohnisko ×${"%.3f".format(on.focalPx / SphereGeo.focalPx(58.9, 1500.0))}, rms ${"%.3f".format(on.rmsErrorDeg)}°, varovania ${on.warnings.map { it.kind }}")
+        assertTrue(on.warnings.any { it.kind == StitchWarning.Kind.PARALLAX })
+        assertEquals(0.0, on.diagnostics!!.k1, 0.0)
     }
 
     @Test fun e_partialHorizonRing() {
@@ -258,5 +274,50 @@ class StitchSyntheticTest {
         assertTrue("červená vpravo", r[2] > 200 && r[0] < 80 && r[1] < 80)
         assertTrue("zelená hore", g[1] > 200 && g[0] < 80 && g[2] < 80)
         assertTrue("modrá vľavo-dole", b[0] > 200 && b[1] < 80 && b[2] < 80)
+    }
+
+    @Test fun i_ultraWideDistortion() {
+        // zvyškové súdkovité skreslenie 5 % v rohu: bez k1 zdvojené hrany pri švoch (dnes ~23 dB), s k1 výrazne lepšie
+        val s = SyntheticSession.generate(farRoom, SynthEval.fresh("far_uw_k5"), SynthParams(hFovDeg = 85.6, vFovDeg = 102.0, armM = 0.25, sensorNoiseDeg = 1.5, seed = 12, pivot = FAR_PIVOT, distortionCorner = 0.05))
+        val off = stitch(s, "i_uw_k5_off", StitchOptions(outWidth = W, fitDistortion = false))
+        val on = stitch(s, "i_uw_k5_on", opts(name = "i_uw_k5_on"))
+        val gt = farRoom.renderEquirect(s.pivot, s.groundTruthPano(on.panoFrame!!), on.fullWidth)
+        val cOff = SynthEval.compare(off, gt, blur = 1.5)
+        val cOn = SynthEval.compare(on, gt, blur = 1.5)
+        val corner = on.diagnostics!!.distortionCornerPct
+        val pose = SynthEval.poseError(on, s)
+        println("[skreslenie 5 %] bez k1: PSNR ${"%.2f".format(cOff.psnr)} dB rms ${"%.3f".format(off.rmsErrorDeg)}° | s k1: PSNR ${"%.2f".format(cOn.psnr)} dB rms ${"%.3f".format(on.rmsErrorDeg)}°, roh ${"%.2f".format(corner)} %, chyba póz ${"%.3f".format(pose)}°")
+        assertTrue("PSNR ${cOn.psnr} vs ${cOff.psnr}", cOn.psnr >= cOff.psnr + 6.0)
+        assertEquals(5.0, corner, 0.7)
+        assertTrue("chyba póz $pose", pose < 0.1)
+        assertTrue(on.rmsErrorDeg < off.rmsErrorDeg * 0.5)
+    }
+
+    @Test fun j_partialArcCropsAllEdges() {
+        // len pás okolo horizontu, ±60° od prvého záberu: orezať riadky aj stĺpce (nepokrytá časť je okolo ±180°)
+        val s = SyntheticSession.generate(farRoom, SynthEval.fresh("far_arc"), SynthParams(armM = 0.25, sensorNoiseDeg = 1.5, seed = 17, pivot = FAR_PIVOT, targetFilter = { it.ring == 0 && abs(it.yawDeg) <= 60.0 }))
+        val res = stitch(s, "j_arc", StitchOptions(outWidth = W))
+        val info = XmpGPano.read(res.outFile)!!
+        println("[výsek] ${res.width}×${res.height} z ${res.fullWidth}×${res.fullHeight}, vľavo ${res.cropLeft}, hore ${res.cropTop}")
+        assertEquals(res.cropLeft, info.croppedLeft)
+        assertEquals(res.cropTop, info.croppedTop)
+        assertEquals(res.width, info.croppedWidth)
+        assertEquals(res.height, info.croppedHeight)
+        assertTrue(info.croppedLeft > 0 && info.croppedLeft + info.croppedWidth < info.fullPanoWidth)
+        assertTrue(info.croppedTop > 0 && info.croppedTop + info.croppedHeight < info.fullPanoHeight)
+        // zábery pokrývajú asi −90°..+90° (60° + polovica zorného poľa)
+        assertEquals(0.5, res.width.toDouble() / res.fullWidth, 0.06)
+        // prvý záber (stred plnej panorámy) je vnútri výrezu a úvodný pohľad naň smeruje
+        assertTrue(res.cropLeft < res.fullWidth / 2 && res.cropLeft + res.width > res.fullWidth / 2)
+        assertEquals(0.0, info.initialViewYawDeg(), 1e-9)
+        val img = Imgcodecs.imread(res.outFile.absolutePath)
+        assertEquals(res.width, img.cols())
+        assertEquals(res.height, img.rows())
+        // výrez sedí s pravdou na správnom mieste plnej panorámy (pás len z horizontu má ~22 dB aj bez orezania,
+        // výrez posunutý o 2° by dal ~14 dB ako skladanie len podľa senzorov)
+        val gt = farRoom.renderEquirect(s.pivot, s.groundTruthPano(res.panoFrame!!), res.fullWidth)
+        val cmp = SynthEval.compare(res, gt, blur = 1.5)
+        println("[výsek] PSNR ${"%.2f".format(cmp.psnr)} dB")
+        assertTrue("PSNR ${cmp.psnr}", cmp.psnr > 20.0)
     }
 }

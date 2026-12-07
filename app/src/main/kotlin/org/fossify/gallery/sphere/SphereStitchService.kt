@@ -20,6 +20,7 @@ import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
+import org.fossify.gallery.BuildConfig
 import org.fossify.gallery.R
 import org.fossify.gallery.sphere.SphereStitchMessages.Failure
 import org.fossify.gallery.sphere.SphereStitchMessages.Notice
@@ -123,11 +124,10 @@ class SphereStitchService : Service() {
             } else {
                 State.Failed(dir.absolutePath, getString(R.string.sfera_c_result_cancelled), true)
             }
+        } catch (e: SessionUnreadableException) {
+            fail(dir, e, Failure.NO_SESSION)
         } catch (e: Throwable) {
-            // používateľ dostane krátku vetu, technický detail ide len do stitch_log.txt
-            appendLog(dir, "služba: skladanie zlyhalo\n" + e.stackTraceToString())
-            val failure = if (e is SessionUnreadableException) Failure.NO_SESSION else SphereStitchMessages.failureOf(e)
-            state = State.Failed(dir.absolutePath, failureText(failure), cancelFlag && !timedOut)
+            fail(dir, e, SphereStitchMessages.failureOf(e))
         } finally {
             try {
                 File(dir, SphereStore.TMP_PANO).delete()
@@ -139,15 +139,23 @@ class SphereStitchService : Service() {
         }
     }
 
+    /** Používateľ dostane krátku vetu, technický detail ide len do stitch_log.txt. */
+    private fun fail(dir: File, e: Throwable, failure: Failure) {
+        appendLog(dir, "služba: skladanie zlyhalo\n" + e.stackTraceToString())
+        state = State.Failed(dir.absolutePath, failureText(failure), cancelFlag && !timedOut)
+    }
+
+    private fun loadSession(dir: File): SphereSession = try {
+        SphereSession.load(dir)
+    } catch (e: IOException) {
+        throw SessionUnreadableException(e)
+    } catch (e: org.json.JSONException) {
+        throw SessionUnreadableException(e)
+    }
+
     private fun stitchAndPublish(dir: File): Triple<String, String, StitchResult> {
         loadOpenCv()
-        val session = try {
-            SphereSession.load(dir)
-        } catch (e: IOException) {
-            throw SessionUnreadableException(e)
-        } catch (e: org.json.JSONException) {
-            throw SessionUnreadableException(e)
-        }
+        val session = loadSession(dir)
         val tmp = File(dir, SphereStore.TMP_PANO)
         if (tmp.exists()) tmp.delete()
         var lastNotifyMs = 0L
@@ -165,6 +173,7 @@ class SphereStitchService : Service() {
             },
             isCancelled = { cancelFlag },
             debugDir = dir,
+            appVersion = BuildConfig.VERSION_NAME,
         )
         val result = PanoStitcher.stitch(session, dir, tmp, options)
         if (cancelFlag) throw StitchCancelledException()
@@ -216,6 +225,8 @@ class SphereStitchService : Service() {
                 exposureLockUsed = session.exposureLocked,
                 firstPhotoDate = iso.format(Date(firstMs)),
                 lastPhotoDate = iso.format(Date(lastMs)),
+                // zhrnutie skladania (vlastný menný priestor Galérie+, iné prehliadače ho ignorujú)
+                diagnostics = result.diagnostics,
             )
         )
     }
@@ -246,15 +257,17 @@ class SphereStitchService : Service() {
         val resolver = contentResolver
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv)
             ?: throw IOException("MediaStore: insert vrátil null")
+        var written = false
         try {
             val out = resolver.openOutputStream(uri) ?: throw IOException("MediaStore: openOutputStream vrátil null")
             out.use { o -> tmp.inputStream().use { it.copyTo(o) } }
             cv.clear()
             cv.put(MediaStore.Images.Media.IS_PENDING, 0)
             resolver.update(uri, cv, null, null)
-        } catch (e: Throwable) {
-            resolver.delete(uri, null, null)
-            throw e
+            written = true
+        } finally {
+            // nedokončený záznam nesmie ostať v MediaStore (výnimka ide ďalej)
+            if (!written) resolver.delete(uri, null, null)
         }
         val abs = queryPath(uri) ?: File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Sfera/$name"
@@ -274,6 +287,7 @@ class SphereStitchService : Service() {
             Notice.MISSING_FRAMES -> R.string.sphere_stitch_notice_missing
             Notice.WEAK_MATCHES -> R.string.sphere_stitch_notice_weak
             Notice.SENSORS_ONLY -> R.string.sphere_stitch_notice_sensors
+            Notice.PARALLAX -> R.string.sphere_stitch_notice_parallax
         }
     )
 
