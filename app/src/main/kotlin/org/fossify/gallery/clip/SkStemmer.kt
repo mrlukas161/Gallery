@@ -38,10 +38,9 @@ object SkStemmer {
         val out = LinkedHashSet<String>()
         out.add(word)
         for (ending in ENDINGS) {
-            if (!word.endsWith(ending)) continue
-            val stem = word.substring(0, word.length - ending.length)
-            if (stem.length < MIN_STEM) continue
-            addForms(out, stem, ending)
+            // prázdna koncovka ("") = 2. pád množného čísla bez koncovky (lyzic -> lyzica)
+            val stem = if (word.endsWith(ending)) word.substring(0, word.length - ending.length) else ""
+            if (stem.length >= MIN_STEM) addForms(out, stem, ending)
         }
         return out.toList()
     }

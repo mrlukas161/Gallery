@@ -108,8 +108,7 @@ class SkEnDictionary(private val map: Map<String, String>) {
         fun parse(lines: Sequence<String>): Map<String, String> {
             val map = HashMap<String, String>()
             for (line in lines) {
-                if (line.isBlank() || line.startsWith("#")) continue
-                val tab = line.indexOf('\t')
+                val tab = if (line.isBlank() || line.startsWith("#")) -1 else line.indexOf('\t')
                 if (tab <= 0) continue
                 val key = TextNormalizer.normalize(line.substring(0, tab), true).split(' ')
                     .filter { it.isNotEmpty() }.joinToString(" ")
