@@ -146,6 +146,14 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
         return uuid
     }
 
+    // Snapshot po novom spárovaní: zverejnená osoba bez vlastného PersonCreate (ohlásil ju iný telefón, napr.
+    // predošlý telefón manželky) sa ohlási vlastným PersonCreate s aktuálnym menom. Prenos posiela len vlastné
+    // operácie, nový telefón by ju inak nepoznal; kto ju pozná, PersonCreate preskočí (PersonRules.create).
+    fun announce(localId: Long, ownCreates: Set<String>) {
+        val uuid = publishedExisting(localId)?.takeIf { it !in ownCreates } ?: return
+        append(PersonCreate(uuid, people.getPerson(localId)?.name))
+    }
+
     // Pozná osobu druhý telefón? (vlastný alebo jeho PersonCreate v op-logu; zo zálohy osôb nie; zadržané osoby
     // spred 0.68 nie, LegacyPublish)
     fun isPublished(uuid: String): Boolean = LegacyPublish.isPublished(meta, uuid, legacyWithheld()) {
@@ -211,7 +219,8 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
         publishedExisting(localId)?.let { append(PersonDelete(it, name)) }
     }
 
-    fun facesAssigned(faceIds: List<Long>, localId: Long) {
+    // inLog = tváre, ktorých priradenie tej istej osobe už nesie vlastný op-log (snapshot, SnapshotRules.assignedInLog)
+    fun facesAssigned(faceIds: List<Long>, localId: Long, inLog: Map<FaceRef, String> = emptyMap()) {
         if (faceIds.isEmpty()) return
         // tváre zo zamknutých/vylúčených priečinkov (a nejasné) nemajú FaceRef → bez nich sa nič neposiela
         val refs = faceIds.chunked(MergeUndo.ID_CHUNK).flatMap { faceDao.getFacesByIds(it) }
@@ -221,7 +230,8 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
         // E2: pôvod priradenia sa pošle ako informácia (AssignFace.source)
         val sources = faceIds.chunked(MergeUndo.ID_CHUNK).flatMap { people.getAssignmentsForFaces(it) }
             .associate { it.faceId to it.source }
-        refs.forEach { (f, ref) -> append(AssignFace(ref, uuid, true, f.id?.let { id -> sources[id] })) }
+        refs.filter { (_, ref) -> inLog[ref] != uuid }
+            .forEach { (f, ref) -> append(AssignFace(ref, uuid, true, f.id?.let { id -> sources[id] })) }
         anchors.markDirty(listOf(localId))
     }
 

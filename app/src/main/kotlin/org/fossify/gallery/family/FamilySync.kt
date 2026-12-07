@@ -112,18 +112,23 @@ class FamilySync(context: Context) {
         val persons = people.getPersons()
         val manual = people.getAssignments().filter { it.isManual }.groupBy({ it.personId }, { it.faceId })
         val done = PublishRules.decodeSet(meta.get(KEY_SNAPSHOT_PROGRESS)).toHashSet()
+        // zmeny z času bez spárovaného telefónu a osoby, ktoré ohlásil iný telefón (pred priradeniami tvárí);
+        // pri pokračovaní prerušeného snapshotu sa nezopakujú (porovnáva sa s op-logom)
+        catchUpNames(recorder, persons.map { it.id to it.name })
+        catchUpMerges(recorder, persons.mapTo(HashSet()) { it.id })
+        announceKnown(recorder, persons.map { it.id })
+        val known = assignedInLog(recorder)
         persons.forEachIndexed { i, person ->
             val key = person.id.toString()
             if (key !in done) {
                 // osoba sa zverejní len s tvárou z povoleného priečinka (spec 2.5, PublishRules)
                 recorder.publishedUuid(person.id)
-                manual[person.id]?.let { recorder.facesAssigned(it, person.id) }
+                manual[person.id]?.let { recorder.facesAssigned(it, person.id, known) }
                 done.add(key)
                 meta.put(MetaEntity(KEY_SNAPSHOT_PROGRESS, PublishRules.encodeSet(done)))
             }
             progress(i + 1, persons.size)
         }
-        catchUpNames(recorder, persons.map { it.id to it.name })
         ExtrasDatabase.getInstance(app).ExtrasDao().getGroups().forEach { recorder.groupChanged(it.id) }
         recorder.anchors.markDirty(persons.map { it.id })
         meta.put(MetaEntity(KEY_SNAPSHOT_DONE, System.currentTimeMillis().toString()))
@@ -137,20 +142,14 @@ class FamilySync(context: Context) {
     fun openProposalCount(): Int = family.proposalDao().countProposals(ProposalEntity.STATE_OPEN)
 
     // Osoba mohla dostať rodinné UUID ešte pred spárovaním (záloha osôb F6) a potom ju premenovali, kým
-    // recorder nič nezapisoval (žiadny spárovaný telefón). Snapshot preto dorovná meno z posledného
-    // vlastného PersonCreate/PersonRename na aktuálne.
+    // recorder nič nezapisoval (žiadny spárovaný telefón). Snapshot preto dorovná meno, ktoré druhý telefón pozná
+    // (PersonCreate/PersonRename ľubovoľného telefónu, aj osoby založenej druhým telefónom), na aktuálne.
     private fun catchUpNames(recorder: OpRecorder, persons: List<Pair<Long, String?>>) {
-        val self = deviceId()
-        val logged = HashMap<String, String?>()
-        val ops = family.opDao().getOpsOfType(self, OpType.PERSON_CREATE) +
-            family.opDao().getOpsOfType(self, OpType.PERSON_RENAME)
-        ops.sortedWith(compareBy<OpEntity> { it.lamport }.thenBy { it.opId }).forEach { e ->
-            when (val op = OpCodec.decode(e.type, e.payloadJson)) {
-                is PersonCreate -> logged[op.uuid] = op.name
-                is PersonRename -> logged[op.uuid] = op.name
-                else -> Unit
-            }
-        }
+        val ops = family.opDao().getAllOpsOfType(OpType.PERSON_CREATE) +
+            family.opDao().getAllOpsOfType(OpType.PERSON_RENAME)
+        val versions = family.familyPersonDao().getPersons()
+            .associate { it.familyUuid to NameVersion(it.nameVersionLamport, it.nameDeviceId) }
+        val logged = SnapshotRules.loggedNames(ops, versions)
         for ((localId, name) in persons) {
             val uuid = recorder.existingUuid(localId)?.takeIf { logged.containsKey(it) }
             if (uuid != null && !name.isNullOrBlank() && logged[uuid] != name) {
@@ -158,6 +157,40 @@ class FamilySync(context: Context) {
             }
         }
     }
+
+    // Zlúčenia z času bez spárovaného telefónu (merge_log): druhý telefón dostane PersonMerge (návrh zlúčenia)
+    // namiesto návrhu presunu pre každú ručnú tvár zlúčenej osoby. Zlúčenú osobu, ktorú nepozná, recorder vynechá.
+    private fun catchUpMerges(recorder: OpRecorder, existing: Set<Long>) {
+        val logs = PeopleDatabase.getInstance(app).PeopleDao().getRecentMerges(Int.MAX_VALUE)
+            .sortedWith(compareBy({ it.createdAt }, { it.id }))
+            .map { it.fromPersonId to it.toPersonId }
+        if (logs.isEmpty()) return
+        val merged = ownAliases().keys
+        SnapshotRules.missingMerges(logs, { it in existing }, { recorder.existingUuid(it) }, merged)
+            .forEach { (from, to) -> recorder.personsMerged(listOf(from), to) }
+    }
+
+    // osoby, ktoré druhému telefónu ohlásil iný telefón: vlastný PersonCreate, aby ich poznal aj nový telefón
+    private fun announceKnown(recorder: OpRecorder, localIds: List<Long>) {
+        val own = SnapshotRules.ownCreates(
+            family.opDao().getOpsOfType(deviceId(), OpType.PERSON_CREATE),
+            recorder.legacyWithheld(),
+        )
+        localIds.forEach { recorder.announce(it, own) }
+    }
+
+    // ručné priradenia, ktoré nový telefón dostane už z vlastného op-logu (snapshot ich nezapisuje znova)
+    private fun assignedInLog(recorder: OpRecorder): Map<FaceRef, String> {
+        val self = deviceId()
+        val ops = family.opDao().getOpsOfType(self, OpType.ASSIGN_FACE) +
+            family.opDao().getOpsOfType(self, OpType.UNASSIGN_FACE)
+        return SnapshotRules.assignedInLog(ops, recorder.legacyWithheld(), ownAliases())
+    }
+
+    // vlastné zlúčenia: fromUuid → toUuid
+    private fun ownAliases(): Map<String, String> = family.opDao().getOpsOfType(deviceId(), OpType.PERSON_MERGE)
+        .mapNotNull { OpCodec.decode(it.type, it.payloadJson) as? PersonMerge }
+        .associate { it.fromUuid to it.toUuid }
 
     // Obsahové kľúče fotiek s tvárami (lenivo: len keď čaká operácia s tvárou; neskôr sa vráti z cache).
     // Ľahký telefón knižnicu neprechádza pri každom príjme: najviac raz za KEY_PASS_INTERVAL_MS (force = obnova
