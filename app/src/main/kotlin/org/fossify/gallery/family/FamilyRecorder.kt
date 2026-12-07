@@ -222,22 +222,17 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
     // premenovanie skupiny odíde len vtedy, keď ju druhý telefón môže poznať (má zverejneného člena)
     fun groupRenamed(oldName: String, newName: String) {
         if (oldName == newName) return
-        meta.get(removedKey(oldName))?.let {
-            meta.put(MetaEntity(removedKey(newName), it))
-            meta.delete(removedKey(oldName))
-        }
+        moveRemovedMembers(meta, oldName, newName)
         val group = extras.getGroups().firstOrNull { it.name == newName } ?: return
         if (extras.getMembers(group.id).none { publishedExisting(it) != null }) return
         append(GroupRename(oldName, newName))
     }
 
-    // Kto v skupine bol (podľa GroupSet tu aj z druhého telefónu) a teraz nie je: prijatý GroupSet ho späť
-    // nepridá (LocalFamilyState.removedFromGroup). Opätovne pridaný člen zo zoznamu vypadne.
+    // Kto v skupine bol (podľa vlastných GroupSet a aplikovaných z druhého telefónu) a teraz nie je: prijatý
+    // GroupSet ho späť nepridá (LocalFamilyState.removedFromGroup). Opätovne pridaný člen zo zoznamu vypadne.
     private fun trackRemovedMembers(groupName: String, members: List<Long>) {
-        val known = family.opDao().getAllOpsOfType(OpType.GROUP_SET)
-            .mapNotNull { OpCodec.decode(it.type, it.payloadJson) as? GroupSet }
-            .filter { it.name == groupName }
-            .flatMapTo(HashSet()) { it.memberUuids }
+        val ops = family.opDao().getAllOpsOfType(OpType.GROUP_SET)
+        val known = PublishRules.knownMembers(ops, groupName, meta.deviceId())
         val current = members.mapNotNullTo(HashSet()) { existingUuid(it) }
         val before = PublishRules.decodeSet(meta.get(removedKey(groupName)))
         val removed = PublishRules.removedMembers(known, current, before)
@@ -256,6 +251,15 @@ class OpRecorder(context: Context, private val clock: () -> Long = System::curre
 
         // kľúč v tabuľke meta: rodinné UUID lokálne odobratých členov skupiny
         fun removedKey(groupName: String) = "$GROUP_REMOVED_PREFIX$groupName"
+
+        // premenovaná skupina (tu aj z druhého telefónu) si zoznam odobratých členov nesie pod novým názvom
+        fun moveRemovedMembers(meta: MetaDao, oldName: String, newName: String) {
+            if (oldName == newName) return
+            meta.get(removedKey(oldName))?.let {
+                meta.put(MetaEntity(removedKey(newName), it))
+                meta.delete(removedKey(oldName))
+            }
+        }
     }
 }
 

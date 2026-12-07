@@ -48,6 +48,49 @@ class PublishRulesTest {
         assertEquals(emptySet<String>(), back)
     }
 
+    // Kontrola 0.68 (nález 15): členovia z odloženého (neaplikovaného) GroupSet druhého telefónu tu v skupine
+    // nikdy neboli, takže sa pri lokálnej zmene skupiny nesmú zapísať ako odobratí
+    @Test
+    fun deferredGroupSetFromOtherPhoneDoesNotCountAsMembership() {
+        fun set(id: String, device: String, applied: Long?, vararg members: String) = OpEntity(
+            id, device, 1, OpType.GROUP_SET, OpCodec.encode(GroupSet("Rodina", members.toList())), applied,
+        )
+        val ops = listOf(
+            set("o1", "ja", 5, "lukas", "jano"),
+            set("o2", "poco", 6, "maria"),
+            set("o3", "poco", null, "rodicia", "ema"), // čaká na návrh „rovnaké meno“ (Ema)
+            OpEntity("o4", "poco", 2, OpType.GROUP_SET, OpCodec.encode(GroupSet("Iná", listOf("x"))), 7),
+        )
+        val known = PublishRules.knownMembers(ops, "Rodina", "ja")
+        assertEquals(setOf("lukas", "jano", "maria"), known)
+        // Lukáš upraví svoju „Rodinu“ (Jano preč): rodičia z čakajúceho GroupSet sa neskôr pridajú
+        assertEquals(setOf("jano", "maria"), PublishRules.removedMembers(known, setOf("lukas"), emptySet()))
+    }
+
+    // Kontrola 0.68 (nález 19): premenovanie skupiny (aj z druhého telefónu) prenesie odobratých členov
+    @Test
+    fun renamedGroupKeepsRemovedMembers() {
+        val meta = object : MetaDao() {
+            val values = HashMap<String, String>()
+            override fun get(key: String): String? = values[key]
+            override fun put(meta: MetaEntity) {
+                values[meta.key] = meta.value
+            }
+
+            override fun delete(key: String) {
+                values.remove(key)
+            }
+        }
+        meta.put(MetaEntity(OpRecorder.removedKey("Rodina"), "jano"))
+        OpRecorder.moveRemovedMembers(meta, "Rodina", "Rodina Novákovci")
+        assertNull(meta.get(OpRecorder.removedKey("Rodina")))
+        assertEquals(setOf("jano"), PublishRules.decodeSet(meta.get(OpRecorder.removedKey("Rodina Novákovci"))))
+        // rovnaký názov ani skupina bez odobratých nič nemenia
+        OpRecorder.moveRemovedMembers(meta, "Rodina Novákovci", "Rodina Novákovci")
+        OpRecorder.moveRemovedMembers(meta, "Priatelia", "Kamaráti")
+        assertEquals(mapOf(OpRecorder.removedKey("Rodina Novákovci") to "jano"), meta.values)
+    }
+
     @Test
     fun setEncodingRoundTrip() {
         val set = setOf("b-uuid", "a-uuid")

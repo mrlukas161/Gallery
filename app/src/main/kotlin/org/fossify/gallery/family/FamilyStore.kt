@@ -59,13 +59,17 @@ class FamilyStore(context: Context) {
         return true
     }
 
-    // Nový telefón: operácie odložené pri zrušení starého prepojenia s ním sa vrátia a Ľudia sa zverejnia znova
-    // (snapshot na pozadí s priebehom, nie v obsluhe požiadavky) — inak by nový telefón nedostal zmeny z času,
-    // keď nebol spárovaný žiadny telefón a recorder nič nezapisoval.
+    // Nový telefón: operácie (a návrhy) odložené pri zrušení starého prepojenia s ním sa vrátia a Ľudia sa
+    // zverejnia znova (snapshot na pozadí s priebehom, nie v obsluhe požiadavky) — inak by nový telefón nedostal
+    // zmeny z času, keď nebol spárovaný žiadny telefón a recorder nič nezapisoval.
     @Suppress("TooGenericExceptionCaught")
     private fun afterNewPairing(peerId: String) {
         try {
             db.opDao().unparkFromDevice(peerId)
+            // aj návrhy „rovnaké meno“ a „zlúčiť“ uzavreté pri zrušení prepojenia (ich operácie sú už aplikované)
+            val proposals = db.proposalDao()
+            ProposalRules.reopenAfterPairing(proposals.getProposals(ProposalEntity.STATE_DISMISSED), peerId)
+                .forEach { proposals.setProposalState(it, ProposalEntity.STATE_OPEN) }
             FamilySync(appContext).resetSnapshot()
             FamilySnapshot.start(appContext)
         } catch (e: RuntimeException) {
