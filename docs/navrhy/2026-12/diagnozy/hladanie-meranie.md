@@ -28,6 +28,21 @@ COCO val (80 kategórií + 8 fráz, 3000 fotiek). Čísla sú mAP pri slovenskom
    pravidlo (prah + doplnenie najlepších pod prahom ako „menej isté") sa určí z dát – pozri `prah-068.md`.
 6. Dopyt bez diakritiky sa musí preložiť rovnako ako s diakritikou (kľúče slovníka bez diakritiky).
 
+## Meranie nového slovníka (po kroku 1 línie hľadania) a pravidlo zobrazenia — doplnené 7. 12. 2026, 20:35
+Podrobnosti: `diagnozy/hladanie-slovnik-meranie.md`, skripty a doplnky v `meranie/slovnik068/`.
+- Nový slovník (3 198 riadkov) + stemmer: predmety **0,149 → 0,838** (= anglický strop), skloňované tvary
+  **0,027 → 0,826**, scény 0,334 → 0,523, bez diakritiky rovnako. Výhrada: základné tvary testovacích dopytov
+  boli pri písaní slovníka známe; nezávislejšie sú skloňované tvary a 523 bežných slov (9 nepreložených).
+- Tým je rozhodnuté: **pre 0.68 slovník, nie viacjazyčný textový model ako predvolený** (0,84 vs 0,41).
+- Krok 3 línie (`zadania/hladanie-3.md`): 116 doplnkov, kľúče s diakritikou (šteňa ≠ stena), 2. pád mn. č.
+  s vloženým -ie- (slúchadiel, špagiet, oviec), `papier → paper`.
+- **Pravidlo zobrazenia** (anglický model): isté = skóre ≥ 0,28; ak je ich menej než 12, doplniť do 12 so skóre
+  ≥ 0,25 pod „Menej isté"; prvá dávka najviac 40; ďalšie zhody (≥ 0,23) cez „Zobraziť ďalšie (N)" po 40.
+  Zmerané na 3 000 fotkách: úplnosť 0,43, presnosť 0,73, pri hľadaní veci, ktorá v knižnici nie je, 9 fotiek
+  namiesto 38. Strop prvej dávky výsledok takmer neovplyvňuje (doplnkové meranie `strop.py`), preto ostáva 40 a
+  úplnosť pri bežných veciach rieši „Zobraziť ďalšie". Z-skóre ani relatívny prah nie sú lepšie.
+- Viacjazyčný model má inú mierku skóre a prahy preň zmerané nie sú → tam ostáva dnešné správanie.
+
 ## Rozhodnutie pre 0.69 (nový model)
 - Cieľ: **SigLIP 2 B/16-224 viacjazyčný** (immich-app/ViT-B-16-SigLIP2__webli, revízia 5f3fc291) ako model
   hľadania. Slovenčinu vie priamo, slovník netreba. Predmety 0,91, scény 0,60. „Mikroskop" je na 1. mieste

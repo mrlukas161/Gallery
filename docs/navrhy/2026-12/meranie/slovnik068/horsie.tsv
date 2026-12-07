@@ -1,0 +1,59 @@
+rozdiel_AP	sada	druh	dopyt	text_novy	AP_novy	text_en	AP_en	text_s_doplnkami	AP_s_doplnkami	nezname
+-0.986	caltech	tvar_bez_diakritiky	sluchadiel	sluchadiel	0.003	headphones	0.989	headphones	0.989	sluchadiel
+-0.986	caltech	tvar	slúchadiel	sluchadiel	0.003	headphones	0.989	headphones	0.989	slúchadiel
+-0.874	caltech	tvar_bez_diakritiky	spagiet	spagiet	0.008	spaghetti	0.882	spaghetti	0.882	spagiet
+-0.874	caltech	tvar	špagiet	spagiet	0.008	spaghetti	0.882	spaghetti	0.882	špagiet
+-0.824	coco	tvar	oviec	oviec	0.009	sheep	0.834	sheep	0.834	oviec
+-0.824	coco	tvar_bez_diakritiky	oviec	oviec	0.009	sheep	0.834	sheep	0.834	oviec
+-0.158	caltech	tvar_bez_diakritiky	v chladnicke	in refrigerator	0.686	refrigerator	0.844	in refrigerator	0.686	
+-0.158	caltech	tvar	v chladničke	in refrigerator	0.686	refrigerator	0.844	in refrigerator	0.686	
+-0.119	coco	tvar_bez_diakritiky	v chladnicke	in refrigerator	0.369	refrigerator	0.488	in refrigerator	0.369	
+-0.119	coco	tvar	v chladničke	in refrigerator	0.369	refrigerator	0.488	in refrigerator	0.369	
+-0.096	coco	tvar_bez_diakritiky	so sarkanom	with kite	0.715	kite	0.811	with kite	0.715	
+-0.096	coco	tvar	so šarkanom	with kite	0.715	kite	0.811	with kite	0.715	
+-0.081	caltech	tvar_bez_diakritiky	na klavesnici	on keyboard	0.671	computer keyboard	0.753	on keyboard	0.671	
+-0.081	caltech	tvar	na klávesnici	on keyboard	0.671	computer keyboard	0.753	on keyboard	0.671	
+-0.080	coco	tvar	v autobuse	in bus	0.669	bus	0.748	in bus	0.669	
+-0.080	coco	tvar_bez_diakritiky	v autobuse	in bus	0.669	bus	0.748	in bus	0.669	
+-0.069	coco	tvar	so psom	with dog	0.664	dog	0.733	with dog	0.664	
+-0.069	coco	tvar_bez_diakritiky	so psom	with dog	0.664	dog	0.733	with dog	0.664	
+-0.061	coco	tvar	kone	horses	0.710	horse	0.771	horses	0.710	
+-0.061	coco	tvar_bez_diakritiky	kone	horses	0.710	horse	0.771	horses	0.710	
+-0.056	coco	bez_diakritiky	gauc	sofa	0.445	couch	0.501	sofa	0.445	
+-0.056	coco	diakritika	gauč	sofa	0.445	couch	0.501	sofa	0.445	
+-0.050	coco	tvar	deti s loptou	children with ball	0.145	child with a ball	0.195	children with ball	0.145	
+-0.050	coco	tvar_bez_diakritiky	deti s loptou	children with ball	0.145	child with a ball	0.195	children with ball	0.145	
+-0.040	coco	tvar_bez_diakritiky	na gauci	on sofa	0.461	couch	0.501	on sofa	0.461	
+-0.040	coco	tvar	na gauči	on sofa	0.461	couch	0.501	on sofa	0.461	
+-0.037	caltech	tvar	v mikrovlnke	in microwave oven	0.890	microwave oven	0.926	in microwave oven	0.890	
+-0.037	caltech	tvar_bez_diakritiky	v mikrovlnke	in microwave oven	0.890	microwave oven	0.926	in microwave oven	0.890	
+-0.035	coco	tvar	s mobilom	with mobile phone	0.340	cell phone	0.376	with mobile phone	0.340	
+-0.035	coco	tvar_bez_diakritiky	s mobilom	with mobile phone	0.340	cell phone	0.376	with mobile phone	0.340	
+-0.033	coco	bez_diakritiky	mobil	mobile phone	0.343	cell phone	0.376	mobile phone	0.343	
+-0.033	coco	diakritika	mobil	mobile phone	0.343	cell phone	0.376	mobile phone	0.343	
+-0.032	caltech	tvar	v hojdacej sieti	in hammock	0.927	hammock	0.959	in hammock	0.927	
+-0.032	caltech	tvar_bez_diakritiky	v hojdacej sieti	in hammock	0.927	hammock	0.959	in hammock	0.927	
+-0.028	coco	tvar	v mikrovlnke	in microwave oven	0.258	microwave	0.285	in microwave oven	0.258	
+-0.028	coco	tvar_bez_diakritiky	v mikrovlnke	in microwave oven	0.258	microwave	0.285	in microwave oven	0.258	
+-0.025	caltech	tvar	pod palmou	under palm tree	0.949	palm tree	0.975	under palm tree	0.949	
+-0.025	caltech	tvar_bez_diakritiky	pod palmou	under palm tree	0.949	palm tree	0.975	under palm tree	0.949	
+-0.020	caltech	tvar_bez_diakritiky	pri majaku	near lighthouse	0.931	lighthouse	0.950	near lighthouse	0.931	
+-0.020	caltech	tvar	pri majáku	near lighthouse	0.931	lighthouse	0.950	near lighthouse	0.931	
+-0.018	coco	bez_diakritiky	bicykel pri lavicke	bicycle near bench	0.158	bicycle next to a bench	0.176	bicycle near bench	0.158	
+-0.018	coco	diakritika	bicykel pri lavičke	bicycle near bench	0.158	bicycle next to a bench	0.176	bicycle near bench	0.158	
+-0.017	coco	bez_diakritiky	vlak na stanici	train on station	0.910	train at the station	0.926	train on station	0.910	
+-0.017	coco	diakritika	vlak na stanici	train on station	0.910	train at the station	0.926	train on station	0.910	
+-0.016	coco	bez_diakritiky	pizza na stole	pizza on table	0.561	pizza on the table	0.577	pizza on table	0.561	
+-0.016	coco	diakritika	pizza na stole	pizza on table	0.561	pizza on the table	0.577	pizza on table	0.561	
+-0.015	coco	tvar_bez_diakritiky	psy na plazi	dogs on beach	0.315	dog on the beach	0.329	dogs on beach	0.315	
+-0.015	coco	tvar	psy na pláži	dogs on beach	0.315	dog on the beach	0.329	dogs on beach	0.315	
+-0.013	coco	tvar	na lodi	on boat	0.648	boat	0.661	on boat	0.648	
+-0.013	coco	tvar_bez_diakritiky	na lodi	on boat	0.648	boat	0.661	on boat	0.648	
+-0.013	caltech	tvar	s baterkou	with flashlight	0.516	flashlight	0.529	with flashlight	0.516	
+-0.013	caltech	tvar_bez_diakritiky	s baterkou	with flashlight	0.516	flashlight	0.529	with flashlight	0.516	
+-0.013	coco	tvar_bez_diakritiky	na stolicke	on chair	0.209	chair	0.222	on chair	0.209	
+-0.013	coco	tvar	na stoličke	on chair	0.209	chair	0.222	on chair	0.209	
+-0.011	coco	tvar_bez_diakritiky	s mackou	with cat	0.885	cat	0.896	with cat	0.885	
+-0.011	coco	tvar	s mačkou	with cat	0.885	cat	0.896	with cat	0.885	
+-0.011	coco	tvar	na bicykli	on bicycle	0.447	bicycle	0.457	on bicycle	0.447	
+-0.011	coco	tvar_bez_diakritiky	na bicykli	on bicycle	0.447	bicycle	0.457	on bicycle	0.447	
