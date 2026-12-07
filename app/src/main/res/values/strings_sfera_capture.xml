@@ -4,8 +4,11 @@
     <string name="sfera_c_menu_capture">Guľová fotka 360° (Sféra)</string>
     <string name="sfera_c_close">Zavrieť</string>
     <string name="sfera_c_counter">%1$d / %2$d</string>
-    <string name="sfera_c_lens_wide">Široký</string>
-    <string name="sfera_c_lens_main">Hlavný</string>
+    <string name="sfera_c_density_standard">Štandard</string>
+    <string name="sfera_c_density_detailed">Detailná</string>
+    <string name="sfera_c_plan">%1$d bodov · asi %2$d min</string>
+    <string name="sfera_c_plan_long">%1$d bodov · asi %2$d min · dlhé snímanie</string>
+    <string name="sfera_c_lens_failed">Objektív sa nepodarilo nastaviť</string>
     <string name="sfera_c_lock_exposure">Zamknúť expozíciu</string>
     <string name="sfera_c_undo">Späť o záber</string>
     <string name="sfera_c_done">Hotovo</string>

@@ -1,0 +1,189 @@
+package org.fossify.gallery.sphere
+
+import org.fossify.gallery.spherecore.PanoFrame
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.tan
+
+class SphereLensesTest {
+    // Xiaomi 15 (približne): logická zadná kamera „0" a fyzické 14 mm / 23 mm / 60 mm ekvivalent
+    private val main = CamSpec("2", 6.9, 9.8, 7.35)
+    private val uw = CamSpec("3", 2.2, 5.6, 4.2)
+    private val tele = CamSpec("4", 10.3, 5.6, 4.2)
+    private val logical = CamSpec("0", 2.2, 9.8, 7.35, logical = true) // prvé ohnisko patrí ultraširokému
+    private val cams = listOf(logical, main, uw, tele)
+    private val mainFov = main.fov!!
+
+    @Test
+    fun baseFovPrefersActivePhysicalCamera() {
+        val b = SphereLenses.resolveBase("2", 6.9, logical, cams)
+        assertEquals(SphereLenses.SOURCE_ACTIVE, b.source)
+        assertEquals(mainFov, b.fov)
+    }
+
+    @Test
+    fun baseFovFromResultFocalUsesMatchingSensor() {
+        // bez ID aktívnej kamery: ohnisko z výsledku snímania, snímač fyzickej kamery s rovnakým ohniskom
+        val b = SphereLenses.resolveBase(null, 6.92, logical, cams)
+        assertEquals(SphereLenses.SOURCE_RESULT, b.source)
+        assertEquals(LensFov.fromSensor(6.92, 9.8, 7.35), b.fov)
+        // neznáma fyzická kamera: snímač logickej
+        val c = SphereLenses.resolveBase("99", 6.9, logical, listOf(logical))
+        assertEquals(SphereLenses.SOURCE_RESULT, c.source)
+        assertEquals(LensFov.fromSensor(6.9, 9.8, 7.35), c.fov)
+    }
+
+    @Test
+    fun baseFovFallsBackToCharacteristicsThenAssumed() {
+        val b = SphereLenses.resolveBase(null, null, logical, cams)
+        assertEquals(SphereLenses.SOURCE_CHARACTERISTICS, b.source)
+        assertEquals(logical.fov, b.fov)
+        val a = SphereLenses.resolveBase(null, null, null, emptyList())
+        assertEquals(SphereLenses.SOURCE_ASSUMED, a.source)
+        assertEquals(LensFov.ASSUMED, a.fov)
+    }
+
+    @Test
+    fun chipsForFullPhone() {
+        val chips = SphereLenses.chips(0.6, 60.0, mainFov, cams)
+        assertEquals(listOf("uw", "1x", "2x", "tele"), chips.map { it.key })
+        assertEquals(listOf("0,6×", "1×", "2×"), chips.take(3).map { it.label })
+        val t = chips.last()
+        val ratio = tan(Math.toRadians(mainFov.hDeg / 2)) / tan(Math.toRadians(tele.fov!!.hDeg / 2))
+        assertEquals(ratio, t.zoom, 1e-9)
+        assertEquals(SphereLenses.label(ratio), t.label)
+        assertTrue(t.zoom >= SphereLenses.TELE_MIN_RATIO)
+        // zorné pole čipu = zorné pole pri 1× zmenšené priblížením
+        for (c in chips) assertEquals(LensFov.withZoom(mainFov, c.zoom), c.fov)
+        assertTrue(chips[0].fov.hDeg > chips[1].fov.hDeg && chips[1].fov.hDeg > chips[2].fov.hDeg)
+    }
+
+    @Test
+    fun chipsOnlyForWhatPhoneHas() {
+        // bez ultraširokého a bez priblíženia: len 1×
+        assertEquals(listOf("1x"), SphereLenses.chips(1.0, 1.0, mainFov, cams).map { it.key })
+        // 2× výrezom, ale tele nie je (alebo maxZoom < 3)
+        assertEquals(listOf("1x", "2x"), SphereLenses.chips(1.0, 8.0, mainFov, listOf(logical, main)).map { it.key })
+        assertEquals(listOf("1x", "2x"), SphereLenses.chips(1.0, 2.5, mainFov, cams).map { it.key })
+        // zoom 0,96 ešte nie je ultraširoký
+        assertFalse(SphereLenses.chips(0.96, 1.0, mainFov, cams).any { it.key == SphereLenses.KEY_UW })
+        // „tele" kratšie než 2,2× hlavného sa neponúkne
+        val shortTele = CamSpec("5", 13.0, 9.8, 7.35)
+        assertNull(SphereLenses.teleRatio(mainFov, listOf(main, shortTele)))
+        // logická kamera sa za tele nepovažuje
+        assertNull(SphereLenses.teleRatio(mainFov, listOf(CamSpec("6", 20.0, 9.8, 7.35, logical = true))))
+    }
+
+    @Test
+    fun pickDefaultsToMainLens() {
+        val chips = SphereLenses.chips(0.6, 10.0, mainFov, cams)
+        assertEquals("1x", SphereLenses.pick(chips, null).key)
+        assertEquals("uw", SphereLenses.pick(chips, "uw").key)
+        val noUw = SphereLenses.chips(1.0, 1.0, mainFov, cams)
+        assertEquals("1x", SphereLenses.pick(noUw, "uw").key) // zapamätaný objektív telefón nemá
+    }
+
+    @Test
+    fun labelsAndEstimate() {
+        assertEquals("0,6×", SphereLenses.label(0.6))
+        assertEquals("0,5×", SphereLenses.label(0.5))
+        assertEquals("1×", SphereLenses.label(1.0))
+        assertEquals("2,6×", SphereLenses.label(2.61))
+        assertEquals("3×", SphereLenses.label(2.98))
+        assertEquals(2, SphereLenses.estimateMinutes(35))
+        assertEquals(1, SphereLenses.estimateMinutes(5))
+        assertTrue(SphereLenses.estimateMinutes(104) >= 5)
+    }
+
+    // ---- CameraGate (B2) ----
+
+    @Test
+    fun gateBlocksUntilZoomConfirmed() {
+        val g = CameraGate()
+        val t = g.requestZoom(0.6)
+        assertFalse(g.ready)
+        g.zoomResult(t, ok = false)
+        assertFalse(g.ready)
+        val t2 = g.requestZoom(0.6)
+        g.zoomResult(t, ok = true) // staršia požiadavka sa ignoruje
+        assertFalse(g.ready)
+        g.zoomResult(t2, ok = true)
+        assertTrue(g.ready)
+    }
+
+    @Test
+    fun gateReappliesZoomAfterReopen() {
+        val g = CameraGate()
+        g.zoomResult(g.requestZoom(0.6), ok = true)
+        assertTrue(g.ready)
+        // návrat z pozadia: CameraX zoom vynulovala, kamera sa znova otvorila
+        val t = g.cameraOpened(exposureLocked = true)
+        assertFalse(g.ready)
+        assertEquals(0.6, g.zoom, 0.0)
+        g.zoomResult(t, ok = true)
+        assertFalse("expozícia ešte nie je znova zamknutá", g.ready)
+        g.relocked()
+        assertTrue(g.ready)
+        // bez zámku expozície stačí potvrdený zoom
+        g.zoomResult(g.cameraOpened(exposureLocked = false), ok = true)
+        assertTrue(g.ready)
+    }
+
+    @Test
+    fun gateNoticesZoomResetBehindItsBack() {
+        val g = CameraGate()
+        assertNull(g.zoomObserved(1.0)) // nič potvrdené, čaká sa
+        g.zoomResult(g.requestZoom(0.6), ok = true)
+        assertNull(g.zoomObserved(0.6))
+        val t = g.zoomObserved(1.0)
+        assertTrue(t != null && g.isCurrent(t))
+        assertFalse(g.ready)
+        assertEquals(0.6, g.zoom, 0.0)
+    }
+
+    // ---- miniatúry (B8) ----
+
+    private val world = PanoFrame(
+        doubleArrayOf(0.0, 1.0, 0.0), doubleArrayOf(1.0, 0.0, 0.0), doubleArrayOf(0.0, 0.0, 1.0)
+    )
+    private val view = SphereProjection.ViewRect(
+        PanoFrame.cameraLookingAt(world, 0.0, 0.0), 58.9, 73.9, 0.0, 0.0, 1080.0, 1440.0
+    )
+
+    @Test
+    fun thumbFullyInFrontIsOneTile() {
+        val r = PanoFrame.cameraLookingAt(world, 20.0, 0.0)
+        val tiles = SphereProjection.thumbTiles(view, r, 58.9, 73.9)
+        assertEquals(1, tiles.size)
+        val out = DoubleArray(3)
+        // ľavý horný roh dlaždice = ľavý horný roh záberu
+        val tx = tan(Math.toRadians(58.9 / 2))
+        val ty = tan(Math.toRadians(73.9 / 2))
+        val w = r.mul(doubleArrayOf(-tx, -ty, 1.0))
+        val n = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2])
+        val d = doubleArrayOf(w[0] / n, w[1] / n, w[2] / n)
+        SphereProjection.project(view.rCw, d, 58.9, 73.9, 0.0, 0.0, 1080.0, 1440.0, out)
+        assertEquals(out[0], tiles[0][SphereProjection.SRC_SIZE].toDouble(), 0.5)
+        assertEquals(out[1], tiles[0][SphereProjection.SRC_SIZE + 1].toDouble(), 0.5)
+        assertEquals(0f, tiles[0][0])
+        assertEquals(1f, tiles[0][4])
+    }
+
+    @Test
+    fun thumbPartlyBehindCameraKeepsVisibleTiles() {
+        // ultraširoký záber otočený o 80°: jeho pravý okraj je za kamerou, ľavá časť je v obraze
+        val r = PanoFrame.cameraLookingAt(world, 80.0, 0.0)
+        val tiles = SphereProjection.thumbTiles(view, r, 85.7, 102.1)
+        val all = SphereProjection.THUMB_TILES * SphereProjection.THUMB_TILES
+        assertTrue("dlaždíc ${tiles.size}", tiles.isNotEmpty() && tiles.size < all)
+        for (t in tiles) for (v in t) assertTrue(v.isFinite())
+        // viditeľná je ľavá časť záberu (u od 0)
+        assertEquals(0f, tiles.minOf { it[0] })
+        // úplne za kamerou: nič
+        val behind = PanoFrame.cameraLookingAt(world, 180.0, 0.0)
+        assertTrue(SphereProjection.thumbTiles(view, behind, 58.9, 73.9).isEmpty())
+    }
+}

@@ -76,6 +76,7 @@
                 android:src="@drawable/ic_sfera_more" />
         </LinearLayout>
 
+        <!-- objektívy (len tie, ktoré telefón má) a odhad počtu bodov a času -->
         <LinearLayout
             android:id="@+id/sphere_options"
             android:layout_width="match_parent"
@@ -86,14 +87,14 @@
             android:paddingEnd="12dp">
 
             <TextView
-                android:id="@+id/sphere_lens_wide"
+                android:id="@+id/sphere_lens_uw"
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
                 android:background="@drawable/ic_sfera_chip_bg"
                 android:gravity="center"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="@string/sfera_c_lens_wide"
+                android:minWidth="44dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
                 android:textSize="14sp"
                 android:visibility="gone" />
 
@@ -101,14 +102,89 @@
                 android:id="@+id/sphere_lens_main"
                 android:layout_width="wrap_content"
                 android:layout_height="32dp"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:background="@drawable/ic_sfera_chip_bg"
                 android:gravity="center"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="@string/sfera_c_lens_main"
+                android:minWidth="44dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
                 android:textSize="14sp"
                 android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/sphere_lens_2x"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/ic_sfera_chip_bg"
+                android:gravity="center"
+                android:minWidth="44dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/sphere_lens_tele"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/ic_sfera_chip_bg"
+                android:gravity="center"
+                android:minWidth="44dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/sphere_plan_info"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:gravity="end"
+                android:maxLines="2"
+                android:textColor="@android:color/white"
+                android:textSize="13sp"
+                android:visibility="invisible" />
+        </LinearLayout>
+
+        <!-- hustota bodov a zámok expozície -->
+        <LinearLayout
+            android:id="@+id/sphere_options_density"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp">
+
+            <TextView
+                android:id="@+id/sphere_density_standard"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:background="@drawable/ic_sfera_chip_bg"
+                android:gravity="center"
+                android:minWidth="44dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="@string/sfera_c_density_standard"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/sphere_density_detailed"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/ic_sfera_chip_bg"
+                android:gravity="center"
+                android:minWidth="44dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="@string/sfera_c_density_detailed"
+                android:textSize="14sp" />
 
             <View
                 android:layout_width="0dp"

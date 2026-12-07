@@ -158,42 +158,41 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
         canvas.drawPath(horizonPath, horizonPaint)
     }
 
+    /**
+     * Pripnuté miniatúry nasnímaných záberov. Keď je časť záberu za kamerou, kreslia sa len viditeľné dlaždice
+     * ([SphereProjection.thumbTiles]), takže miniatúra nezmizne celá.
+     */
     private fun drawThumbs(canvas: Canvas) {
+        val view = SphereProjection.ViewRect(
+            rCw, hFov, vFov,
+            rect.left.toDouble(), rect.top.toDouble(), rect.width().toDouble(), rect.height().toDouble()
+        )
         for (t in thumbs) {
-            val tx = Math.tan(Math.toRadians(t.hFov / 2))
-            val ty = Math.tan(Math.toRadians(t.vFov / 2))
-            // rohy záberu v súradniciach jeho kamery: vľavo hore, vpravo hore, vpravo dole, vľavo dole
-            val cs = arrayOf(
-                doubleArrayOf(-tx, -ty, 1.0), doubleArrayOf(tx, -ty, 1.0),
-                doubleArrayOf(tx, ty, 1.0), doubleArrayOf(-tx, ty, 1.0),
-            )
-            var ok = true
-            var minX = Float.MAX_VALUE
-            var maxX = -Float.MAX_VALUE
-            var minY = Float.MAX_VALUE
-            var maxY = -Float.MAX_VALUE
-            for (k in 0..3) {
-                val w = t.rCw.mul(cs[k]) // smer vo svete (nenormalizovaný)
-                val len = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2])
-                val d = doubleArrayOf(w[0] / len, w[1] / len, w[2] / len)
-                val c = rCw.mulT(d)
-                if (c[2] <= 0.1) {
-                    ok = false
-                    break
-                }
-                proj(d)
-                dst[k * 2] = out[0].toFloat()
-                dst[k * 2 + 1] = out[1].toFloat()
-                minX = min(minX, dst[k * 2]); maxX = max(maxX, dst[k * 2])
-                minY = min(minY, dst[k * 2 + 1]); maxY = max(maxY, dst[k * 2 + 1])
-            }
-            if (!ok) continue
-            if (maxX < 0 || minX > width || maxY < 0 || minY > height) continue
             val bw = t.bmp.width.toFloat()
             val bh = t.bmp.height.toFloat()
-            src[0] = 0f; src[1] = 0f; src[2] = bw; src[3] = 0f; src[4] = bw; src[5] = bh; src[6] = 0f; src[7] = bh
-            if (matrix.setPolyToPoly(src, 0, dst, 0, 4)) canvas.drawBitmap(t.bmp, matrix, thumbPaint)
+            for (tile in SphereProjection.thumbTiles(view, t.rCw, t.hFov, t.vFov)) {
+                if (offScreen(tile)) continue
+                for (k in 0 until SphereProjection.SRC_SIZE step 2) {
+                    src[k] = tile[k] * bw
+                    src[k + 1] = tile[k + 1] * bh
+                }
+                tile.copyInto(dst, 0, SphereProjection.SRC_SIZE, SphereProjection.TILE_SIZE)
+                if (matrix.setPolyToPoly(src, 0, dst, 0, 4)) canvas.drawBitmap(t.bmp, matrix, thumbPaint)
+            }
         }
+    }
+
+    /** Dlaždica celá mimo obrazovky. */
+    private fun offScreen(tile: FloatArray): Boolean {
+        var minX = Float.MAX_VALUE
+        var maxX = -Float.MAX_VALUE
+        var minY = Float.MAX_VALUE
+        var maxY = -Float.MAX_VALUE
+        for (k in SphereProjection.SRC_SIZE until SphereProjection.TILE_SIZE step 2) {
+            minX = min(minX, tile[k]); maxX = max(maxX, tile[k])
+            minY = min(minY, tile[k + 1]); maxY = max(maxY, tile[k + 1])
+        }
+        return maxX < 0 || minX > width || maxY < 0 || minY > height
     }
 
     private fun drawTargets(canvas: Canvas, g: CaptureGuide, st: GuideState?, now: Long, cx: Float, cy: Float) {

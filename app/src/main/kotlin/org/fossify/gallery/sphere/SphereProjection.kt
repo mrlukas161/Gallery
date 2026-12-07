@@ -2,6 +2,7 @@ package org.fossify.gallery.sphere
 
 import org.fossify.gallery.spherecore.Mat3
 import kotlin.math.atan
+import kotlin.math.sqrt
 import kotlin.math.tan
 
 /** Premietanie svetových smerov do náhľadu (dierková kamera so zorným poľom aktuálneho objektívu). */
@@ -26,6 +27,66 @@ object SphereProjection {
         out[1] = top + height / 2 + c[1] / c[2] * fy
         return true
     }
+
+    /** Roh miniatúry sa kreslí, len ak je jasne pred kamerou. */
+    const val MIN_THUMB_Z = 0.1
+
+    /** Na koľko dlaždíc (v každom smere) sa miniatúra rozdelí, keď je časť za kamerou. */
+    const val THUMB_TILES = 6
+
+    /** Cieľ dlaždice: rám náhľadu (vľavo, hore, šírka, výška) a jeho natočenie a zorné pole. */
+    class ViewRect(
+        val rCw: Mat3, val hFovDeg: Double, val vFovDeg: Double,
+        val left: Double, val top: Double, val width: Double, val height: Double,
+    )
+
+    /**
+     * Miniatúra nasnímaného záberu (natočenie `rThumb`, zorné pole `thumbH`×`thumbV`) premietnutá do náhľadu.
+     * Ak sú pred kamerou všetky štyri rohy, vráti jednu dlaždicu (celý záber); inak záber rozdelí na
+     * [THUMB_TILES]² dlaždíc a vráti tie, ktorých rohy sú pred kamerou — miniatúra tak pri okraji nezmizne celá.
+     * Dlaždica = 16 čísel: zdroj (u, v v 0..1: vľavo hore, vpravo hore, vpravo dole, vľavo dole) a cieľ (x, y).
+     */
+    fun thumbTiles(view: ViewRect, rThumb: Mat3, thumbH: Double, thumbV: Double): List<FloatArray> {
+        val full = thumbGrid(view, rThumb, thumbH, thumbV, 1)
+        return if (full.size == 1) full else thumbGrid(view, rThumb, thumbH, thumbV, THUMB_TILES)
+    }
+
+    private fun thumbGrid(view: ViewRect, rThumb: Mat3, thumbH: Double, thumbV: Double, n: Int): List<FloatArray> {
+        val tx = tan(Math.toRadians(thumbH / 2))
+        val ty = tan(Math.toRadians(thumbV / 2))
+        val pts = arrayOfNulls<FloatArray>((n + 1) * (n + 1))
+        val o = DoubleArray(3)
+        for (j in 0..n) for (i in 0..n) {
+            val w = rThumb.mul(doubleArrayOf((2.0 * i / n - 1) * tx, (2.0 * j / n - 1) * ty, 1.0))
+            val len = sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2])
+            val d = doubleArrayOf(w[0] / len, w[1] / len, w[2] / len)
+            val ok = project(
+                view.rCw, d, view.hFovDeg, view.vFovDeg, view.left, view.top, view.width, view.height, o
+            ) && o[2] > MIN_THUMB_Z
+            if (ok) pts[j * (n + 1) + i] = floatArrayOf(o[0].toFloat(), o[1].toFloat())
+        }
+        val out = ArrayList<FloatArray>()
+        for (j in 0 until n) for (i in 0 until n) {
+            val row = j * (n + 1) + i
+            val corners = intArrayOf(row, row + 1, row + n + 2, row + n + 1)
+            if (corners.any { pts[it] == null }) continue
+            val u0 = i.toFloat() / n
+            val u1 = (i + 1).toFloat() / n
+            val v0 = j.toFloat() / n
+            val v1 = (j + 1).toFloat() / n
+            val tile = FloatArray(TILE_SIZE)
+            floatArrayOf(u0, v0, u1, v0, u1, v1, u0, v1).copyInto(tile)
+            for ((k, c) in corners.withIndex()) {
+                tile[SRC_SIZE + k * 2] = pts[c]!![0]
+                tile[SRC_SIZE + k * 2 + 1] = pts[c]!![1]
+            }
+            out.add(tile)
+        }
+        return out
+    }
+
+    const val SRC_SIZE = 8
+    const val TILE_SIZE = 16
 }
 
 /** Zorné pole objektívu pre obraz na výšku. */
