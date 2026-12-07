@@ -53,4 +53,24 @@ class PcCameraIdleTest {
         now += 1
         assertTrue(t.expired(false, 3))
     }
+
+    @Test
+    fun uspataObrazovkaOstaneUspataKymNepridePokracovat() {
+        val t = idle()
+        now += PcCameraIdle.IDLE_MS
+        assertTrue(t.expired(viewerWatching = false, shots = 0))
+        t.sleep()
+        assertTrue(t.sleeping)
+        // po odomknutí (onResume) sa nič nezapína: ani dlho po uspatí, ani pohľad z PC ju nezobudí
+        now += PcCameraIdle.IDLE_MS * 3
+        assertTrue(t.sleeping)
+        assertFalse(t.expired(viewerWatching = true, shots = 5))
+        assertTrue(t.sleeping)
+        // „Pokračovať“ = odznova
+        t.restart(shots = 5)
+        assertFalse(t.sleeping)
+        assertFalse(t.expired(viewerWatching = false, shots = 5))
+        now += PcCameraIdle.IDLE_MS
+        assertTrue(t.expired(viewerWatching = false, shots = 5))
+    }
 }

@@ -871,6 +871,11 @@ test("mazanie po dávkach: súčet, čiastočný výsledok", () => {
   out.error = "Failed to fetch"; out.unsure = true;
   assert.doesNotMatch(C.delSummary(out), /nezmazalo/);
   assert.match(C.delSummary(out), /spojenie vypadlo – zvyšných 500 súborov možno ešte nie je zmazaných, pozri Kôš/);
+  // Kôš vypnutý: dávka sa mohla zmazať natrvalo, „pozri Kôš“ by nebolo pravda
+  out.recycleBin = false;
+  assert.doesNotMatch(C.delSummary(out), /Kôš|nezmazalo/);
+  assert.match(C.delSummary(out), /^Zmazané: .*spojenie vypadlo – časť zo zvyšných 500 súborov sa možno natrvalo zmazala, obnov zoznam a skontroluj/);
+  out.recycleBin = true;
   assert.equal(C.delUnsure(new TypeError("Failed to fetch")), true);
   assert.equal(C.delUnsure({ status: 0, code: "network" }), true);
   assert.equal(C.delUnsure({ status: 500, message: "HTTP 500" }), false, "server odpovedal chybou – dávka sa nevykonala");

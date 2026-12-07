@@ -361,19 +361,21 @@ class MediaServer(
         "/api/zip" to { s, idleReq -> handleZip(s, idleReq) },
     )
 
-    // overená požiadavka = práca (nečinnosť servera); ping sa ráta len s ?active=1
-    private fun countIdle(session: IHTTPSession, uri: String, idleReq: IdleRequest) {
-        idleReq.authorized()
-        if (uri == "/api/ping" && Http.param(session, "active") == "1") idleReq.activePing()
+    // overí požiadavku a zapíše ju do nečinnosti: overená = práca; ping sa ráta len s ?active=1
+    private fun routeAuth(session: IHTTPSession, uri: String, idleReq: IdleRequest, isOpen: Boolean): Boolean {
+        val auth = !isOpen && authorized(session)
+        val active = uri == IdleRouting.PING_URI && Http.param(session, "active") == "1"
+        IdleRouting.onRouted(idleReq, isOpen, auth, uri, active)
+        return auth
     }
 
     private fun route(session: IHTTPSession, uri: String, idleReq: IdleRequest): Response = try {
         val open = openRoutes[uri]
+        val auth = routeAuth(session, uri, idleReq, open != null)
         when {
             open != null -> open(session, idleReq)
-            !authorized(session) -> Http.error(Status.FORBIDDEN, if (locked) "locked" else "forbidden")
+            !auth -> Http.error(Status.FORBIDDEN, if (locked) "locked" else "forbidden")
             else -> {
-                countIdle(session, uri, idleReq)
                 checkMutation(session)
                 routes[uri]?.invoke(session) ?: Http.error(Status.NOT_FOUND, "not_found")
             }
@@ -488,8 +490,8 @@ class MediaServer(
         val form = Http.readForm(session, MAX_FORM_BYTES)
         val bodyTok = form["token"]?.firstOrNull()
         val ok = !locked && (preAuth || (bodyTok != null && checkPin(session, bodyTok)))
+        IdleRouting.onZip(idleReq, ok)
         if (!ok) return Http.error(Status.FORBIDDEN, if (locked) "locked" else "forbidden")
-        idleReq.authorized()
         checkMutation(session)
         return when (val ids = ZipRequest.parseIds(form["ids"])) {
             is ZipRequest.Ids.Ok -> zip.handle(ids.ids, java.time.LocalDateTime.now())

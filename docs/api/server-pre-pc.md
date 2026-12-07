@@ -38,7 +38,7 @@ servera (Nastavenia, tlačidlo v notifikácii) alebo po zamknutí pre hádanie P
   nenuluje. Bežiaca požiadavka (dlhý ZIP) sa ráta ako práca a kým tečú bajty tela, posúva čas (raz za minútu);
   požiadavka bez toku bajtov dlhšie ako 3 h sa považuje za zaseknutú. PC program, ktorý chce server udržať,
   posiela `?active=1` len keď používateľ naozaj pracuje.
-- **Notifikácia:** na zamknutej obrazovke sa nezobrazí nič (`VISIBILITY_SECRET` na oznámení aj na kanáli) – PIN ani
+- **Notifikácia:** na zamknutej obrazovke sa nezobrazí nič (`VISIBILITY_SECRET` na oznámení servera; kanál ho nenastavuje, takže upozornenia bez PIN-u – pozastavený PIN, vypnutie, chyba – sa na zamknutej obrazovke ukážu) – PIN ani
   odkaz s tokenom tam nie sú; plný text s PIN-om je vidno až po odomknutí. Text oznámenia hovorí, že server sa vypne,
   keď ho zastavíš alebo keď 30 min nič nerobí.
 - Bez prihlásenia: `403 {"error":"forbidden"}`. Bez prihlásenia ide len `GET /` (stránka bez dát),
@@ -436,7 +436,7 @@ Neposielaj `Expect: 100-continue` (server ho nepozná a klient by zbytočne čak
 Živý obraz z fotoaparátu mobilu a fotenie z PC. Fotoaparát beží **len kým je v mobile otvorená obrazovka
 „Fotoaparát pre PC“** (Nastavenia → pod Serverom pre PC, alebo tlačidlo „Fotoaparát“ v notifikácii servera) a je
 v popredí; obrazovka nezhasne. Po **10 min** bez záberu, bez požiadavky z PC na živý obraz a bez ťuknutia sa obrazovka
-šetrne ukončí (kamera sa uvoľní, displej smie zhasnúť, appka vysvetlí a ponúkne „Pokračovať“); API vtedy vracia
+šetrne uspí (kamera sa uvoľní, displej smie zhasnúť, appka vysvetlí a ponúkne „Pokračovať“; vysvetlenie ostane aj po odomknutí displeja, kamera sa zapne až po „Pokračovať“); API vtedy vracia
 `409 camera_closed`. Keď z nej používateľ odíde alebo zhasne displej, kamera sa hneď uvoľní a API vráti
 `409 {"error":"camera_closed"}`. Nič nebeží na pozadí (preto netreba službu s typom `camera` z Androidu 14+).
 Prístup ako všade (lokálna sieť, PIN / cookie); `POST /api/camera/shot` je zmena → POST a kontrola `Origin`.

@@ -863,7 +863,11 @@ var GCore = (function () {
     var failed = Object.keys(r.failed || {}).length;
     var msg = (r.recycleBin ? "Presunuté do Koša: " : "Zmazané: ") + files(r.deleted.length) + " · " + fmtBytes(r.freedBytes) +
       (failed ? " · nepodarilo sa: " + failed : "");
-    if (r.error && r.unsure) msg += " · spojenie vypadlo – zvyšných " + files(r.left) + " možno ešte nie je zmazaných, pozri Kôš";
+    if (r.error && r.unsure) {
+      msg += r.recycleBin
+        ? " · spojenie vypadlo – zvyšných " + files(r.left) + " možno ešte nie je zmazaných, pozri Kôš"
+        : " · spojenie vypadlo – časť zo zvyšných " + files(r.left) + " sa možno natrvalo zmazala, obnov zoznam a skontroluj";
+    }
     else if (r.error) msg += " · zvyšných " + files(r.left) + " sa nezmazalo (" + r.error + ") – skús znova";
     return msg;
   }

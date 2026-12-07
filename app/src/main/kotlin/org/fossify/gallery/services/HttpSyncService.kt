@@ -303,8 +303,9 @@ class HttpSyncService : Service() {
         } else {
             shortText
         }
-        // na zamknutej obrazovke nič citlivé: VISIBILITY_SECRET (aj na kanáli) – PRIVATE by ukázalo plný text
-        // s PIN-om pri predvolenom nastavení systému; verejná verzia ostáva len ako záloha (bez PIN-u a odkazu)
+        // na zamknutej obrazovke nič citlivé: VISIBILITY_SECRET len na samotnom oznámení (kanál ho nenastavuje, inak
+        // by skryl aj upozornenia bez PIN-u) – PRIVATE by ukázalo plný text s PIN-om pri predvolenom nastavení
+        // systému; verejná verzia ostáva len ako záloha (bez PIN-u a odkazu)
         val publicText = getString(R.string.web068_notif_public)
         val publicVersion = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
@@ -355,7 +356,6 @@ class HttpSyncService : Service() {
             val channel = NotificationChannel(
                 CHANNEL_ID, getString(R.string.q1_channel_pc_server), NotificationManager.IMPORTANCE_LOW
             )
-            channel.lockscreenVisibility = Notification.VISIBILITY_SECRET
             nm.createNotificationChannel(channel)
         }
     }

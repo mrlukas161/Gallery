@@ -121,23 +121,85 @@ class ServerGuardTest {
         assertTrue(c.idleMs() > 0)
     }
 
-    @Test
-    fun neprihlasenaPoziadavkaNecinnostNenuluje() {
+    // žiadna neprihlásená požiadavka (403, „/“, zlý PIN v ZIP-e, ping ?active=1 bez cookie) nečinnosť nenuluje
+    private fun staleClock(): IdleClock {
         val c = IdleClock { now }
         now += IdleClock.IDLE_STOP_MS - 1000
-        val anon = IdleRequest(c, countsAsWork = true) // 403, stránka „/“ bez dát…
-        anon.finish()
+        return c
+    }
+
+    private fun assertStillIdle(c: IdleClock, r: IdleRequest) {
+        r.finish()
         now += 2000
         assertTrue(c.shouldStop())
     }
 
     @Test
+    fun neprihlasenaPoziadavka403NecinnostNenuluje() {
+        val c = staleClock()
+        val r = IdleRequest(c, countsAsWork = true)
+        IdleRouting.onRouted(r, isOpen = false, authorized = false, uri = "/api/list", active = false)
+        assertStillIdle(c, r)
+    }
+
+    @Test
+    fun staNeprihlasenaStrankaNecinnostNenuluje() {
+        val c = staleClock()
+        val r = IdleRequest(c, countsAsWork = true)
+        IdleRouting.onRouted(r, isOpen = true, authorized = false, uri = "/", active = false)
+        assertStillIdle(c, r)
+    }
+
+    @Test
     fun neprihlasenyPingActiveNecinnostNenuluje() {
-        val c = IdleClock { now }
-        now += IdleClock.IDLE_STOP_MS
-        // ping bez overenia sa do activePing() nedostane; po 403 sa volá len finish()
-        IdleRequest(c, countsAsWork = false).finish()
-        assertTrue(c.shouldStop())
+        val c = staleClock()
+        val r = IdleRequest(c, countsAsWork = false)
+        IdleRouting.onRouted(r, isOpen = false, authorized = false, uri = IdleRouting.PING_URI, active = true)
+        assertStillIdle(c, r)
+    }
+
+    @Test
+    fun zlyPinVZipeNecinnostNenuluje() {
+        val c = staleClock()
+        val r = IdleRequest(c, countsAsWork = true)
+        IdleRouting.onZip(r, verified = false)
+        assertStillIdle(c, r)
+    }
+
+    @Test
+    fun overenyZipPocitaAkoPraca() {
+        val c = staleClock()
+        val r = IdleRequest(c, countsAsWork = true)
+        IdleRouting.onZip(r, verified = true)
+        now += IdleClock.IDLE_STOP_MS * 2
+        assertEquals(0L, c.idleMs())
+        r.finish()
+        assertFalse(c.shouldStop())
+    }
+
+    @Test
+    fun prihlasenaPoziadavkaSaRoutujeAkoPraca() {
+        val c = staleClock()
+        val r = IdleRequest(c, countsAsWork = true)
+        IdleRouting.onRouted(r, isOpen = false, authorized = true, uri = "/api/list", active = false)
+        now += IdleClock.IDLE_STOP_MS * 2
+        assertEquals(0L, c.idleMs())
+    }
+
+    @Test
+    fun prihlasenyPingBezActiveNecinnostNenuluje() {
+        val c = staleClock()
+        val r = IdleRequest(c, countsAsWork = false)
+        IdleRouting.onRouted(r, isOpen = false, authorized = true, uri = IdleRouting.PING_URI, active = false)
+        assertStillIdle(c, r)
+    }
+
+    @Test
+    fun prihlasenyPingActiveRoutovanyNulujeNecinnost() {
+        val c = staleClock()
+        val r = IdleRequest(c, countsAsWork = false)
+        IdleRouting.onRouted(r, isOpen = false, authorized = true, uri = IdleRouting.PING_URI, active = true)
+        assertEquals(0L, c.idleMs())
     }
 
     @Test

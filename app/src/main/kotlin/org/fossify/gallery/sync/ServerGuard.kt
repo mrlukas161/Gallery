@@ -192,3 +192,21 @@ class IdleRequest(private val idle: IdleClock, private val countsAsWork: Boolean
         if (begun) idle.end()
     }
 }
+
+// Rozhodnutie „počíta sa táto požiadavka do nečinnosti?“ – čistá funkcia, ktorú volá MediaServer.route a handleZip.
+// Do nečinnosti sa počíta len PRIHLÁSENÁ požiadavka; 403, stránka „/“ bez dát a zlý PIN v ZIP-e ju nenulujú.
+object IdleRouting {
+    const val PING_URI = "/api/ping"
+
+    // cesty s vlastným overením (open) si počítanie riešia samy (handleZip -> onZip); ostatné podľa authorized
+    fun onRouted(req: IdleRequest, isOpen: Boolean, authorized: Boolean, uri: String, active: Boolean) {
+        if (isOpen || !authorized) return
+        req.authorized()
+        if (uri == PING_URI && active) req.activePing()
+    }
+
+    // POST /api/zip: počíta sa až po overení PIN-u (cookie alebo token v tele)
+    fun onZip(req: IdleRequest, verified: Boolean) {
+        if (verified) req.authorized()
+    }
+}

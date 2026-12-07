@@ -11,11 +11,22 @@ class PcCameraIdle(private val clock: () -> Long = { System.currentTimeMillis() 
     private var lastActive = clock()
     private var lastShots = 0
 
-    // nový začiatok (otvorenie obrazovky, „Pokračovať“): odpočet ide odznova
+    // uspatá pre nečinnosť: po návrate (odomknutí displeja) sa kamera ani displej nezapnú, kým nepríde „Pokračovať“
+    @get:Synchronized
+    var sleeping = false
+        private set
+
+    // nový začiatok (otvorenie obrazovky, „Pokračovať“): odpočet ide odznova a uspatie sa zruší
     @Synchronized
     fun restart(shots: Int) {
+        sleeping = false
         lastActive = clock()
         lastShots = shots
+    }
+
+    @Synchronized
+    fun sleep() {
+        sleeping = true
     }
 
     @Synchronized
@@ -26,6 +37,7 @@ class PcCameraIdle(private val clock: () -> Long = { System.currentTimeMillis() 
     // volá sa pravidelne; true = už IDLE_MS nikto nefotil, nepozeral sa ani nič neťukol
     @Synchronized
     fun expired(viewerWatching: Boolean, shots: Int): Boolean {
+        if (sleeping) return false
         if (viewerWatching || shots != lastShots) {
             lastActive = clock()
             lastShots = shots

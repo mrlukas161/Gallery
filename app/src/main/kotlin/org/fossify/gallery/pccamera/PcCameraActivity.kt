@@ -151,7 +151,9 @@ class PcCameraActivity : SimpleActivity() {
         setupTopAppBar(binding.pcCameraAppbar, NavigationIcon.Arrow)
         updateTextColors(binding.pcCameraHolder)
         resumed = true
-        // po návrate do obrazovky (aj po uspatí) odpočet nečinnosti odznova a displej zasa drží
+        // uspatá pre nečinnosť: vysvetlenie ostáva, kamera aj displej sa zapnú až po „Pokračovať“
+        if (idleTimer.sleeping) return
+        // po návrate do obrazovky odpočet nečinnosti odznova a displej zasa drží
         idleDialog?.dismiss()
         idleDialog = null
         idleTimer.restart(hub.shots)
@@ -182,6 +184,7 @@ class PcCameraActivity : SimpleActivity() {
 
     // zabudnutá obrazovka: uvoľniť kameru, nechať displej zhasnúť (FLAG_KEEP_SCREEN_ON preč) a vysvetliť
     private fun sleepIdle() {
+        idleTimer.sleep()
         stopCamera()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val minutes = (PcCameraIdle.IDLE_MS / MINUTE_MS).toInt()
@@ -202,7 +205,9 @@ class PcCameraActivity : SimpleActivity() {
         idleDialog = null
         idleTimer.restart(hub.shots)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (resumed) bindCamera()
+        if (resumed) {
+            if (provider == null) startCamera() else bindCamera()
+        }
         main.post(ticker)
     }
 

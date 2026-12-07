@@ -19,7 +19,8 @@ class ServerNoticeTest {
     fun oznamenieNaZamknutejObrazovkeNieJeVidiet() {
         val svc = source("src/main/kotlin/org/fossify/gallery/services/HttpSyncService.kt")
         assertTrue(svc.contains(".setVisibility(NotificationCompat.VISIBILITY_SECRET)"))
-        assertTrue(svc.contains("channel.lockscreenVisibility = Notification.VISIBILITY_SECRET"))
+        // kanál je spoločný aj pre upozornenia bez PIN-u (hádanie PIN-u, vypnutie), tie sa na zamknutej smú ukázať
+        assertFalse(svc.contains("lockscreenVisibility"))
         assertFalse(svc.contains("VISIBILITY_PRIVATE"))
         assertFalse(svc.contains("VISIBILITY_PUBLIC"))
     }
