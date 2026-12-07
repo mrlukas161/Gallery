@@ -1,5 +1,8 @@
 package org.fossify.gallery.safety
 
+import org.fossify.gallery.family.OpEntity
+import org.fossify.gallery.family.OpType
+import org.fossify.gallery.family.PeopleBackupFormat
 import org.fossify.gallery.helpers.VisibilityRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -189,13 +192,106 @@ class AutoBackupHealthTest {
     }
 
     @Test
-    fun emptyDbWithOlderBackupsWithoutMetaIsNotHealthy() {
-        // staršie zálohy spred metadát (alebo nečitateľný ZIP) a prázdne preferencie: nie je s čím porovnať
+    fun unreadableOlderBackupWithoutBaselineIsNotReplaced() {
+        // staršia záloha sa nedala prečítať a preferencie sú prázdne: nie je s čím porovnať
         assertFalse(healthyNew(null, 0, unknownOlder = true))
-        // vedomé potvrdenie bez východiska (telefón bez pomenovaných osôb) je zdravé
-        assertTrue(healthyNew(null, 0, unknownOlder = true, manual = true))
-        // neprázdna záloha bez východiska sa nemá s čím porovnať
-        assertTrue(healthyNew(null, 3, unknownOlder = true))
+        // ani ručná prázdna (po preinštalovaní skôr omyl) ani automatická s pár osobami ju nevytlačí
+        assertFalse(healthyNew(null, 0, unknownOlder = true, manual = true))
+        assertFalse(healthyNew(null, 2, unknownOlder = true))
+        assertFalse(healthyNew(null, 40, unknownOlder = true))
+        // vedomé potvrdenie neprázdneho stavu je zdravé, pri poškodení nie
+        assertTrue(healthyNew(null, 2, unknownOlder = true, manual = true))
+        assertFalse(healthyNew(null, 2, unknownOlder = true, manual = true, corrupted = true))
+        assertTrue(AutoBackupGuard.isUnverified(null, true))
+        assertFalse(AutoBackupGuard.isUnverified(meta("a", 0, 0), true))
+        assertFalse(AutoBackupGuard.isUnverified(null, false))
+    }
+
+    // --- 0.68: zálohy z 0.67.x bez metadát (počty z ich F6) ---
+
+    private fun op(type: String, n: Int) = OpEntity("b:$n", "backup:b", n.toLong(), type, "{}")
+
+    private fun f6Backup(persons: Int, assignments: Int): PeopleBackupFormat.Backup {
+        val ops = List(persons) { OpType.PERSON_CREATE } + List(persons) { OpType.PERSON_RENAME } +
+            List(assignments) { OpType.ASSIGN_FACE } + OpType.GROUP_SET + OpType.ANCHORS_SET
+        return PeopleBackupFormat.Backup("b", 0L, null, "m", ops.mapIndexed { i, t -> op(t, i + 1) })
+    }
+
+    @Test
+    fun countsFromF6MatchSummary() {
+        assertEquals(25 to 1200, AutoBackupGuard.countsOf(f6Backup(25, 1200)))
+        assertEquals(0 to 0, AutoBackupGuard.countsOf(f6Backup(0, 0)))
+    }
+
+    @Test
+    fun deriveJudgesOldBackupsChronologically() {
+        val counts = mapOf(
+            "20261001-000000" to (0 to 0), // ešte pred pomenovaním osôb
+            "20261008-000000" to (25 to 1200),
+            "20261015-000000" to (26 to 1250),
+            "20261022-000000" to (0 to 0), // poškodenie v 0.67
+        )
+        val derived = AutoBackupGuard.derive(emptyMap(), counts)
+        assertEquals(listOf(true, true, true, false), counts.keys.sorted().map { derived.getValue(it).healthy })
+        assertEquals(26, AutoBackupHealth.baseline(derived.values, 0, -1)?.persons)
+        // známe metadáta sa neprepíšu a slúžia ako východisko pre novšie odvodené
+        val known = mapOf("20260901-000000" to meta("20260901-000000", 30, 1500, healthy = true))
+        val withKnown = AutoBackupGuard.derive(known, mapOf("20261001-000000" to (5 to 50)))
+        assertEquals(known.getValue("20260901-000000"), withKnown.getValue("20260901-000000"))
+        assertFalse(withKnown.getValue("20261001-000000").healthy)
+        // telefón bez osôb: prázdne staré zálohy sú zdravé a prázdna nová tiež
+        val empty = AutoBackupGuard.derive(emptyMap(), mapOf("20261001-000000" to (0 to 0)))
+        val emptyBase = AutoBackupHealth.baseline(empty.values, 0, -1)
+        assertTrue(healthyNew(emptyBase, 0, unknownOlder = AutoBackupGuard.hasUnknown(emptyList(), empty)))
+    }
+
+    @Test
+    fun manualEmptyAfterReinstallWithOldBackupsKeepsGoodOne() {
+        // 4 zálohy z 0.67.x (bez metadát), vymazané dáta appky: ručná prázdna, potom automatické prázdne
+        val old = (1..4).map { "202610%02d-000000".format(it) }
+        var names = old.flatMap { listOf(f6(it), db(it)) }
+        var metas = AutoBackupGuard.derive(emptyMap(), old.associateWith { 25 to 1200 })
+        (1..6).forEach { week ->
+            val stamp = "202611%02d-000000".format(week)
+            val baseline = AutoBackupHealth.baseline(metas.values, 0, -1)
+            assertEquals(25, baseline?.persons)
+            val unknown = AutoBackupGuard.hasUnknown(names, metas)
+            val healthy = healthyNew(baseline, 0, 0, unknownOlder = unknown, manual = week == 1)
+            assertFalse(healthy)
+            metas = metas + (stamp to meta(stamp, 0, 0, healthy = healthy))
+            names = names + f6(stamp) + db(stamp)
+            val drop = AutoBackupHealth.toRotate(names, metas).toSet()
+            names = names.filter { it !in drop }
+        }
+        assertTrue(f6(old.last()) in names)
+        assertTrue(db(old.last()) in names)
+    }
+
+    @Test
+    fun fewNewPersonsAfterReinstallDoNotReplaceGoodOldBackup() {
+        val old = (1..4).map { "202610%02d-000000".format(it) }
+        val metas = AutoBackupGuard.derive(emptyMap(), old.associateWith { 25 to 1200 })
+        val baseline = AutoBackupHealth.baseline(metas.values, 0, -1)
+        // automatická záloha s 2 novými osobami je podozrivá, ručná je vedomé potvrdenie
+        assertFalse(healthyNew(baseline, 2, 20))
+        assertTrue(healthyNew(baseline, 2, 20, manual = true))
+    }
+
+    @Test
+    fun rotationKeepsUnreadableBackupNewerThanLastHealthy() {
+        val good = "20261001-000000"
+        val unreadable = "20261008-000000"
+        val suspects = (1..5).map { "202611%02d-000000".format(it) }
+        val names = (listOf(good, unreadable) + suspects).flatMap { listOf(f6(it), db(it)) }
+        val metas = mapOf(good to meta(good, 25)) + suspects.associateWith { meta(it, 0, healthy = false) }
+        val drop = AutoBackupHealth.toRotate(names, metas)
+        assertFalse(drop.contains(db(good)))
+        assertFalse(drop.contains(db(unreadable)))
+        // nečitateľná staršia než posledná zdravá ochranu nepotrebuje
+        val older = mapOf(unreadable to meta(unreadable, 25)) + suspects.associateWith { meta(it, 0, healthy = false) }
+        val dropOlder = AutoBackupHealth.toRotate(names, older)
+        assertTrue(dropOlder.contains(db(good)))
+        assertFalse(dropOlder.contains(db(unreadable)))
     }
 
     @Test
@@ -309,6 +405,22 @@ class AutoBackupHealthTest {
         assertEquals(AutoBackupGuard.Note.EMPTY, note(lastSuspect = true, lastPersons = 0))
         // poškodenie bez podozrivej zálohy nič nepíše (vyriešené alebo záloha je zdravá)
         assertEquals(AutoBackupGuard.Note.NONE, note(lastSuspect = false, corruptionOpen = true))
+    }
+
+    @Test
+    fun settingsNoteWhenOlderBackupIsUnreadable() {
+        val n = { persons: Int, unverified: Boolean ->
+            AutoBackupGuard.note(true, 2_000L, 0L, 0L, true, persons, false, unverified)
+        }
+        assertEquals(AutoBackupGuard.Note.UNVERIFIED_EMPTY, n(0, true))
+        assertEquals(AutoBackupGuard.Note.UNVERIFIED, n(3, true))
+        assertEquals(AutoBackupGuard.Note.EMPTY, n(0, false))
+        assertEquals(AutoBackupGuard.Note.SUSPECT, n(3, false))
+        // poškodenie má prednosť
+        assertEquals(
+            AutoBackupGuard.Note.CORRUPTED,
+            AutoBackupGuard.note(true, 2_000L, 0L, 0L, true, 0, true, true),
+        )
     }
 
     @Test

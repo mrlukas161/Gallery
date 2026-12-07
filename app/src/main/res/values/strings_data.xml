@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 0.68 línia „data“: poznámky k automatickej zálohe osôb v Nastaveniach -->
-    <string name="fix068b_auto_backup_corrupted">· databáza osôb je poškodená, preto sa posledná záloha nepočíta ako dobrá a staršie sa ponechajú. Ďalšie „Zálohovať teraz“ nepomôže – najprv obnov databázu zo zálohy (ponuka sa ukáže pri ďalšom spustení appky).</string>
-    <string name="fix068b_auto_backup_empty">· posledná záloha neobsahuje žiadne osoby, staršie zálohy sa ponechajú. Osoby vrátiš cez „Obnoviť zo zálohy“.</string>
+    <string name="fix068b_auto_backup_corrupted">· databáza (osoby, rodina alebo doplnky) je poškodená, preto sa posledná záloha nepočíta ako dobrá a posledná dobrá záloha sa ponechá. Ďalšie „Zálohovať teraz“ nepomôže – najprv obnov databázu zo zálohy (ponuka sa ukáže pri ďalšom spustení appky).</string>
+    <string name="fix068b_auto_backup_empty">· posledná záloha neobsahuje žiadne osoby, posledná dobrá záloha s osobami sa ponechá. Osoby vrátiš cez „Obnoviť zo zálohy“. Ak si ich zmazal zámerne, nič netreba robiť.</string>
+    <string name="fix068b_auto_backup_unverified_empty">· posledná záloha neobsahuje žiadne osoby a staršiu zálohu sa nepodarilo prečítať, preto sa tá ponechá. Ak si osoby mal, skús ich vrátiť cez „Obnoviť zo zálohy“. Ak si žiadne nemal, nič netreba robiť.</string>
+    <string name="fix068b_auto_backup_unverified">· staršiu zálohu sa nepodarilo prečítať, preto sa ponechá a posledná záloha sa zatiaľ nepočíta ako dobrá. Ak osoby v appke sedia, potvrď stav cez „Zálohovať teraz“.</string>
 </resources>

@@ -59,12 +59,15 @@ class AutoBackupSettings(
         val corruptionOpen = s.lastSuspect && DbSafetyState(app).corruptions().any { it.dbName in DbFiles.BACKED_UP }
         val note = AutoBackupGuard.note(
             s.enabled, s.lastAt, s.lastFailedAt, s.lastSkippedAt, s.lastSuspect, s.lastPersons, corruptionOpen,
+            s.lastUnverified,
         )
         val text = when (note) {
             AutoBackupGuard.Note.NONE -> return ""
             AutoBackupGuard.Note.SKIPPED -> R.string.fix068_auto_backup_skipped
             AutoBackupGuard.Note.CORRUPTED -> R.string.fix068b_auto_backup_corrupted
             AutoBackupGuard.Note.EMPTY -> R.string.fix068b_auto_backup_empty
+            AutoBackupGuard.Note.UNVERIFIED_EMPTY -> R.string.fix068b_auto_backup_unverified_empty
+            AutoBackupGuard.Note.UNVERIFIED -> R.string.fix068b_auto_backup_unverified
             AutoBackupGuard.Note.SUSPECT -> R.string.fix068_auto_backup_suspect
         }
         return " " + activity.getString(text)

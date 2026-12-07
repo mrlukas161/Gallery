@@ -32,6 +32,7 @@ object AutoBackup {
     private const val KEY_LAST_FAILED_AT = "last_failed_at"
     private const val KEY_LAST_SUSPECT = "last_suspect"
     private const val KEY_LAST_SKIPPED_AT = "last_skipped_at"
+    private const val KEY_LAST_UNVERIFIED = "last_unverified"
     private const val KEY_BASE_PERSONS = "baseline_persons"
     private const val KEY_BASE_ASSIGNMENTS = "baseline_assignments"
     private const val ZIP_MIME = "application/zip"
@@ -51,6 +52,8 @@ object AutoBackup {
         val lastSuspect: Boolean = false,
         // automatická záloha sa vynechala pre neuzavreté poškodenie DB
         val lastSkippedAt: Long = 0L,
+        // posledná záloha sa nemala s čím porovnať (staršia záloha sa nedala prečítať, AutoBackupGuard)
+        val lastUnverified: Boolean = false,
     )
 
     // automatická záloha sa nerobí, kým je databáza osôb poškodená (obnov ju alebo zvoľ „Nepýtať sa“)
@@ -68,6 +71,7 @@ object AutoBackup {
             p.getLong(KEY_LAST_FAILED_AT, 0L),
             p.getBoolean(KEY_LAST_SUSPECT, false),
             p.getLong(KEY_LAST_SKIPPED_AT, 0L),
+            p.getBoolean(KEY_LAST_UNVERIFIED, false),
         )
     }
 
@@ -99,9 +103,11 @@ object AutoBackup {
                 prefs(app).edit().putLong(KEY_LAST_SKIPPED_AT, now).apply()
                 throw SkippedException()
             }
-            // metadáta existujúcich záloh z preferencií aj zo ZIP-ov (po vymazaní dát appky sú preferencie prázdne)
+            // metadáta existujúcich záloh z preferencií aj zo ZIP-ov (po vymazaní dát appky sú preferencie prázdne);
+            // zálohám z 0.67.x bez metadát sa odvodia z ich F6
             val existing = store.list()
-            val known = AutoBackupMeta.metasFor(app, store, existing)
+            val fromZips = AutoBackupMeta.metasFor(app, store, existing)
+            val known = AutoBackupLegacy.withDerived(app, store, existing, fromZips)
             val summary = store.write(AutoBackupNames.f6Name(stamp), PeopleBackupFormat.MIME_TYPE) {
                 PeopleBackup(app).write(it)
             }
@@ -130,6 +136,7 @@ object AutoBackup {
                 .putInt(KEY_LAST_PERSONS, summary.persons)
                 .putInt(KEY_LAST_OMITTED, summary.omitted)
                 .putBoolean(KEY_LAST_SUSPECT, !healthy)
+                .putBoolean(KEY_LAST_UNVERIFIED, !healthy && AutoBackupGuard.isUnverified(baseline, unknownOlder))
                 .apply()
             return summary
         } catch (e: SkippedException) {
