@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import org.fossify.gallery.R
+import org.fossify.gallery.helpers.ProcessingPolicy.Interruption.LimitResume
 
 // Spracovanie knižnice prerušené denným limitom Androidu (onTimeout služby typu dataSync: 6 h za 24 h).
 // Príznak s časom v SharedPreferences (pri ďalšom otvorení appky sa pokračuje hneď, maže sa pri štarte behu)
@@ -42,14 +43,19 @@ internal object IndexLimitNotice {
         }
     }
 
-    // len ak sú oznámenia povolené; nie trvalé, ťuknutie ho zruší. resumes = po otvorení appky sa naozaj
-    // pokračuje (ProcessingPolicy.Interruption.limitNoticeResumes); inak text radí spustiť spracovanie znova
-    fun show(context: Context, channelId: String, open: PendingIntent?, resumes: Boolean) {
+    // len ak sú oznámenia povolené; nie trvalé, ťuknutie ho zruší. resume = čo sa po otvorení appky naozaj
+    // stane (ProcessingPolicy.Interruption.limitResume): pokračuje sa hneď, pri nabíjaní, alebo text radí
+    // spustiť spracovanie znova
+    fun show(context: Context, channelId: String, open: PendingIntent?, resume: LimitResume) {
         try {
             val nm = NotificationManagerCompat.from(context)
             if (!nm.areNotificationsEnabled()) return
             val text = context.getString(
-                if (resumes) R.string.spr_limit_notif_text else R.string.spr_limit_notif_text_manual,
+                when (resume) {
+                    LimitResume.RESUMES -> R.string.spr_limit_notif_text
+                    LimitResume.AT_CHARGING -> R.string.spr_limit_notif_text_charging
+                    LimitResume.MANUAL -> R.string.spr_limit_notif_text_manual
+                },
             )
             val notification = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(android.R.drawable.stat_notify_sync)

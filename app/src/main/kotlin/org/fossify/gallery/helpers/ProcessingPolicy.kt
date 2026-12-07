@@ -130,5 +130,36 @@ object ProcessingPolicy {
         // a polohu (a prepočty tvárí); OCR, QR, duplikáty a CLIP preskočí, aj keď ich používateľ spustil ručne.
         fun autoCovers(profile: Profile, kind: Indexer): Boolean =
             decide(profile, false, charging = true, UNKNOWN, UNKNOWN, kind, Trigger.AUTO) != Decision.SKIP_PROFILE
+
+        // Čo sľúbi oznámenie o dennom limite: RESUMES = ťukni a pokračuje sa (automatický beh to dobehne hneď,
+        // aj na batérii), AT_CHARGING = pokračuje sa, keď appku otvoríš pri nabíjaní (na batérii automatický
+        // beh prácu len odloží), MANUAL = spracovanie treba spustiť znova v Nastaveniach.
+        enum class LimitResume { RESUMES, AT_CHARGING, MANUAL }
+
+        // Dobehne automatický beh úlohu tohto druhu hneď aj na batérii? Neznáma dávka sa berie ako veľká, teda
+        // nie (Ľahký profil, prepočty tvárí FACE_V2 a FACE_META, voľba „Nové fotky hneď…" čakajú na nabíjanie).
+        fun resumesOnBattery(profile: Profile, newOnlyFirst: Boolean, kind: Indexer): Boolean =
+            decide(profile, newOnlyFirst, charging = false, UNKNOWN, UNKNOWN, kind, Trigger.AUTO) == Decision.RUN
+
+        // resumes = limitNoticeResumes(…). Prázdny zoznam prerušených (limit prišiel medzi dvoma úlohami reťaze
+        // alebo skôr, než sa úlohy vybrali) sa posudzuje ako bežná úloha automatického behu (tváre).
+        fun limitResume(
+            resumes: Boolean,
+            profile: Profile,
+            newOnlyFirst: Boolean,
+            interruptedKinds: Collection<Indexer>,
+        ): LimitResume {
+            val kinds = interruptedKinds.ifEmpty { listOf(Indexer.FACES) }
+            return when {
+                !resumes -> LimitResume.MANUAL
+                kinds.all { resumesOnBattery(profile, newOnlyFirst, it) } -> LimitResume.RESUMES
+                else -> LimitResume.AT_CHARGING
+            }
+        }
+
+        // Smú pravidlá batérie (odpojená nabíjačka, slabá batéria) zastaviť úlohu? Len bežiacu, ktorej terajší
+        // beh spustil automatický beh (ručné spustenie je výslovná voľba používateľa), a nie dvakrát.
+        fun batteryRuleApplies(running: Boolean, autoRun: Boolean, alreadyStopped: Boolean): Boolean =
+            running && autoRun && !alreadyStopped
     }
 }

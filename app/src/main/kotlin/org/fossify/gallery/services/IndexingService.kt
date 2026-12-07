@@ -87,7 +87,9 @@ class IndexingService : Service() {
     private val wake by lazy { IndexWakeLock(this) }
 
     // F5: automaticky spustené úlohy pod dohľadom ProcessingPolicy (úloha -> veľkosť dávky pri štarte);
-    // pri zmene batérie/nabíjania sa rozhodnutie zopakuje a úloha sa prípadne zastaví
+    // pri zmene batérie/nabíjania sa rozhodnutie zopakuje a úloha sa prípadne zastaví. Pravidlá batérie platia
+    // len pre automaticky spustené behy: záznam po done ostáva (iné automatické spustenie môže mať úlohu ešte
+    // v reťazi), ale ručne spustený beh tej istej úlohy nezastaví (onBatteryChanged: autoRunning, chain)
     private val watched = ConcurrentHashMap<String, Int>()
 
     // úlohy zastavené pravidlami spracovania (slabá batéria, odpojená nabíjačka) — nie sú to chyby
@@ -309,6 +311,8 @@ class IndexingService : Service() {
         return ok
     }
 
+    // Pravidlá batérie zastavia len úlohu, ktorej terajší beh spustil automatický beh (autoRunning); ručne
+    // spustenú nie, ani keď po skoršom automatickom behe ostal jej záznam vo watched.
     private fun onBatteryChanged(battery: IndexPerf.Battery) {
         // odpojenie nabíjačky → wake lock sa hneď uvoľní
         charging = battery.charging
@@ -316,7 +320,10 @@ class IndexingService : Service() {
         val profile = currentProfile()
         val newFirst = config.processNewPhotosFirst
         for ((task, batch) in watched) {
-            if (task !in launched || task in policyStopped) continue
+            val applies = ProcessingPolicy.Interruption.batteryRuleApplies(
+                task in launched, task in autoRunning, task in policyStopped,
+            )
+            if (!applies) continue
             val decision = ProcessingPolicy.decide(
                 profile, newFirst, battery.charging, battery.percent, batch, kindOf(task),
             )
@@ -416,10 +423,11 @@ class IndexingService : Service() {
     }
 
     // po zastavení sa ďalšie úlohy reťaze nespustia, len odpočítajú; úlohu, ktorú pravidlá spracovania
-    // teraz nepustia (batéria / nabíjanie), preskočí — dobehne neskôr
+    // teraz nepustia (batéria / nabíjanie), preskočí — dobehne neskôr. Pravidlá batérie platia len pre
+    // automatické spustenie; pri ručnom sa allowedNow ani nevolá (číta batériu a nastavuje deferred).
     private fun chain(run: Launch) = TaskChain(
         stopped = { isStopped(run) },
-        allowed = ::allowedNow,
+        allowed = { task -> !run.auto || allowedNow(task) },
         start = { task, done -> runOne(task, run, done) },
         release = ::taskFinished,
     )
@@ -861,10 +869,13 @@ class IndexingService : Service() {
     // spracovanie a NEzapisuj čas auto-skenu. Nie je to chyba: zapíše sa príznak „pozastavené limitom"
     // (pri ďalšom otvorení appky — to limit vynuluje — sa pokračuje hneď, indexery sú resumovateľné)
     // a ukáže sa bežné oznámenie, ktoré ťuknutím otvorí appku.
-    // Oznámenie sľúbi pokračovanie po ťuknutí, len keď ho automatický beh naozaj spraví
-    // (ProcessingPolicy.Interruption.limitNoticeResumes; v Ľahkom profile automatický beh OCR, QR, duplikáty
-    // ani CLIP nespustí — autoCovers); autoTasks() sa tu nevolá — číta Room a onTimeout beží na hlavnom vlákne.
-    // Profil sa číta z predvolieb (bez Room).
+    // Oznámenie má tri texty (ProcessingPolicy.Interruption.limitResume): „ťukni a pokračuje sa" len keď
+    // automatický beh po otvorení appky prerušené naozaj dobehne hneď, aj na batérii; „pokračuje sa, keď appku
+    // otvoríš pri nabíjaní", keď ho na batérii len odloží (Ľahký profil, prepočty tvárí FACE_V2 a FACE_META,
+    // voľba „Nové fotky hneď…" — veľkosť zvyšnej dávky tu nepoznáme); inak „spusti znova v Nastaveniach"
+    // (vypnuté „Automatické spracovanie", „Prepracovať tváre", v Ľahkom profile OCR, QR, duplikáty a CLIP —
+    // limitNoticeResumes, autoCovers). autoTasks() sa tu nevolá — číta Room a onTimeout beží na hlavnom
+    // vlákne. Profil a voľba sa čítajú z predvolieb (bez Room).
     override fun onTimeout(startId: Int, fgsType: Int) {
         halted = true
         stopGen.incrementAndGet()
@@ -873,8 +884,11 @@ class IndexingService : Service() {
         val profile = currentProfile()
         val covered = AUTO_COVERED.filter { ProcessingPolicy.Interruption.autoCovers(profile, kindOf(it)) }
         val resumes = ProcessingPolicy.Interruption.limitNoticeResumes(autoIndexOn(), interrupted, covered)
+        val newFirst = config.processNewPhotosFirst
+        val kinds = interrupted.map { kindOf(it) }
+        val resume = ProcessingPolicy.Interruption.limitResume(resumes, profile, newFirst, kinds)
         IndexLimitNotice.mark(this)
-        IndexLimitNotice.show(this, CHANNEL_ID, openAppIntent(), resumes)
+        IndexLimitNotice.show(this, CHANNEL_ID, openAppIntent(), resume)
         interrupted.forEach { stopTask(it) }
         autoRan = false
         finish()
