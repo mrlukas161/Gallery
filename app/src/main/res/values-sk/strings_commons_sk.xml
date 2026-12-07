@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Prekrytia slovenských textov knižnice Fossify Commons: tykanie, slovník Galérie+ (Kôš, priečinok, appka)
      a úvodzovky „…“. Mená sú rovnaké ako v knižnici, zdroje appky majú pri zlučovaní prednosť. -->
-<!-- ExtraTranslation: predvolený (anglický) text týchto mien je v knižnici commons, nie v appke. -->
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="ExtraTranslation">
+<!-- ExtraTranslation, MissingDefaultResource: predvolený (anglický) text týchto mien je v knižnici commons. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="ExtraTranslation,MissingDefaultResource">
     <!-- Kôš a mazanie -->
     <plurals name="moving_items_into_bin">
         <item quantity="one">%d položka sa presúva do Koša</item>
