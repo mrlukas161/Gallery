@@ -702,9 +702,14 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             itemClicked(FAVORITES)
         }
         page.homeStatus.setOnClickListener {
-            org.fossify.gallery.services.IndexingService.start(
-                this, org.fossify.gallery.services.IndexingService.TASK_ALL,
-            )
+            if (homeClipModelMissing) {
+                // všetko spracované, chýba len model hľadania predmetov: stiahni ho (na mobilných dátach s otázkou)
+                SearchScreen.downloadClip(this)
+            } else {
+                org.fossify.gallery.services.IndexingService.start(
+                    this, org.fossify.gallery.services.IndexingService.TASK_ALL,
+                )
+            }
             refreshHomeStatus()
         }
         page.homeFoldersHeader.setOnClickListener {
@@ -871,14 +876,21 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         }
     }
 
+    // Domov ukazuje „spracované, chýba model" — ťuk vtedy stiahne model, nie celé spracovanie
+    @Volatile
+    private var homeClipModelMissing = false
+
     // rovnaký údaj ako prehľad spracovania v Nastaveniach, len v jednom riadku
     private fun refreshHomeStatus() {
         ensureBackgroundThread {
             // dopyty do indexov sa opakujú každé ~2 s počas behu spracovania, pád na vlákne na pozadí
             // by zhodil celú appku — pri zlyhaní (-1) sa zobrazí chyba namiesto percent
+            // „Hotovo" len keď má aj hľadanie predmetov model (bez neho sa CLIP do percenta nepočíta)
+            var summary = IndexStatus.Summary.PARTIAL
             val percent = try {
                 val total = IndexStatus.photoCount(this)
                 val items = IndexStatus.all(this, total)
+                summary = IndexStatus.summary(items)
                 IndexStatus.overallPercent(items)
             } catch (e: Throwable) {
                 -1
@@ -891,13 +903,17 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                     return@runOnUiThread
                 }
 
+                homeClipModelMissing = summary == IndexStatus.Summary.DONE_WITHOUT_CLIP_MODEL
                 binding.pageHome.homeStatus.text = when {
                     live.isNotEmpty() -> live
                     // denný limit Androidu nie je chyba — pokojný stav, pokračuje sa po otvorení appky
                     paused -> getString(R.string.c1_indexing_timeout)
                     error != null -> getString(R.string.index_overview_error, error)
                     percent < 0 -> getString(R.string.c4_home_status_failed)
-                    percent >= 100 -> getString(R.string.index_overview_done)
+                    summary == IndexStatus.Summary.DONE_WITHOUT_CLIP_MODEL ->
+                        getString(R.string.hladanie_home_clip_missing)
+
+                    summary == IndexStatus.Summary.DONE -> getString(R.string.index_overview_done)
                     else -> getString(R.string.index_overview_summary, percent)
                 }
             }

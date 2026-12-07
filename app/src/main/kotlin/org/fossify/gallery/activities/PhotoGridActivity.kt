@@ -107,7 +107,8 @@ class PhotoGridActivity : SimpleActivity() {
     private fun stateFile() = java.io.File(cacheDir, stateName)
 
     private fun updateTitleAndEmptyState() {
-        binding.photoGridToolbar.title = getString(R.string.search_count, paths.size)
+        // vlastný názov (napr. „Podobné fotky"), inak počet fotiek
+        binding.photoGridToolbar.title = intent.getStringExtra(TITLE) ?: getString(R.string.search_count, paths.size)
         binding.photoGridPlaceholder.visibility = if (paths.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
     }
 
@@ -123,6 +124,7 @@ class PhotoGridActivity : SimpleActivity() {
 
     companion object {
         const val PATHS = "paths"
+        const val TITLE = "title"
         private const val STATE_FILE = "photo_grid_state_file"
     }
 }

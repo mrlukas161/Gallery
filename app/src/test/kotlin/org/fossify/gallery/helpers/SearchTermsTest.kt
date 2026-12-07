@@ -57,4 +57,26 @@ class SearchTermsTest {
     fun qrTokensSkipShortWordsAndMonths() {
         assertEquals(listOf("wifi"), SearchTerms.forQr(SearchTerms.split(n("a x wifi v máji"))))
     }
+
+    // nález 7: OCR/QR dostanú celé slová, nie kúsky „sk", „12", „2025"
+    @Test
+    fun wholeTokensKeepInnerPunctuation() {
+        assertEquals(listOf("alza.sk"), SearchTerms.wholeTokens(n("alza.sk")))
+        assertEquals(listOf("24.12.2025"), SearchTerms.wholeTokens(n("24.12.2025")))
+        assertEquals(listOf("fa-2025-0153"), SearchTerms.wholeTokens(n("FA-2025-0153")))
+        assertEquals(listOf("jan.novak@gmail.com"), SearchTerms.wholeTokens(n("jan.novak@gmail.com")))
+        assertEquals(listOf("pes", "a", "macka"), SearchTerms.wholeTokens(n("„pes, a mačka!“")))
+    }
+
+    @Test
+    fun qrGetsWholeTokensOnly() {
+        assertEquals(listOf("alza.sk"), SearchTerms.forQr(SearchTerms.wholeTokens(n("alza.sk"))))
+        assertEquals(listOf("24.12.2025"), SearchTerms.forQr(SearchTerms.wholeTokens(n("24.12.2025"))))
+        assertEquals(
+            listOf("jan.novak@gmail.com"),
+            SearchTerms.forQr(SearchTerms.wholeTokens(n("jan.novak@gmail.com"))),
+        )
+        // meno osoby sa stále porovnáva po slovách
+        assertEquals(listOf("alza", "sk"), SearchTerms.meaningful(SearchTerms.split(n("alza.sk"))))
+    }
 }

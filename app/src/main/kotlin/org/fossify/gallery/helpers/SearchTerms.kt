@@ -10,8 +10,14 @@ package org.fossify.gallery.helpers
 //    Mária → Márie, Máriou; Lukáš → Lukášove), nie na kúsok slova,
 //  - názov mesiaca („máj“, „júna“) sa s menom porovná len doslova (osoba Maja áno, „máj“ na Maju nie),
 //  - QR (hľadá sa podreťazec) dostane len slová s aspoň dvoma znakmi.
+//
+// Nález 7 (12/2026): OCR a QR dostávajú CELÉ slová dopytu (delené len na medzerách, orezané o interpunkciu
+// na krajoch) — „alza.sk", „24.12.2025", „FA-2025-0153" či e-mail sa hľadajú vcelku, nie po kúskoch „sk",
+// „12", „2025" (tie sedeli na takmer každý QR a doklad). Na písmená/číslice sa delí len pri porovnaní s menom.
 object SearchTerms {
     private val SPLIT = Regex("[^\\p{L}\\p{N}]+")
+    private val WHITESPACE = Regex("\\s+")
+    private val EDGE_PUNCT = Regex("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$")
 
     private const val MIN_STEM = 2
     private const val MIN_INFLECTED = 3
@@ -44,6 +50,11 @@ object SearchTerms {
     // slová dopytu bez prázdnych; vstup už normalizovaný (TextNormalizer)
     fun split(normalized: String): List<String> = normalized.split(SPLIT).filter { it.isNotEmpty() }
 
+    // celé slová dopytu pre OCR a QR: delené len na medzerách, bez interpunkcie na krajoch („pes," -> pes),
+    // vnútorná ostáva („alza.sk", „24.12.2025", „jan@mail.sk"); vstup už normalizovaný
+    fun wholeTokens(normalized: String): List<String> =
+        normalized.split(WHITESPACE).map { EDGE_PUNCT.replace(it, "") }.filter { it.isNotEmpty() }
+
     fun isStopWord(token: String) = token in STOP_WORDS
 
     fun isMonth(token: String) = token in MONTHS
@@ -51,7 +62,7 @@ object SearchTerms {
     // slová, ktoré nesú význam (OCR: fotka musí obsahovať všetky)
     fun meaningful(tokens: List<String>): List<String> = tokens.filter { !isStopWord(it) }
 
-    // slová pre QR (podreťazec obsahu kódu): bez spojok, mesiacov a jednoznakových slov
+    // slová pre QR (podreťazec obsahu kódu): bez spojok, mesiacov a jednoznakových slov; z wholeTokens
     fun forQr(tokens: List<String>): List<String> =
         meaningful(tokens).filter { it.length >= MIN_QR_TOKEN && !isMonth(it) }
 

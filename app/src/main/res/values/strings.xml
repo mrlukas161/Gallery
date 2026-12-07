@@ -112,7 +112,7 @@
     <string name="tab_duplicates">Duplikáty</string>
     <!-- Hľadanie predmetov (CLIP) -->
     <string name="clip_title">Hľadanie predmetov (CLIP, beta)</string>
-    <string name="clip_tap_download">Ťuknutím stiahneš model (~150–580 MB, Wi-Fi) a spracuješ fotky — potom môžeš hľadať predmety</string>
+    <string name="clip_tap_download">Ťuknutím stiahneš model (~600 MB, Wi-Fi) a spracuješ fotky — potom môžeš hľadať predmety</string>
     <string name="clip_tap_index">Model je stiahnutý — ťuknutím spracuješ fotky</string>
     <string name="clip_running">Sťahujem model / spracúvam fotky pre CLIP…</string>
     <string name="clip_result">Spracované fotky: %1$d — predmety hľadaj cez lupu</string>

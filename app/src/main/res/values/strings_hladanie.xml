@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Hľadanie: oddiel výsledkov podľa popisu a riadok stavu (SearchActivity, MediaActivity / SearchScreen) -->
+    <string name="hladanie_described_header">Podobné podľa popisu</string>
+    <string name="hladanie_notice_model_missing">Hľadanie podľa popisu je vypnuté – chýba model. Ťukni a stiahne sa (cez Wi-Fi).</string>
+    <string name="hladanie_notice_incomplete">Podľa popisu: spracovaných %1$d z %2$d fotiek.</string>
+    <string name="hladanie_offer_process">Spracovať ostatné</string>
+    <string name="hladanie_notice_unknown_one">Slovo %1$s nepoznám – skús iné slovo alebo ho napíš po anglicky.</string>
+    <string name="hladanie_notice_unknown_more">Slová %1$s nepoznám – skús iné slová alebo ich napíš po anglicky.</string>
+    <string name="hladanie_offer_multilingual">Stiahnuť slovenské hľadanie (540 MB)</string>
+    <!-- isté zhody podľa popisu, pod oddeľovačom slabšie; ďalšie dávky cez riadok stavu (DescribedPlan) -->
+    <string name="hladanie_less_sure_header">Menej isté</string>
+    <string name="hladanie_show_more">Zobraziť ďalšie (%1$d)</string>
+    <string name="hladanie_nothing_sure">Nič isté som nenašiel.</string>
+    <string name="hladanie_nothing_sure_described">Podľa popisu som nič isté nenašiel.</string>
+
+    <!-- Domov aj Nastavenia → prehľad spracovania: všetko spracované, ale hľadanie predmetov nemá model
+         (MainActivity, SettingsActivity; ťuk -> SearchScreen.downloadClip pri každom profile spracovania) -->
+    <string name="hladanie_home_clip_missing">Fotky sú spracované – hľadanie predmetov čaká na model. Ťukni a stiahne sa.</string>
+
+    <!-- „Nájsť podobné fotky" v prehliadači (ViewPagerActivity / SimilarPhotos) -->
+    <string name="hladanie_similar_action">Nájsť podobné fotky</string>
+    <string name="hladanie_similar_title">Podobné fotky</string>
+    <string name="hladanie_similar_none">Podobné fotky sa nenašli</string>
+</resources>

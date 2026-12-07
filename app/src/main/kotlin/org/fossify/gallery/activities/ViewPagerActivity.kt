@@ -360,6 +360,21 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             }
             updateMotionBadge()
         }
+        updateSimilarMenuItem(currentMedium)
+    }
+
+    // „Nájsť podobné fotky" len pri fotke s vektorom mimo zamknutého priečinka — zisťuje sa na pozadí
+    private fun updateSimilarMenuItem(medium: Medium) {
+        val path = medium.path
+        val video = medium.isVideo()
+        ensureBackgroundThread {
+            val show = org.fossify.gallery.clip.SimilarPhotos.available(applicationContext, path, video)
+            runOnUiThread {
+                if (!isDestroyed && getCurrentPath() == path) {
+                    binding.mediumViewerToolbar.menu.findItem(R.id.menu_similar_photos)?.isVisible = show
+                }
+            }
+        }
     }
 
     // označenie „Živá fotka" — vidno hneď, že fotka má vložené video; ťuknutím sa prehrá
@@ -409,6 +424,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 R.id.menu_show_on_map -> showFileOnMap(getCurrentPath())
                 R.id.menu_ocr_text -> showOcrText(getCurrentPath())
                 R.id.menu_photo_info -> showPhotoInfo(getCurrentPath())
+                R.id.menu_similar_photos -> org.fossify.gallery.clip.SimilarPhotos.open(this, getCurrentPath())
                 R.id.menu_send_family -> sendToFamily(listOf(getCurrentPath()))
                 R.id.menu_motion_photo -> playMotionPhoto(getCurrentPath())
                 R.id.menu_motion_auto -> {
