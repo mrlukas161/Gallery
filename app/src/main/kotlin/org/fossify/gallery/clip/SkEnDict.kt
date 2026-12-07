@@ -34,6 +34,8 @@ object SkEnDict {
 // slovo sa skúša presne a potom cez SkStemmer („s mikroskopom" -> with microscope). Predložky a spojky sú
 // v slovníku (na -> on, pri -> near …). Neznáme slovo ostane v texte a vráti sa v `unknown` — podľa toho sa
 // volí textový model (ClipSearch). Slovo, ktoré je celé v anglickom slovníku CLIP (isEnglish), neznáme nie je.
+// Kľúče sú bez diakritiky; kľúč s diakritikou (šteňa, laň, pás) rozlišuje slovo, ktoré by bez nej splynulo
+// s iným heslom (stena, lano, pas) — skúša sa len pre slovo dopytu napísané s diakritikou, a to ako prvý.
 class SkEnDictionary(private val map: Map<String, String>) {
     data class Translation(val text: String, val unknown: List<String>)
 
@@ -41,14 +43,27 @@ class SkEnDictionary(private val map: Map<String, String>) {
     private val phraseWords: Set<String> =
         map.keys.filter { it.contains(' ') }.flatMap { it.split(' ') }.toHashSet()
 
+    // kľúče s diakritikou (len jednotlivé slová)
+    private val accented: Map<String, String> = map.filterKeys { key -> !isAscii(key) }
+
     val size: Int get() = map.size
 
     // preklad jedného (normalizovaného) slova cez stemmer, alebo null
     fun lookup(key: String): String? = SkStemmer.candidates(key).firstNotNullOfOrNull { map[it] }
 
+    // slovo s diakritikou: najprv kľúč s diakritikou (aj cez stemmer), až potom bez nej
+    private fun lookupWord(word: String, key: String): String? {
+        val lower = word.lowercase()
+        if (accented.isNotEmpty() && lower != key) {
+            SkStemmer.candidates(lower).firstNotNullOfOrNull { accented[it] }?.let { return it }
+        }
+        return lookup(key)
+    }
+
     fun translate(query: String, isEnglish: (String) -> Boolean = { false }): Translation {
         val words = SPLIT.split(query).filter { it.isNotEmpty() }
         val keys = words.map { TextNormalizer.normalize(it, true) }
+        if (keepsEnglish(words, keys, isEnglish)) return Translation(words.joinToString(" "), emptyList())
         val out = ArrayList<String>()
         val unknown = ArrayList<String>()
         var i = 0
@@ -59,7 +74,7 @@ class SkEnDictionary(private val map: Map<String, String>) {
                 i += phrase.first
                 continue
             }
-            val tr = lookup(keys[i])
+            val tr = lookupWord(words[i], keys[i])
             if (tr != null) {
                 out.add(tr)
             } else {
@@ -94,9 +109,31 @@ class SkEnDictionary(private val map: Map<String, String>) {
     // významové slovo, ktoré slovník nepozná: nie spojka/predložka, nie číslo, nie anglické slovo
     private fun isUnknown(word: String, key: String, isEnglish: (String) -> Boolean): Boolean {
         if (SearchTerms.isStopWord(key) || key.all { it.isDigit() }) return false
-        val ascii = word.all { it.code < ASCII_LIMIT }
-        return !(ascii && isEnglish(key))
+        return !(isAscii(word) && isEnglish(key))
     }
+
+    // Dopyt z aspoň dvoch slov napísaný po anglicky („red box", „old plane", „wine list") sa neprekladá:
+    // má aspoň jedno jasne anglické slovo a žiadne jasne slovenské. Jedno slovo sa nerozlíši („plane" je aj
+    // tvar slova plán) — tam má slovenčina prednosť ako doteraz.
+    internal fun keepsEnglish(words: List<String>, keys: List<String>, isEnglish: (String) -> Boolean): Boolean {
+        if (words.size < 2) return false
+        var english = false
+        for (i in words.indices) {
+            val known = lookupWord(words[i], keys[i]) != null
+            if (known && clearlySlovak(words[i], keys[i], isEnglish)) return false
+            if (!known && clearlyEnglish(words[i], keys[i], isEnglish)) english = true
+        }
+        return english
+    }
+
+    // slovo, ktoré slovník nevie preložiť a je celým tokenom CLIP (nie číslo)
+    private fun clearlyEnglish(word: String, key: String, isEnglish: (String) -> Boolean): Boolean =
+        isAscii(word) && key.any { it.isLetter() } && isEnglish(key)
+
+    // slovo, ktoré slovník vie preložiť a anglické byť nemôže (diakritika, nie je celým tokenom CLIP,
+    // slovenská predložka/spojka)
+    private fun clearlySlovak(word: String, key: String, isEnglish: (String) -> Boolean): Boolean =
+        !isAscii(word) || !isEnglish(key) || key in FUNCTION_WORDS
 
     companion object {
         private val SPLIT = Regex("[^\\p{L}\\p{N}]+")
@@ -104,13 +141,24 @@ class SkEnDictionary(private val map: Map<String, String>) {
         private const val PHRASE_OPTIONS = 3
         private const val ASCII_LIMIT = 128
 
-        // riadky „kľúč TAB preklad"; # = komentár. Kľúč sa pre istotu normalizuje, pri duplicite platí prvý.
+        // slovenské predložky a spojky, ktoré slovník prekladá — v dopyte znamenajú slovenčinu, aj keď sú
+        // zároveň tokenom CLIP („a", „do", „so")
+        private val FUNCTION_WORDS = setOf(
+            "a", "i", "aj", "na", "pri", "v", "vo", "s", "so", "pod", "nad", "za", "pred", "do", "od", "z", "zo",
+            "k", "ku", "po", "o", "u", "bez", "medzi", "cez", "ani", "alebo", "ale", "ci", "pre", "okolo", "vedla",
+            "oproti", "ze", "ako",
+        )
+
+        private fun isAscii(s: String) = s.all { it.code < ASCII_LIMIT }
+
+        // riadky „kľúč TAB preklad"; # = komentár. Kľúč sa pre istotu zmenší a zbaví nadbytočných medzier
+        // (diakritika ostáva — kľúč s ňou je zámerný), pri duplicite platí prvý.
         fun parse(lines: Sequence<String>): Map<String, String> {
             val map = HashMap<String, String>()
             for (line in lines) {
                 val tab = if (line.isBlank() || line.startsWith("#")) -1 else line.indexOf('\t')
                 if (tab <= 0) continue
-                val key = TextNormalizer.normalize(line.substring(0, tab), true).split(' ')
+                val key = TextNormalizer.normalize(line.substring(0, tab), false).split(' ')
                     .filter { it.isNotEmpty() }.joinToString(" ")
                 val value = line.substring(tab + 1).trim()
                 if (key.isNotEmpty() && value.isNotEmpty()) map.putIfAbsent(key, value)

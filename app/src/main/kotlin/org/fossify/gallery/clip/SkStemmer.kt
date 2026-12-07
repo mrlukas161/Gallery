@@ -34,6 +34,13 @@ object SkStemmer {
     private val MOBILE_VOWELS = listOf("e", "o", "ie")
     private const val VOWELS = "aeiouy"
 
+    // 2. pád množného čísla s vloženým -ie-/-e- medzi poslednými spoluhláskami: slúchadiel -> slúchadla,
+    // oviec -> ovca, okien -> okno, vajec -> vajce (a -ie- z predĺženého -e-: špagiet -> špagety). Skúša sa
+    // až po všetkých ostatných kandidátoch, takže slovo, ktoré sa prekladalo doteraz, si svoj preklad nechá.
+    private val INSERTED_VOWELS = listOf("ie", "e")
+    private val INSERTED_BASES = listOf("a", "o", "y", "e")
+    private const val INSERTED_MIN_HEAD = 2 // „pier" (perá) by inak dalo predložku „pre"
+
     fun candidates(word: String): List<String> {
         val out = LinkedHashSet<String>()
         out.add(word)
@@ -42,7 +49,20 @@ object SkStemmer {
             val stem = if (word.endsWith(ending)) word.substring(0, word.length - ending.length) else ""
             if (stem.length >= MIN_STEM) addForms(out, stem, ending)
         }
+        addInsertedVowelForms(out, word)
         return out.toList()
+    }
+
+    // kmeň + posledná spoluhláska + {a, o, y, e} po odtrhnutí vloženej samohlásky (len medzi dvoma spoluhláskami)
+    private fun addInsertedVowelForms(out: MutableSet<String>, word: String) {
+        if (word.length < 2 || !isConsonant(word.last())) return
+        val body = word.dropLast(1)
+        val vowel = INSERTED_VOWELS.firstOrNull { body.endsWith(it) } ?: return
+        val head = body.dropLast(vowel.length)
+        if (head.length < INSERTED_MIN_HEAD || !isConsonant(head.last())) return
+        INSERTED_BASES.forEach { out.add(head + word.last() + it) }
+        // -ie- môže byť aj predĺžené -e- základného tvaru: špagiet -> špagety
+        if (vowel == "ie") INSERTED_BASES.forEach { out.add(head + "e" + word.last() + it) }
     }
 
     private fun addForms(out: MutableSet<String>, stem: String, ending: String) {

@@ -1,6 +1,7 @@
 package org.fossify.gallery.clip
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,6 +50,22 @@ class SkStemmerTest {
         // slovo samo je vždy prvé (potok, zámok sa nemenia)
         assertEquals("potok", SkStemmer.candidates("potok").first())
         assertEquals("zamok", SkStemmer.candidates("zamok").first())
+    }
+
+    // 2. pád množného čísla s vloženým -ie-/-e-: kandidáti až za všetkými doterajšími (existujúce heslo vyhrá)
+    @Test
+    fun insertedVowelInPluralGenitive() {
+        assertTrue(has("sluchadiel", "sluchadla"))
+        assertTrue(has("spagiet", "spagety"))
+        assertTrue(has("oviec", "ovca"))
+        assertTrue(has("okien", "okno"))
+        assertTrue(has("sestier", "sestra"))
+        assertTrue(has("vajec", "vajce"))
+        assertTrue(has("spagiet", "spagety"))
+        before("oviec", "ovieca", "ovca") // až za doterajšími kandidátmi
+        // krátky kmeň nič nepridá („pier" by inak dalo predložku „pre"), ani slovo bez vloženej samohlásky
+        assertFalse(has("pier", "pre"))
+        assertFalse(has("pes", "psa"))
     }
 
     @Test

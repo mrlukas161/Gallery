@@ -1,6 +1,8 @@
 # Slovník SK -> EN pre hľadanie podľa popisu (anglický CLIP), načítava ho clip/SkEnDict.kt.
 # Formát: kľúč TAB preklad. Kľúč = základný tvar malými písmenami bez diakritiky; viac slov = fráza
 # (má prednosť pred jednotlivými slovami). Pádové tvary rieši SkStemmer, nepravidelné tvary sú tu priamo.
+# Kľúč s diakritikou (len jedno slovo, sekcia „diakritika") platí len pre dopyt písaný s diakritikou
+# a má vtedy prednosť: šteňa -> puppy, hoci bez diakritiky je to stena -> wall.
 # Viacvýznamové slová = najbežnejší obrazový význam. Riadky s # sú komentáre.
 # povodne
 zapad slnka	sunset
@@ -253,7 +255,7 @@ ryza	rice
 cokolada	chocolate
 dokument	document
 faktura	invoice document
-papier	paper document
+papier	paper
 text	text document
 tabulka	table spreadsheet
 graf	chart
@@ -3196,3 +3198,148 @@ ruz na pery	lipstick
 luk a sip	bow and arrow
 topanka	shoe
 flias	bottles
+# doplnky_068 (meranie slovníka 7. 12. 2026)
+# --- z testovacích sád: tvary, ktoré stemmer nenájde (2. pád množného čísla so zmenou kmeňa)
+sluchadiel	headphones
+spagiet	spaghetti
+oviec	sheep
+# --- predmety zo zoznamu ~500 bežných slov, ktoré slovník nepoznal
+vareska	wooden spoon
+krajacia doska	cutting board
+krajaca doska	cutting board
+pacidlo	crowbar
+rybicka	small fish
+snezenka	snowdrop
+smyklavka	playground slide
+kemping	campsite
+maskarny ples	costume party
+maskarny	costume
+stoh	stack
+stoh papiera	stack of paper
+zabka	frog
+skrinka	cabinet
+suflik	drawer
+kompost	compost
+sennik	hayloft
+zalud	acorn
+dubak	porcini mushroom
+muchotravka	fly agaric
+brectan	ivy
+vresovisko	heathland
+bralo	cliff
+sedlo	saddle
+horske sedlo	mountain pass
+bobova draha	bobsleigh track
+draha	track
+zmrzlinar	ice cream vendor
+klaun	clown
+babkovy	puppet
+opona	stage curtain
+fotoalbum	photo album
+citaren	reading room
+leporelo	board book
+vodovky	watercolor paints
+plastelina	plasticine
+modelina	modeling clay
+kuchynka	toy kitchen
+kociarik	toy pram
+nosic	baby carrier
+prebalovaci pult	changing table
+flaska	baby bottle
+dojcenska flaska	baby bottle
+dudlik	pacifier
+choditko	baby walker
+babovky	sand molds
+vedierko	bucket
+utierka	kitchen towel
+koliky na pradlo	clothespins
+koliky	clothespins
+snura	rope
+smetnik	dustpan
+lampicka	desk lamp
+knihovnicka	bookcase
+rohova sedacka	corner sofa
+truba	oven
+sendvicovac	sandwich maker
+mlyncek na kavu	coffee grinder
+mlyncek	grinder
+cajova kanvica	tea kettle
+obedar	lunch box
+esus	camping pot
+pollitrak	beer glass
+kalisok	shot glass
+stamperlik	shot glass
+spachtla	spatula
+kuchynsky	kitchen
+sekacik	meat cleaver
+maziar	mortar and pestle
+cednik	colander
+krabicka	small box
+nakupny	shopping
+nakupny kosik	shopping basket
+kancelarsky	office
+pracovny	work
+pracovne rukavice	work gloves
+odpadkovy	trash
+# --- viacvýznamové slová: jednoznačné frázy (heslo samo ostáva s najbežnejším významom)
+pohar vitaza	trophy
+vitazny pohar	trophy
+zamok na dverach	door lock
+dverovy zamok	door lock
+borovicova siska	pine cone
+smrekova siska	pine cone
+jedlova siska	pine cone
+siska z lesa	pine cone
+laboratorna banka	laboratory flask
+chemicka banka	laboratory flask
+polna mys	field mouse
+domaca mys	house mouse
+biela mys	white mouse
+stavebny zeriav	construction crane
+vezovy zeriav	tower crane
+vtak zeriav	crane bird
+kralovska koruna	crown
+zubna koruna	dental crown
+koruna stromu	tree crown
+list zo stromu	leaf
+list papiera	sheet of paper
+vtacie pero	feather
+gulickove pero	ballpoint pen
+hracie kocky	dice
+drevene kocky	wooden toy blocks
+lego kocky	lego bricks
+vesmirna raketa	space rocket
+# --- „X na Y" v zmysle účelu (na + 4. pád = for, nie on)
+kos na pradlo	laundry basket
+okuliare na plavanie	swimming goggles
+taska na notebook	laptop bag
+flasa na vodu	water bottle
+krabica na topanky	shoebox
+vesiak na kabaty	coat rack
+susiak na pradlo	clothes drying rack
+kefa na vlasy	hairbrush
+nozik na ovocie	fruit knife
+# diakritika: slová, ktoré by bez diakritiky splynuli s iným heslom (bez diakritiky platí heslo vyššie)
+šteňa	puppy
+laň	doe
+pás	belt
+lúka	meadow
+dóm	cathedral
+súd	courthouse
+sál	hall
+rúž	lipstick
+kôl	wooden stake
+bôb	broad beans
+drahý	expensive
+drahá	expensive
+drahé	expensive
+drahú	expensive
+# luk (zbraň) vs. lúka bez diakritiky: luk -> bow, ostatné tvary lúky ostávajú meadow ako doteraz
+luk	bow
+luky	meadow
+luke	meadow
+luku	meadow
+lukou	meadow
+lukach	meadow
+lukami	meadow
+lukam	meadow

@@ -99,7 +99,79 @@ class SkEnDictTest {
         "lyžičiek" to "teaspoon",
         "zastávok" to "bus stop",
         "obálok" to "envelope",
+        // krok 3: 2. pád množného čísla s vloženým -ie-/-e- (slúchadiel, špagiet, oviec neprešli) a doplnky
+        "slúchadiel" to "headphones",
+        "špagiet" to "spaghetti",
+        "oviec" to "sheep",
+        "okien" to "window",
+        "vajec" to "egg",
+        "sestier" to "sister",
+        "hrušiek" to "pear",
+        "čerešní" to "cherry",
+        "kresiel" to "armchair",
+        "mydiel" to "soap",
+        "vedier" to "bucket",
+        "zrkadiel" to "mirror",
+        "ihiel" to "needle",
+        "sukien" to "skirt",
+        "skiel" to "glass",
+        "hniezd" to "nest",
+        "jabĺk" to "apple",
+        "šteniatok" to "puppy",
+        "vareškou" to "wooden spoon",
+        "na šmykľavke" to "on playground slide",
+        "brečtanom" to "ivy",
+        "plastelínou" to "plasticine",
+        "cedníkom" to "colander",
+        "dudlíka" to "pacifier",
+        "kolíkmi" to "clothespins",
+        "s fľaškou" to "with baby bottle",
+        "sedlom" to "saddle",
+        "papiera" to "paper",
+        "maškarný ples" to "costume party",
+        "pracovné rukavice" to "work gloves",
+        "kôš na prádlo" to "laundry basket",
+        "list papiera" to "sheet of paper",
         )
+
+        // kľúče s diakritikou: dopyt s diakritikou -> očakávaný preklad (bez diakritiky platí heslo bez nej)
+        private val ACCENTED = listOf(
+            "šteňa" to "puppy",
+            "stena" to "wall",
+            "stene" to "wall",
+            "šteňaťa" to "puppies",
+            "šteniatko" to "puppy",
+            "šteniatkom" to "puppy",
+            "laň" to "doe",
+            "laňou" to "doe",
+            "lan" to "rope",
+            "pás" to "belt",
+            "s pásom" to "with belt",
+            "pas" to "passport",
+            "luk" to "bow",
+            "s lukom" to "with bow",
+            "lúk" to "meadow",
+            "na lúke" to "on meadow",
+            "na luke" to "on meadow",
+            "dóm" to "cathedral",
+            "dom" to "house",
+            "súd" to "courthouse",
+            "sud" to "barrel",
+            "sál" to "hall",
+            "šál" to "scarf",
+            "rúž" to "lipstick",
+            "ruža" to "rose",
+            "ráno" to "morning",
+            "drahé auto" to "expensive car",
+            "dráha" to "track",
+        )
+
+        // celé slová anglického slovníka CLIP (assets/clip/vocab.json, „slovo</w>") — ako ClipEncoder.knowsWord
+        private val CLIP_WORDS: Set<String> by lazy {
+            val vocab = listOf("src/main/assets/clip/vocab.json", "app/src/main/assets/clip/vocab.json")
+                .map { File(it) }.first { it.exists() }.readText(Charsets.UTF_8)
+            Regex("\"([^\"\\\\]*)</w>\"\\s*:").findAll(vocab).map { it.groupValues[1] }.toHashSet()
+        }
 
         // slovenské dopyty benchmarku (Caltech-256, COCO, frázy) — diag/benchmark/queries.py
         private val BENCHMARK = listOf(
@@ -125,14 +197,88 @@ class SkEnDictTest {
 
     private fun tr(q: String) = DICT.translate(q)
 
+    // preklad tak, ako ho robí appka (ClipSearch: slovo celé v slovníku CLIP je anglické)
+    private fun app(q: String) = DICT.translate(q) { it in CLIP_WORDS }
+
     @Test
     fun dictionaryHasEnoughUniqueNormalizedKeys() {
-        assertTrue("hesiel: ${DICT.size}", DICT.size >= 3000)
+        assertTrue("hesiel: ${DICT.size}", DICT.size >= 3300)
         val keys = FILE.readLines(Charsets.UTF_8).filter { it.isNotBlank() && !it.startsWith("#") }
             .map { it.substringBefore('\t') }
         assertEquals("duplicitné kľúče", keys.size, keys.toSet().size)
         keys.forEach { key ->
-            assertTrue("kľúč „$key“ nie je malými písmenami bez diakritiky", key.matches(Regex("[a-z0-9 ]+")))
+            // bez diakritiky, alebo zámerný kľúč s diakritikou (len jedno slovo malými písmenami)
+            val plain = key.matches(Regex("[a-z0-9 ]+"))
+            val accented = key.matches(Regex("\\p{Ll}+")) && key.any { it.code >= 128 }
+            assertTrue("kľúč „$key“ nie je malými písmenami bez diakritiky", plain || accented)
+        }
+    }
+
+    @Test
+    fun additionsFromMeasurementAreTranslated() {
+        assertEquals("headphones", tr("slúchadiel").text)
+        assertEquals("wooden spoon", tr("vareška").text)
+        assertEquals("cutting board", tr("krájacia doska").text)
+        assertEquals("playground slide", tr("šmykľavka").text)
+        assertEquals("trophy", tr("pohár víťaza").text)
+        assertEquals("door lock", tr("zámok na dverách").text)
+        assertEquals("field mouse", tr("poľná myš").text)
+        assertEquals("pine cone", tr("borovicová šiška").text)
+        assertEquals("fruit knife", tr("nožík na ovocie").text)
+        // existujúce heslo papier: „paper", nie „paper document" (nožnice na papier)
+        assertEquals("paper", tr("papier").text)
+        assertEquals("scissors on paper", tr("nožnice na papier").text)
+    }
+
+    // šteňa nesmie byť stena: kľúč s diakritikou vyhrá, ale len pre slovo písané s diakritikou
+    @Test
+    fun accentedKeysWinOnlyForAccentedWords() {
+        ACCENTED.forEach { (q, expected) -> assertEquals(q, expected, tr(q).text) }
+        assertEquals("wall", tr("stena").text) // „šteňa" bez diakritiky = stena, nerozlíši sa
+        assertEquals("puppy", tr("Šteňa").text)
+    }
+
+    // Splývajúce dvojice (bod 2): každý kľúč s diakritikou dáva iný preklad než to isté slovo bez diakritiky —
+    // inak je zbytočný. Výnimka: lúka (meadow) — kľúč je tu pre 2. pád „lúk", lebo „luk" je bow.
+    @Test
+    fun accentedKeysSplitACollision() {
+        val accented = FILE.readLines(Charsets.UTF_8).filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.substringBefore('\t') }.filter { key -> key.any { it.code >= 128 } }
+        assertTrue(accented.containsAll(listOf("šteňa", "laň", "pás", "lúka")))
+        accented.filter { it != "lúka" }.forEach { key ->
+            val plain = Normalizer.normalize(key, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+            assertTrue("$key = $plain", tr(key).text != tr(plain).text)
+        }
+        assertEquals("meadow", tr("lúk").text)
+    }
+
+    // anglický dopyt z viacerých slov sa neprekladá („red box" nie „red boxing")
+    @Test
+    fun englishMultiWordQueriesStayEnglish() {
+        listOf("red box", "old plane", "wine list").forEach { q ->
+            assertEquals(q, q, app(q).text)
+            assertTrue(q, app(q).unknown.isEmpty())
+        }
+        assertEquals("red box", app("Red BOX").text.lowercase())
+        // jedno slovo sa nerozlíši — slovenčina má prednosť ako doteraz
+        assertEquals("plan", app("plane").text)
+        // slovenská predložka/spojka alebo diakritika = slovenský dopyt
+        assertEquals("pizza on table", app("pizza na stole").text)
+        assertEquals("and dog", app("a dog").text)
+        assertEquals("dog on table", app("pes na stole").text)
+        assertEquals("house near sea", app("dom pri mori").text)
+        assertEquals("in summer", app("v lete").text)
+        // čísla nie sú anglické slová
+        assertEquals(tr("pes 2024").text, app("pes 2024").text)
+    }
+
+    // Poistka bodu 8: pravidlo nezmení preklad žiadneho dopytu benchmarku ani skloňovaného tvaru
+    // (s diakritikou aj bez nej) — tr() pravidlo nespustí (bez slovníka CLIP nie je nič jasne anglické).
+    @Test
+    fun englishRuleKeepsBenchmarkAndFormsTranslations() {
+        val all = BENCHMARK + FORMS.map { it.first } + ACCENTED.map { it.first }
+        (all + all.map { Normalizer.normalize(it, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "") }).forEach { q ->
+            assertEquals(q, tr(q).text, app(q).text)
         }
     }
 
@@ -208,8 +354,11 @@ class SkEnDictTest {
 
     @Test
     fun parseSkipsCommentsAndNormalizesKeys() {
-        val map = SkEnDictionary.parse(sequenceOf("# komentár", "", "Ďalekohľad\tbinoculars", "zle", "a\tand", "A\tx"))
-        assertEquals(mapOf("dalekohlad" to "binoculars", "a" to "and"), map)
+        val map = SkEnDictionary.parse(
+            sequenceOf("# komentár", "", "Dalekohlad\tbinoculars", "zle", "a\tand", "A\tx", "Šteňa \tpuppy"),
+        )
+        // veľké písmená a medzery preč; diakritika ostáva (kľúč s ňou je zámerný)
+        assertEquals(mapOf("dalekohlad" to "binoculars", "a" to "and", "šteňa" to "puppy"), map)
     }
 
     @Test
