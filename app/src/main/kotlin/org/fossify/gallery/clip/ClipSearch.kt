@@ -29,23 +29,7 @@ object ClipSearch {
         @Synchronized
         fun mlEncoder(): ClipMlEncoder = mlEnc ?: ClipMlEncoder(app).also { mlEnc = it }
 
-        // „Nájsť podobné fotky": vektor otvorenej fotky z clip.db porovnaný s ostatnými (rovnaká cache vektorov
-    // ako hľadanie, po nečinnosti sa uvoľní); prvých topN po filtri accept, od najpodobnejšej, bez fotky samotnej.
-    fun similar(context: Context, path: String, accept: (String) -> Boolean, topN: Int): List<String> = try {
-        val row = ClipDatabase.getInstance(context).ClipDao().getByPath(path)
-        if (row == null) {
-            emptyList()
-        } else {
-            val query = ClipEncoder.toFloats(row.embedding)
-            closer(context).use { s ->
-                DescriptionLogic.similarTo(path, query, vectors(context, s), accept, topN).map { it.path }
-            } ?: emptyList()
-        }
-    } catch (ignored: Exception) {
-        emptyList()
-    }
-
-    fun invalidate() {
+        fun invalidate() {
             cache = null
             cacheSize = -1
         }
@@ -102,26 +86,34 @@ object ClipSearch {
 
     // Všetky fotky nad prahom zoradené podľa podobnosti (top-N vyberá volajúci až po filtri viditeľnosti)
     // a stav: chýbajúci model, prázdny index, spracovaných X z N, nepreložené slová, použitý model.
-    fun search(context: Context, query: String, minCos: Float): DescriptionOutcome {
+    // scope = zúženie volajúceho (otvorený priečinok): spracovaných X z N sa potom počíta len v ňom
+    fun search(
+        context: Context,
+        query: String,
+        minCos: Float,
+        scope: ((String) -> Boolean)? = null,
+    ): DescriptionOutcome {
         val q = query.trim()
         if (q.length < 2) return DescriptionOutcome.empty(DescriptionStatus.State.NOT_RUN)
         val en = ClipModels.textualPresent(context)
         val ml = mlAllowed(context)
         if (!en && !ml) return DescriptionOutcome.empty(DescriptionStatus.State.MODEL_MISSING)
         return try {
-            closer(context).use { s -> searchIn(context, s, q, en, ml, minCos) }
+            closer(context).use { s -> searchIn(context, s, q, ModelFlags(en, ml), minCos, scope) }
                 ?: DescriptionOutcome.empty(DescriptionStatus.State.MODEL_FAILED)
         } catch (ignored: Exception) {
             DescriptionOutcome.empty(DescriptionStatus.State.ERROR)
         }
     }
 
+    private class ModelFlags(val english: Boolean, val multilingual: Boolean)
+
     private fun searchIn(
-        context: Context, s: Session, q: String, en: Boolean, ml: Boolean, minCos: Float,
+        context: Context, s: Session, q: String, models: ModelFlags, minCos: Float, scope: ((String) -> Boolean)?,
     ): DescriptionOutcome {
         val enc = s.encoder()
         val tr = SkEnDict.get(context).translate(q) { enc.knowsWord(it) }
-        val order = DescriptionLogic.modelOrder(tr.unknown.isEmpty(), en, ml)
+        val order = DescriptionLogic.modelOrder(tr.unknown.isEmpty(), models.english, models.multilingual)
         var used: TextModel? = null
         var qv: FloatArray? = null
         for (model in order) {
@@ -138,7 +130,7 @@ object ClipSearch {
         )
         val qVec = qv ?: return DescriptionOutcome(emptyList(), status)
         val vecs = vectors(context, s)
-        val allowed = IndexStatus.allowedPhotos(context)
+        val allowed = DescriptionLogic.inScope(IndexStatus.allowedPhotos(context), scope)
         if (vecs.isEmpty()) {
             val empty = status.copy(state = DescriptionStatus.State.INDEX_EMPTY, total = allowed.size)
             return DescriptionOutcome(emptyList(), empty)

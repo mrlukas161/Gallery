@@ -1,8 +1,10 @@
 package org.fossify.gallery.helpers
 
+import org.fossify.gallery.clip.DescriptionNotice
 import org.fossify.gallery.clip.DescriptionStatus
 import org.fossify.gallery.clip.ScoredPath
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -60,6 +62,21 @@ class SmartSearchResultTest {
         val parts = r.splitForGrid(listOf("/x/cat.jpg", "/x/peter.jpg"), "zzz") { name(it) }
         assertEquals(listOf("/x/peter.jpg"), parts.exact)
         assertTrue(parts.described.isEmpty())
+    }
+
+    // „Lukáš" (meno osoby s diakritikou) nie je v slovníku — nad fotkami osoby sa nesmie ukázať
+    // „Slovo „lukáš" nepoznám…" s ponukou stiahnuť 540 MB
+    @Test
+    fun personQueryHasNoStatusLine() {
+        val unknown = DescriptionStatus(DescriptionStatus.State.OK, 10, 20_000, listOf("lukáš"))
+        val person = result(listOf("/x/lukas.jpg"), emptyList(), person = true).copy(description = unknown)
+        assertNull(person.notice(false))
+        assertNull(person.copy(description = DescriptionStatus(DescriptionStatus.State.MODEL_MISSING)).notice(false))
+        // bez osoby sa to isté slovo hlási
+        assertEquals(
+            DescriptionNotice.UnknownWords(listOf("lukáš"), true),
+            person.copy(namedPerson = false).notice(false),
+        )
     }
 
     @Test

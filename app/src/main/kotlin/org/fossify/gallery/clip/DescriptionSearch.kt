@@ -46,6 +46,9 @@ data class DescriptionOutcome(val matches: List<ScoredPath>, val status: Descrip
 }
 
 object DescriptionLogic {
+    private const val INCOMPLETE_MIN_MISSING = 20
+    private const val INCOMPLETE_PERCENT_DIVISOR = 100 // 1 %
+
     // Poradie textových modelov (prvý, ktorý dopyt spracuje, vyhrá):
     //  - všetky významové slová sú v slovníku -> anglický preklad do pôvodného modelu (najpresnejšie),
     //  - inak viacjazyčný model, ak je stiahnutý (rozumie aj slovám mimo slovníka),
@@ -74,6 +77,10 @@ object DescriptionLogic {
     // koľko spracovaných fotiek je v povolenom rozsahu (index môže mať riadky práve zamknutého priečinka)
     fun coverage(indexedPaths: Iterable<String>, allowed: Set<String>): Int = indexedPaths.count { it in allowed }
 
+    // celok N pre „spracovaných X z N": povolené fotky, pri hľadaní v priečinku len tie z neho (scope)
+    fun inScope(allowed: Set<String>, scope: ((String) -> Boolean)?): Set<String> =
+        if (scope == null) allowed else allowed.filterTo(HashSet(), scope)
+
     // „Nájsť podobné fotky": fotky najpodobnejšie vektoru otvorenej fotky, od najpodobnejšej, bez nej samotnej;
     // prvých topN až po filtri (viditeľnosť). Bez prahu — vždy sa ukážu najbližšie fotky.
     fun similarTo(
@@ -88,7 +95,9 @@ object DescriptionLogic {
     // nakoniec neúplný index. Chyby a nespustené hľadanie sa tu nehlásia (nie je čo ponúknuť).
     fun notice(status: DescriptionStatus, multilingualPresent: Boolean): DescriptionNotice? = when (status.state) {
         DescriptionStatus.State.MODEL_MISSING -> DescriptionNotice.ModelMissing
-        DescriptionStatus.State.INDEX_EMPTY -> incomplete(status)
+        DescriptionStatus.State.INDEX_EMPTY ->
+            if (status.total > 0) DescriptionNotice.Incomplete(0, status.total) else null
+
         DescriptionStatus.State.OK ->
             if (status.unknownWords.isNotEmpty() && !status.multilingual) {
                 DescriptionNotice.UnknownWords(status.unknownWords, !multilingualPresent)
@@ -99,8 +108,13 @@ object DescriptionLogic {
         else -> null
     }
 
+    // Neúplný index sa hlási len pri zmysluplnom rozdiele: pár fotiek, ktoré sa nedajú prečítať (poškodený
+    // súbor, nepodporovaný formát), sa nespracuje nikdy a riadok by inak ostal pri každom hľadaní natrvalo.
+    private fun incompleteWorthTelling(indexed: Int, total: Int): Boolean =
+        total > 0 && total - indexed > maxOf(INCOMPLETE_MIN_MISSING, total / INCOMPLETE_PERCENT_DIVISOR)
+
     private fun incomplete(status: DescriptionStatus): DescriptionNotice? =
-        if (status.total > 0 && status.indexed < status.total) {
+        if (incompleteWorthTelling(status.indexed, status.total)) {
             DescriptionNotice.Incomplete(status.indexed, status.total)
         } else {
             null

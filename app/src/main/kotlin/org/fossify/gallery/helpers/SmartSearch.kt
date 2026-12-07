@@ -3,6 +3,8 @@ package org.fossify.gallery.helpers
 import android.content.Context
 import org.fossify.gallery.clip.ClipSearch
 import org.fossify.gallery.clip.DescriptionLogic
+import org.fossify.gallery.clip.DescriptionNotice
+import org.fossify.gallery.clip.DescriptionOutcome
 import org.fossify.gallery.clip.DescriptionStatus
 import org.fossify.gallery.clip.ScoredPath
 import org.fossify.gallery.faces.OcrDatabase
@@ -28,7 +30,8 @@ object SmartSearch {
     private const val CLIP_MIN_COS = 0.23f
     private const val CLIP_TOP_N = 40
 
-    fun search(context: Context, query: String, accept: (String) -> Boolean = { true }): SmartSearchResult {
+    // scope = zúženie volajúceho (otvorený priečinok); null = celá knižnica
+    fun search(context: Context, query: String, scope: ((String) -> Boolean)? = null): SmartSearchResult {
         // dopyt si zapamätaj TU — jedno miesto pre všetky vstupy hľadania (hlavná lupa,
         // mriežka, Dokumenty), aby predznačenie slov na fotke fungovalo odvšadiaľ;
         // prázdny dopyt zvýraznenie zruší (nezvýrazňuje sa staré slovo z minula)
@@ -41,7 +44,7 @@ object SmartSearch {
         val whole = SearchTerms.meaningful(SearchTerms.wholeTokens(normalized))
 
         val visibility = Visibility(context)
-        val allowed: (String) -> Boolean = { visibility.isVisible(it) && accept(it) }
+        val allowed: (String) -> Boolean = { visibility.isVisible(it) && (scope == null || scope(it)) }
         val exact = LinkedHashMap<String, MutableSet<ExactKind>>()
         fun add(paths: Collection<String>, kind: ExactKind) =
             paths.forEach { if (allowed(it)) exact.getOrPut(it) { LinkedHashSet() }.add(kind) }
@@ -51,7 +54,14 @@ object SmartSearch {
         add(textMatches(context, whole), ExactKind.TEXT)
         add(qrMatches(context, whole), ExactKind.QR)
 
-        val described = ClipSearch.search(context, query, CLIP_MIN_COS)
+        // Dopyt sedí na meno osoby: hľadá sa človek, nie scéna — zhody podľa popisu by obrazovka aj tak
+        // zahodila („peter -> mačky"), takže CLIP sa vôbec nespúšťa (ani viacjazyčný model ~500 MB do pamäte)
+        // a riadok stavu nehlási „nepoznané" meno s diakritikou („Lukáš").
+        val described = if (personPaths != null) {
+            DescriptionOutcome.empty(DescriptionStatus.State.NOT_RUN)
+        } else {
+            ClipSearch.search(context, query, CLIP_MIN_COS, scope)
+        }
         return SmartSearchResult(
             exact = exact,
             described = DescriptionLogic.select(described.matches, allowed, CLIP_TOP_N),
@@ -143,6 +153,11 @@ data class SmartSearchResult(
         }
         return GridParts(exactHits.map { it.value.first }, describedItems)
     }
+
+    // Riadok stavu nad výsledkami (null = nie je čo povedať). Pri hľadaní osoby nikdy — zhody podľa popisu
+    // sa vtedy neukazujú, takže hlásenie o modeli, nepoznanom slove či neúplnom indexe by len mýlilo.
+    fun notice(multilingualPresent: Boolean): DescriptionNotice? =
+        if (namedPerson) null else DescriptionLogic.notice(description, multilingualPresent)
 
     companion object {
         val EMPTY = SmartSearchResult(

@@ -42,6 +42,16 @@ class SkStemmerTest {
     }
 
     @Test
+    fun diminutivePluralGenitiveBeforeBareStem() {
+        before("kociek", "kocka", "koc")
+        before("salok", "salka", "sal")
+        before("lyziciek", "lyzicka", "lyzic")
+        // slovo samo je vždy prvé (potok, zámok sa nemenia)
+        assertEquals("potok", SkStemmer.candidates("potok").first())
+        assertEquals("zamok", SkStemmer.candidates("zamok").first())
+    }
+
+    @Test
     fun singularBeforePlural() {
         before("bicykla", "bicykel", "bicykle")
         before("restauracii", "restauracia", "restauracie")

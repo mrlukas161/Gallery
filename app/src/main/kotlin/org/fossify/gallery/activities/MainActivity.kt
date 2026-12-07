@@ -699,9 +699,14 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             itemClicked(FAVORITES)
         }
         page.homeStatus.setOnClickListener {
-            org.fossify.gallery.services.IndexingService.start(
-                this, org.fossify.gallery.services.IndexingService.TASK_ALL,
-            )
+            if (homeClipModelMissing) {
+                // všetko spracované, chýba len model hľadania predmetov: stiahni ho (na mobilných dátach s otázkou)
+                SearchScreen.downloadClip(this)
+            } else {
+                org.fossify.gallery.services.IndexingService.start(
+                    this, org.fossify.gallery.services.IndexingService.TASK_ALL,
+                )
+            }
             refreshHomeStatus()
         }
         page.homeFoldersHeader.setOnClickListener {
@@ -868,6 +873,10 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         }
     }
 
+    // Domov ukazuje „spracované, chýba model" — ťuk vtedy stiahne model, nie celé spracovanie
+    @Volatile
+    private var homeClipModelMissing = false
+
     // rovnaký údaj ako prehľad spracovania v Nastaveniach, len v jednom riadku
     private fun refreshHomeStatus() {
         ensureBackgroundThread {
@@ -890,12 +899,13 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                     return@runOnUiThread
                 }
 
+                homeClipModelMissing = summary == IndexStatus.Summary.DONE_WITHOUT_CLIP_MODEL
                 binding.pageHome.homeStatus.text = when {
                     live.isNotEmpty() -> live
                     error != null -> getString(R.string.index_overview_error, error)
                     percent < 0 -> getString(R.string.c4_home_status_failed)
                     summary == IndexStatus.Summary.DONE_WITHOUT_CLIP_MODEL ->
-                        getString(R.string.a3_index_overview_done_no_clip)
+                        getString(R.string.hladanie_home_clip_missing)
 
                     summary == IndexStatus.Summary.DONE -> getString(R.string.index_overview_done)
                     else -> getString(R.string.index_overview_summary, percent)

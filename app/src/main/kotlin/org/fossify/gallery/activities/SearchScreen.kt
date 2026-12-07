@@ -15,7 +15,6 @@ import org.fossify.commons.extensions.toast
 import org.fossify.gallery.R
 import org.fossify.gallery.clip.ClipMlModels
 import org.fossify.gallery.clip.ClipModels
-import org.fossify.gallery.clip.DescriptionLogic
 import org.fossify.gallery.clip.DescriptionNotice
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.MediaFetcher
@@ -54,10 +53,10 @@ internal object SearchScreen {
 
     // čo povedať v riadku stavu (volať na pozadí — zisťuje, či je stiahnutý viacjazyčný model)
     fun notice(context: Context, result: SmartSearchResult): DescriptionNotice? =
-        DescriptionLogic.notice(result.description, ClipMlModels.present(context))
+        if (result.namedPerson) null else result.notice(ClipMlModels.present(context))
 
-    // riadok stavu nad výsledkami; ťuk pri chýbajúcom modeli ho stiahne, pri neznámom slove ponúkne
-    // slovenské hľadanie (cez mobilné dáta až po potvrdení)
+    // riadok stavu nad výsledkami; ťuk pri chýbajúcom modeli ho stiahne, pri neúplnom indexe spracuje zvyšok,
+    // pri neznámom slove ponúkne slovenské hľadanie (sťahovanie cez mobilné dáta až po potvrdení)
     fun bindNotice(activity: Activity, view: TextView, notice: DescriptionNotice?) {
         if (notice == null) {
             view.beGone()
@@ -89,9 +88,21 @@ internal object SearchScreen {
                 unknownText(activity, notice) to offer
             }
 
-            is DescriptionNotice.Incomplete ->
-                activity.getString(R.string.hladanie_notice_incomplete, notice.indexed, notice.total) to null
+            // ťuk spracuje zvyšok hneď — pri ľahkom profile alebo prázdnom indexe by sám nedobehol nikdy
+            is DescriptionNotice.Incomplete -> withOffer(
+                activity.getString(R.string.hladanie_notice_incomplete, notice.indexed, notice.total),
+                activity.getString(R.string.hladanie_offer_process),
+            ) to { downloadClip(activity) }
         }
+
+    // text riadku + podčiarknutá ponuka (čo spraví ťuk)
+    private fun withOffer(text: String, offer: String): CharSequence {
+        val out = SpannableStringBuilder(text).append(' ')
+        val start = out.length
+        out.append(offer)
+        out.setSpan(UnderlineSpan(), start, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return out
+    }
 
     private fun unknownText(activity: Activity, notice: DescriptionNotice.UnknownWords): CharSequence {
         val quoted = notice.words.joinToString(", ") { "„$it“" }
@@ -100,21 +111,26 @@ internal object SearchScreen {
         } else {
             R.string.hladanie_notice_unknown_more
         }
-        val text = SpannableStringBuilder(activity.getString(res, quoted))
-        if (notice.offerMultilingual) {
-            text.append(' ')
-            val start = text.length
-            text.append(activity.getString(R.string.hladanie_offer_multilingual))
-            text.setSpan(UnderlineSpan(), start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val text = activity.getString(res, quoted)
+        return if (notice.offerMultilingual) {
+            withOffer(text, activity.getString(R.string.hladanie_offer_multilingual))
+        } else {
+            text
         }
-        return text
     }
 
-    // rovnaká cesta ako Nastavenia → Hľadanie predmetov: stiahne model a spracuje fotky
-    private fun downloadClip(activity: Activity) {
-        confirmOnMetered(activity, activity.getString(R.string.a3_clip_size_main)) {
+    // Rovnaká cesta ako Nastavenia → Hľadanie predmetov: stiahne chýbajúci model a spracuje fotky (aj pri
+    // ľahkom profile — je to výslovná voľba). Na mobilných dátach sa pred sťahovaním modelu spýta; keď sú
+    // modely stiahnuté, nič sa nesťahuje a spustí sa rovno. Používa aj Domov.
+    fun downloadClip(activity: Activity) {
+        val start = {
             IndexingService.start(activity, IndexingService.TASK_CLIP)
             activity.toast(R.string.indexing_started_bg)
+        }
+        if (ClipModels.bothPresent(activity)) {
+            start()
+        } else {
+            confirmOnMetered(activity, activity.getString(R.string.a3_clip_size_main), start)
         }
     }
 

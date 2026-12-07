@@ -99,6 +99,30 @@ class DescriptionSearchTest {
         assertNull(DescriptionLogic.notice(status(DescriptionStatus.State.INDEX_EMPTY), false))
     }
 
+    // pár fotiek, ktoré sa nedajú prečítať, sa nespracuje nikdy — riadok „X z N" nesmie ostať natrvalo
+    @Test
+    fun incompleteIndexOnlyWithMeaningfulGap() {
+        fun ok(indexed: Int, total: Int) =
+            DescriptionLogic.notice(status(DescriptionStatus.State.OK, indexed, total), false)
+        assertNull(ok(19_999, 20_000))
+        assertNull(ok(19_800, 20_000)) // chýba presne 1 %
+        assertEquals(DescriptionNotice.Incomplete(19_799, 20_000), ok(19_799, 20_000))
+        assertNull(ok(80, 100)) // chýba 20 (najmenej 20 fotiek)
+        assertEquals(DescriptionNotice.Incomplete(79, 100), ok(79, 100))
+        // prázdny index sa hlási vždy, aj pri malej knižnici
+        assertEquals(
+            DescriptionNotice.Incomplete(0, 5),
+            DescriptionLogic.notice(status(DescriptionStatus.State.INDEX_EMPTY, total = 5), false),
+        )
+    }
+
+    @Test
+    fun totalCountsOnlyOpenFolderWhenScoped() {
+        val allowed = setOf("/dcim/a.jpg", "/dcim/b.jpg", "/pics/c.jpg")
+        assertEquals(allowed, DescriptionLogic.inScope(allowed, null))
+        assertEquals(setOf("/pics/c.jpg"), DescriptionLogic.inScope(allowed) { it.startsWith("/pics/") })
+    }
+
     @Test
     fun noNoticeWhenNotRunOrFailed() {
         assertNull(DescriptionLogic.notice(status(DescriptionStatus.State.NOT_RUN), false))

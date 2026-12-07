@@ -93,6 +93,12 @@ class SkEnDictTest {
         "pred domom" to "in front of house",
         "za domom" to "behind house",
         "mačky a psy" to "cats and dogs",
+        // 2. pád množného čísla -iek/-ok od -ka/-ko má prednosť pred holým kmeňom (koč, šál, lyžica)
+        "kociek" to "cube",
+        "šálok" to "cup",
+        "lyžičiek" to "teaspoon",
+        "zastávok" to "bus stop",
+        "obálok" to "envelope",
         )
 
         // slovenské dopyty benchmarku (Caltech-256, COCO, frázy) — diag/benchmark/queries.py

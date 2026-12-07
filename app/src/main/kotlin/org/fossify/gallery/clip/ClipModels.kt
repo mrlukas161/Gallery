@@ -31,7 +31,7 @@ object ClipModels {
     fun textualPresent(context: Context): Boolean = textualFile(context).let { it.exists() && it.length() >= TEXTUAL_MIN }
     fun bothPresent(context: Context): Boolean = visualPresent(context) && textualPresent(context)
 
-    // Mobilné dáta / meraná sieť? Pred sťahovaním veľkých modelov (~150–580 MB) sa na takejto
+    // Mobilné dáta / meraná sieť? Pred sťahovaním veľkých modelov (~600 MB) sa na takejto
     // sieti pýta potvrdenie — na WiFi sa sťahuje bez otázok.
     fun isMeteredNetwork(context: Context): Boolean = try {
         val cm = context.applicationContext

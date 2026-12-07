@@ -47,8 +47,11 @@ object SkStemmer {
 
     private fun addForms(out: MutableSet<String>, stem: String, ending: String) {
         FIRST[ending]?.forEach { out.add(stem + it) }
-        EARLY.forEach { out.add(stem + it) }
+        // -iek/-ok je takmer vždy 2. pád množného čísla od -ka/-ko/-ky, preto tieto tvary pred holým kmeňom:
+        // kociek -> kocka (nie koč), šálok -> šálka (nie šál), lyžičiek -> lyžička (nie lyžica). Slovo samo
+        // ostáva prvé, takže „potok" či „zámok" sa nemenia.
         if (ending in DIMINUTIVE) DIMINUTIVE_BASES.forEach { out.add(stem + it) }
+        EARLY.forEach { out.add(stem + it) }
         // pohyblivá samohláska medzi dvoma spoluhláskami na konci kmeňa: svetr -> sveter, kvietk -> kvietok
         if (isConsonant(stem[stem.length - 1]) && isConsonant(stem[stem.length - 2])) {
             val head = stem.dropLast(1)
