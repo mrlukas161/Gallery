@@ -42,7 +42,7 @@
     <string name="portraits">Portréty</string>
     <string name="no_media_with_filters">So zvolenými filtrami sa nenašli žiadne fotky ani videá.</string>
     <string name="change_filters_underlined"><u>Zmeniť filtre</u></string>
-    <string name="hide_folder_description">Táto funkcia skryje priečinok pridaním súboru „.nomedia“, skryté budú aj podpriečinky. Uvidíš ich, keď v nastaveniach zapneš „Zobraziť skryté priečinky“. Pokračovať\?</string>
+    <string name="hide_folder_description">Táto funkcia skryje priečinok pridaním súboru „.nomedia“, skryté budú aj podpriečinky. Uvidíš ich, keď v nastaveniach zapneš „Zobraziť skryté položky“. Pokračovať\?</string>
     <string name="exclude_folder_parent">Vylúčiť aj nadradený priečinok\?</string>
     <string name="hidden_folders">Skryté priečinky</string>
     <string name="manage_hidden_folders">Spravovať skryté priečinky</string>
@@ -197,7 +197,7 @@
     <string name="password_protect_excluded">Uzamknúť viditeľnosť vylúčených priečinkov heslom</string>
     <string name="media_management_manual">Niečo sa pokazilo. Choď do nastavení zariadenia - Aplikácie - Špeciálny prístup aplikácií - Aplikácie na správu médií a povoľ tejto appke správu médií.</string>
     <string name="media_management_note">Ak presmerovanie nefunguje, choď do nastavení zariadenia - Aplikácie - Špeciálny prístup aplikácií - Aplikácie na správu médií a povoľ tejto appke správu médií.</string>
-    <string name="media_management_alternative">Ak to nejde, choď do nastavení zariadenia - Aplikácie - Špeciálny prístup aplikácií - Aplikácie na správu médií a povoľ tejto appke správu médií.</string>
+    <string name="media_management_alternative">Ak to nechceš povoliť, môžeš namiesto toho ísť do nastavení zariadenia - Aplikácie - Špeciálny prístup aplikácií - Aplikácie na správu médií a povoliť tejto appke správu médií.</string>
     <string name="alternative_media_access">Ako alternatívu môžeš povoliť prístup iba k fotkám a videám. Vtedy ale nebudeš môcť pracovať so skrytými súbormi.</string>
     <string name="media_only">Iba médiá</string>
     <string name="all_files">Všetky súbory</string>
@@ -232,7 +232,7 @@
     <string name="faq_13_title">Na obrázkoch vidno farebné pásy. Ako zlepším kvalitu obrázkov\?</string>
     <string name="faq_13_text">Súčasné riešenie funguje správne vo väčšine prípadov. Ak ale chceš obrázky v lepšej kvalite, zapni v nastaveniach appky v časti „Hlboko priblížiteľné obrázky“ možnosť „Zobrazovať obrázky v najlepšej možnej kvalite“.</string>
     <string name="faq_14_title">Skryl som súbor alebo priečinok, ako ho odkryjem\?</string>
-    <string name="faq_14_text">Buď v menu hlavnej obrazovky použi „Dočasne zobraziť skryté položky“, alebo v nastaveniach appky zapni „Zobraziť skryté položky“, tým sa skryté položky zobrazia. Ak ich chceš odkryť, dlho ich podrž a zvoľ „Odkryť“. Priečinky sa skrývajú pridaním skrytého súboru „.nomedia“, ten môžeš vymazať aj v ľubovoľnom správcovi súborov. Skrytie platí aj pre podpriečinky: ak skryješ priečinok, skryjú sa aj jeho podpriečinky. Ak teda chceš odkryť podpriečinok, musíš odkryť aj jeho nadradené priečinky.</string>
+    <string name="faq_14_text">Buď v menu hlavnej obrazovky použi „Dočasne zobraziť skryté“, alebo v nastaveniach appky zapni „Zobraziť skryté položky“, tým sa skryté položky zobrazia. Ak ich chceš odkryť, dlho ich podrž a zvoľ „Odkryť“. Priečinky sa skrývajú pridaním skrytého súboru „.nomedia“, ten môžeš vymazať aj v ľubovoľnom správcovi súborov. Skrytie platí aj pre podpriečinky: ak skryješ priečinok, skryjú sa aj jeho podpriečinky. Ak teda chceš odkryť podpriečinok, musíš odkryť aj jeho nadradené priečinky.</string>
     <string name="faq_15_title">Prečo appka zaberá toľko miesta\?</string>
     <string name="faq_15_text">Cache appky môže mať najviac 250 MB, vďaka nej sa obrázky načítavajú rýchlejšie. Ak je appka ešte väčšia, pravdepodobne je to množstvom súborov v Koši. Tie sa počítajú do veľkosti appky. Ak ich chceš vymazať, môžeš Kôš otvoriť a položky vymazať ručne, alebo ho vysypať v nastaveniach appky. Položky v Koši sa automaticky mažú po 30 dňoch.</string>
     <string name="faq_16_title">Čo sa stalo so skrývaním súborov a priečinkov a prečo nevidím žiadne skryté položky\?</string>

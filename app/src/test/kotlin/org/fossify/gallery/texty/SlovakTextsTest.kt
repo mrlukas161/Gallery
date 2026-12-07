@@ -75,6 +75,15 @@ class SlovakTextsTest {
         for ((name, text) in NAMED) assertEquals(name, text, byName[name])
     }
 
+    // názvy v úvodzovkách musia byť presné texty menu a nastavení (show_hidden_items, temporarily_show_hidden)
+    @Test fun hintsQuoteRealLabels() {
+        val byName = all().filter { it.kind == "string" }.associate { it.name to it.texts.getValue("") }
+        assertTrue(byName.getValue("hide_folder_description").contains("zapneš „Zobraziť skryté položky“"))
+        val faq = byName.getValue("faq_14_text")
+        assertTrue(faq.contains("použi „Dočasne zobraziť skryté“,") && faq.contains("zapni „Zobraziť skryté položky“"))
+        assertTrue(byName.getValue("media_management_alternative").startsWith("Ak to nechceš povoliť"))
+    }
+
     private companion object {
         val FORMAT = Regex("""%(?:(\d+)\$)?([sdfx])""")
 
@@ -105,6 +114,8 @@ class SlovakTextsTest {
             "search_in_placeholder" to "Hľadať v priečinku „%s“",
             "search_files" to "Hľadať",
             "no_media_add_included" to "Nenašli sa žiadne fotky ani videá. Pridaj priečinok, ktorý ich obsahuje.",
+            "font" to "Písmo",
+            "app_font" to "Písmo appky",
         )
     }
 }
