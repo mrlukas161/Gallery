@@ -401,8 +401,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
         // just request the permission, tryLoadGallery will then trigger in onResume;
         // uvítanie sa ponúkne až PO udelení oprávnení — inak by ho prekryl systémový dialóg
-        // a spustené indexovanie by bežalo bez prístupu k médiám
-        handleMediaPermissions { maybeShowIntro() }
+        // a spustené indexovanie by bežalo bez prístupu k médiám; v skúšobnej kópii najprv jej upozornenie
+        handleMediaPermissions { org.fossify.gallery.safety.TestCopyNotice.showThen(this) { maybeShowIntro() } }
     }
 
     // stránkovač hlavnej obrazovky: Domov · Priečinky · Posledné · Preskúmať

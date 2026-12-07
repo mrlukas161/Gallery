@@ -26,6 +26,9 @@ class AutoBackupSettings(
     private val app = activity.applicationContext
     private var summaryView: TextView? = null
 
+    // skutočný priečinok záloh tejto zostavy (skúšobná kópia má vlastný, AutoBackupNames.shownDir)
+    private val backupDir = AutoBackupNames.shownDir(app.packageName)
+
     fun setup(backupHolder: View, summary: TextView, restoreHolder: View) {
         summaryView = summary
         refreshSummary()
@@ -38,7 +41,7 @@ class AutoBackupSettings(
         val s = AutoBackup.status(app)
         val text = when {
             !s.enabled -> activity.getString(R.string.ta1_auto_backup_off)
-            s.lastAt <= 0L -> activity.getString(R.string.ta1_auto_backup_on_never)
+            s.lastAt <= 0L -> activity.getString(R.string.ta1_auto_backup_on_never, backupDir)
             else -> activity.getString(R.string.ta1_auto_backup_on_last, DataSafetyUi.formatDate(s.lastAt))
         }
         val omitted = if (s.enabled && s.lastAt > 0L && s.lastOmitted > 0) {
@@ -113,7 +116,7 @@ class AutoBackupSettings(
                     val text = activity.getString(
                         R.string.fb_backup_done, summary.persons, summary.assignments, summary.groups, summary.anchors,
                     )
-                    val where = activity.getString(R.string.ta1_auto_backup_done)
+                    val where = activity.getString(R.string.ta1_auto_backup_done, backupDir)
                     DataSafetyUi.messageDialog(activity, "$text\n\n${backupUi.extrasSummary(summary)}\n\n$where") {
                         setPositiveButton(org.fossify.commons.R.string.ok, null)
                     }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- main/res/values-sk má vlastné app_launcher_name („Galéria“), ktoré by prebilo debug/res/values -->
+<resources>
+    <string name="app_launcher_name">Galéria+ skúška</string>
+</resources>
