@@ -1063,7 +1063,10 @@ class SphereCaptureActivity : SimpleActivity() {
         updatePlanInfo()
     }
 
-    /** „35 bodov · asi 2 min"; pri priblížení 2× a viac zvýraznené, lebo bodov je vyše sto. */
+    /**
+     * „35 bodov · asi 2 min"; pri priblížení 2× a viac zvýraznené: bodov je vyše sto a výsledná guľa
+     * (najviac 8192 px na šírku) pritom nie je detailnejšia než pri 1×.
+     */
     private fun updatePlanInfo() {
         val tv = binding.spherePlanInfo
         val n = guide.total

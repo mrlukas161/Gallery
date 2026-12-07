@@ -7,7 +7,9 @@
     <string name="sfera_c_density_standard">Štandard</string>
     <string name="sfera_c_density_detailed">Detailná</string>
     <string name="sfera_c_plan">%1$d bodov · asi %2$d min</string>
-    <string name="sfera_c_plan_long">%1$d bodov · asi %2$d min · dlhé snímanie</string>
+    <!-- 2× a tele: zložená guľa má pevnú šírku (SphereStitchService.outWidthForDevice, najviac 8192 px) a toľko
+         detailu zachytí už 1× – kým nebude väčší výstup, pridávajú len čas, nie ostrosť -->
+    <string name="sfera_c_plan_long">%1$d bodov · asi %2$d min · detail zatiaľ ako pri 1×</string>
     <string name="sfera_c_lens_failed">Objektív sa nepodarilo nastaviť</string>
     <string name="sfera_c_lens_failed_retry">Objektív sa nepodarilo nastaviť. Ťukni na spúšť a skúsim to znova.</string>
     <string name="sfera_c_lens_retry">Skúšam znova nastaviť objektív…</string>
