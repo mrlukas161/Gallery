@@ -320,4 +320,39 @@ class StitchSyntheticTest {
         println("[výsek] PSNR ${"%.2f".format(cmp.psnr)} dB")
         assertTrue("PSNR ${cmp.psnr}", cmp.psnr > 20.0)
     }
+
+    @Test fun k_oneWayArcAcrossSeamCropsColumns() {
+        // bežný nekompletný horizont: od prvého záberu len doprava asi o 200° (yaw 0..+180 a −180..−160);
+        // zábery pokrývajú asi −30°..+210°, pokrytá časť teda prechádza cez ±180° a medzera je vnútri plátna
+        val s = SyntheticSession.generate(
+            farRoom, SynthEval.fresh("far_arc_right"),
+            SynthParams(armM = 0.25, sensorNoiseDeg = 1.5, seed = 18, pivot = FAR_PIVOT, targetFilter = { it.ring == 0 && (it.yawDeg >= 0.0 || it.yawDeg <= -160.0) }),
+        )
+        val res = stitch(s, "k_arc_right", StitchOptions(outWidth = W))
+        val info = XmpGPano.read(res.outFile)!!
+        println("[výsek doprava] ${res.width}×${res.height} z ${res.fullWidth}×${res.fullHeight}, vľavo ${res.cropLeft}, stred ${"%.1f".format(res.centerYawDeg)}°, úvodný yaw ${"%.1f".format(info.initialViewYawDeg())}°")
+        // stĺpce sú orezané (predtým ostala celá šírka a asi tretina JPEG čierna) a výrez nepreteká cez okraj
+        assertTrue("šírka ${res.width}", res.width < 0.8 * res.fullWidth && res.width > 0.55 * res.fullWidth)
+        assertEquals(res.cropLeft, info.croppedLeft)
+        assertEquals(res.width, info.croppedWidth)
+        assertTrue(info.croppedLeft > 0 && info.croppedLeft + info.croppedWidth < info.fullPanoWidth)
+        val img = Imgcodecs.imread(res.outFile.absolutePath)
+        assertEquals(res.width, img.cols())
+        // úvodný pohľad z GPano smeruje na prvý záber: ten je asi 90° vľavo od stredu pokrytej časti
+        val yaw0 = info.initialViewYawDeg()
+        assertEquals(-90.0, yaw0, 20.0)
+        assertEquals(0.0, ((yaw0 + res.centerYawDeg) % 360.0 + 540.0) % 360.0 - 180.0, 1e-3)
+        val lonStart = (info.croppedLeft.toDouble() / info.fullPanoWidth - 0.5) * 360.0
+        val lonEnd = ((info.croppedLeft + info.croppedWidth).toDouble() / info.fullPanoWidth - 0.5) * 360.0
+        assertTrue("prvý záber vo výreze: $yaw0 v $lonStart..$lonEnd", yaw0 > lonStart + 20 && yaw0 < lonEnd - 20)
+        // pravda nezávisle od skladača: rám prvého záberu zo senzora otočený tak, aby prvý záber ležal na yaw0
+        // z GPano; výrez (CroppedAreaLeft) potom musí sedieť s pravdou na správnom mieste plnej panorámy
+        val outFrame = PanoFrame.fromFirstFrame(s.session.frames[0].rCw).rotatedYaw(-yaw0)
+        val gt = farRoom.renderEquirect(s.pivot, s.groundTruthPano(outFrame), res.fullWidth)
+        val cmp = SynthEval.compare(res, gt, blur = 1.5)
+        println("[výsek doprava] PSNR ${"%.2f".format(cmp.psnr)} dB")
+        assertTrue("PSNR ${cmp.psnr}", cmp.psnr > 20.0)
+        // pokrytá je takmer celá šírka výrezu (len okraje záberov naklonené rolovaním)
+        assertTrue(cmp.covered > 0.6 * res.width * res.height)
+    }
 }

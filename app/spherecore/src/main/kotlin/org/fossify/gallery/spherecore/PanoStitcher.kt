@@ -56,8 +56,13 @@ class StitchResult(
     val refinedRotations: List<Mat3> = emptyList(),
     /** Indexy záberov v relácii, ktoré sa použili (zhodujú sa s [refinedRotations] a [gains]). */
     val usedFrameIndices: List<Int> = emptyList(),
-    /** Rám panorámy (z orientácie prvého záberu zo senzora). */
+    /**
+     * Rám výslednej plnej panorámy (stred obrázka = yaw 0). Vychádza z orientácie prvého záberu zo senzora;
+     * ak sa plátno otočilo, aby výrez neprechádzal cez ±180°, je otočený o [centerYawDeg].
+     */
     val panoFrame: PanoFrame? = null,
+    /** Azimut stredu plnej panorámy voči prvému záberu (stupne, doprava kladný); 0 = prvý záber je v strede. */
+    val centerYawDeg: Double = 0.0,
     /** Zisky jasu na záber. */
     val gains: List<Double> = emptyList(),
     /** Stredný rozdiel farby (0..255) medzi susednými zábermi pozdĺž švov; NaN ak sa nemeral. */

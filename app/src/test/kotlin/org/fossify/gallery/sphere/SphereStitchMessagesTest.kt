@@ -6,7 +6,9 @@ import org.fossify.gallery.spherecore.StitchFailedException
 import org.fossify.gallery.spherecore.StitchWarning
 import org.fossify.gallery.spherecore.StitchWarning.Kind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.io.IOException
 
 class SphereStitchMessagesTest {
@@ -25,6 +27,26 @@ class SphereStitchMessagesTest {
             listOf(Notice.WEAK_MATCHES, Notice.PARALLAX),
             SphereStitchMessages.notices(listOf(w(Kind.FRAMES_UNREFINED), w(Kind.PARALLAX), w(Kind.PARALLAX)))
         )
+    }
+
+    @Test fun noticesAreWholeSentencesOnOwnLines() {
+        // obrazovka výsledku spája položky ako „Upozornenia: a; b“ → jedna položka, každá veta na vlastnom riadku
+        val a = "Pár záberov sa nepodarilo presne spojiť, na švoch môžu byť posuny."
+        val b = "Zábery sa presne nekryjú. Nabudúce drž mobil nad jedným miestom a otáčaj sa okolo neho."
+        assertEquals(listOf("\n$a\n$b"), SphereStitchMessages.joinNotices(listOf(a, b)))
+        assertEquals(listOf("\n$a"), SphereStitchMessages.joinNotices(listOf(a)))
+        assertEquals(emptyList<String>(), SphereStitchMessages.joinNotices(emptyList()))
+    }
+
+    @Test fun noticeStringsAreWholeSentences() {
+        val rel = "src/main/res/values/strings_sfera_viewer.xml"
+        val f = listOf(File(rel), File("app/$rel")).first { it.isFile }
+        val re = Regex("<string name=\"(sphere_stitch_notice_[a-z]+)\">([^<]*)</string>")
+        val found = re.findAll(f.readText()).map { it.groupValues[1] to it.groupValues[2] }.toList()
+        assertEquals(Notice.values().size, found.size)
+        for ((name, text) in found) {
+            assertTrue("$name: $text", text.first().isUpperCase() && text.endsWith("."))
+        }
     }
 
     @Test fun everyWarningKindIsHandled() {

@@ -210,6 +210,34 @@ class XmpGPanoTest {
         assertEquals(10.0, foreign.copy(poseHeadingDeg = null, initialViewHeadingDeg = 10.0).initialViewYawDeg(), 1e-9)
     }
 
+    @Test fun rotatedCanvasStillOpensOnFirstFrame() {
+        // výsek cez ±180°: plátno otočené, stred plnej panorámy je 90° vpravo od prvého záberu
+        val f = File(tmpDir(), "rot.jpg")
+        testJpeg(f)
+        for (heading in listOf(200.0, 0.0, 300.0, null)) {
+            val pose = GPanoInfo.poseHeadingFor(heading, 90.0)!!
+            assertEquals(((heading ?: 0.0) + 90.0) % 360.0, pose, 1e-9)
+            XmpGPano.write(
+                f,
+                info.copy(
+                    croppedLeft = 512, croppedWidth = 2731, poseHeadingDeg = pose,
+                    initialViewHeadingDeg = GPanoInfo.initialHeadingFor(heading), diagnostics = diag,
+                )
+            )
+            val r = XmpGPano.read(f)!!
+            // úvodný pohľad = prvý záber, 90° vľavo od stredu (aj bez kompasu a pri kompase presne na sever)
+            assertEquals("kompas $heading", -90.0, r.initialViewYawDeg(), 1e-6)
+        }
+        // stred na −120°: PoseHeading sa zalomí do 0..360
+        assertEquals(330.0, GPanoInfo.poseHeadingFor(90.0, -120.0)!!, 1e-9)
+        assertEquals(240.0, GPanoInfo.poseHeadingFor(null, -120.0)!!, 1e-9)
+        // bez otočenia a bez kompasu sa PoseHeading nezapisuje (ako doteraz)
+        assertNull(GPanoInfo.poseHeadingFor(null, 0.0))
+        assertEquals(0.0, GPanoInfo.initialHeadingFor(null), 0.0)
+        // stará guľa zo Sféry (bez zhrnutia): InitialViewHeading 0 a PoseHeading kompas → stále stred obrázka
+        assertEquals(0.0, info.copy(poseHeadingDeg = 290.0, initialViewHeadingDeg = 0.0).initialViewYawDeg(), 1e-9)
+    }
+
     @Test fun initialPitchStaysInCroppedArea() {
         // celá guľa a pás s horizontom: horizont
         assertEquals(0.0, info.initialViewPitchDeg(), 1e-9)

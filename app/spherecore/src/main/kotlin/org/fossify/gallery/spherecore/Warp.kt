@@ -40,15 +40,16 @@ internal object Warp {
         val cosLon = DoubleArray(gw)
         for (gx in 0 until gw) {
             val xc = r.x0 + STEP * gx - 4.0 - offX
-            val lon = (xc / canvasW - 0.5) * 2 * Math.PI
+            val lon = SphereGeo.canvasLon(xc, canvasW)
             sinLon[gx] = sin(lon); cosLon[gx] = cos(lon)
         }
         for (gy in 0 until gh) {
             val yc = (r.y0 + STEP * gy - 4.0).coerceIn(0.0, canvasH.toDouble())
-            val lat = (0.5 - yc / canvasH) * Math.PI
+            val lat = SphereGeo.canvasLat(yc, canvasH)
             val sl = sin(lat)
             val cl = cos(lat)
             for (gx in 0 until gw) {
+                // = SphereGeo.panoDir(lon, lat), rozpísané kvôli rýchlosti
                 val dx = cl * sinLon[gx]
                 val dy = sl
                 val dz = cl * cosLon[gx]

@@ -383,15 +383,14 @@ internal class PanoStitcherImpl(
 
         // ---------- pokrytie, orezanie ----------
         val rows = if (opt.cropUncovered) PanoCrop.span(out.rowCoverage) else intArrayOf(0, H)
-        val cols = if (opt.cropUncovered) PanoCrop.span(out.colCoverage) else intArrayOf(0, W)
+        val cols = if (opt.cropUncovered) PanoCrop.columns(out.colCoverage) else PanoCrop.Cols(0, W, 0, W)
         val top = rows[0]
         val bottom = rows[0] + rows[1] - 1
-        val left = cols[0]
-        val cropW = cols[1]
-        if (opt.cropUncovered) {
-            PanoCrop.innerGap(out.colCoverage, left, cropW)?.let { g ->
-                note("nepokrytý pás stĺpcov ${g[0]}..${g[0] + g[1] - 1} sa neoreže (výrez by prechádzal cez ±180°)")
-            }
+        val left = cols.left
+        val cropW = cols.width
+        if (cols.shift != 0) {
+            note("pokrytá časť prechádza cez ±180°: plátno otočené o ${cols.shift} stĺpcov, stred panorámy na " +
+                "${"%.1f".format(cols.centerYawDeg)}° od prvého záberu")
         }
         var cw = 0.0
         var cwTot = 0.0
@@ -406,7 +405,7 @@ internal class PanoStitcherImpl(
 
         // ---------- 8. uloženie ----------
         progress(StitchStage.SAVE, 0.92f)
-        val result = out.image.submat(Rect(left, top, cropW, cropH))
+        val result = cropCanvas(out.image, top, cropH, cols)
         outFile.parentFile?.mkdirs()
         wroteOut = true
         // parametre ako premenná: dočasný MatOfInt by mohol finalizér zmazať počas zápisu
@@ -438,9 +437,9 @@ internal class PanoStitcherImpl(
         val info = GPanoInfo(
             fullPanoWidth = W, fullPanoHeight = H, croppedWidth = cropW, croppedHeight = cropH,
             croppedLeft = left, croppedTop = top,
-            poseHeadingDeg = session.headingDeg,
-            // úvodný pohľad = stred obrázka = smer prvého záberu (azimuty GPano sú kompasové)
-            initialViewHeadingDeg = session.headingDeg ?: 0.0,
+            // stred plnej panorámy je pri otočenom plátne inde ako prvý záber; úvodný pohľad = prvý záber
+            poseHeadingDeg = GPanoInfo.poseHeadingFor(session.headingDeg, cols.centerYawDeg),
+            initialViewHeadingDeg = GPanoInfo.initialHeadingFor(session.headingDeg),
             sourcePhotosCount = n, exposureLockUsed = session.exposureLocked,
             firstPhotoDate = if (times.isEmpty()) "" else isoUtc(times.min()),
             lastPhotoDate = if (times.isEmpty()) "" else isoUtc(times.max()),
@@ -455,9 +454,26 @@ internal class PanoStitcherImpl(
             framesUsed = n, framesRefined = refined, focalPx = focalOut, rmsErrorDeg = rmsDeg, coverage = coverage,
             warnings = warnings.toList(),
             refinedRotations = rot.toList(), usedFrameIndices = usedIdx,
-            panoFrame = panoFrame, gains = gainOf.toList(), seamMismatch = seam.mismatch,
+            panoFrame = panoFrame.rotatedYaw(cols.centerYawDeg), centerYawDeg = cols.centerYawDeg, gains = gainOf.toList(), seamMismatch = seam.mismatch,
             diagnostics = diag,
         )
+    }
+
+    /** Výrez hotového plátna; pri otočení ([PanoCrop.Cols.shift]) sa zloží z konca a začiatku plátna. */
+    private fun cropCanvas(img: Mat, top: Int, h: Int, c: PanoCrop.Cols): Mat {
+        val w = img.cols()
+        val a = (c.left + c.shift) % w
+        if (a + c.width <= w) return img.submat(Rect(a, top, c.width, h))
+        val head = img.submat(Rect(a, top, w - a, h))
+        val tail = img.submat(Rect(0, top, c.width - (w - a), h))
+        val dst = Mat()
+        try {
+            Core.hconcat(listOf(head, tail), dst)
+        } finally {
+            head.release()
+            tail.release()
+        }
+        return dst
     }
 
     /** Jeden výrez záberu do prelínania; všetky dočasné matice sa uvoľnia aj pri chybe. Uvoľní aj [mask8]. */
@@ -516,10 +532,18 @@ internal class PanoStitcherImpl(
 /** Orezanie nepokrytých okrajov plátna podľa pokrytia riadkov alebo stĺpcov (počet pokrytých bodov). */
 internal object PanoCrop {
     /**
-     * Súvislý rozsah [začiatok, dĺžka] od prvého po posledný pokrytý index; bez pokrytia celý rozsah.
-     * Pri stĺpcoch tým nepokrytá medzera cez šev ±180° (začiatok aj koniec plátna) zmizne celá, kým pokrytá
-     * časť cez šev ostane vcelku (výrez by inak musel pretiecť cez okraj plnej panorámy).
+     * Výrez stĺpcov v plátne otočenom o [shift] stĺpcov: stĺpec x výstupu = stĺpec (x + shift) mod W plátna.
+     * Stred výstupnej plnej panorámy tak leží na azimute [centerYawDeg] voči prvému záberu.
      */
+    class Cols(val left: Int, val width: Int, val shift: Int, val total: Int) {
+        val centerYawDeg: Double
+            get() {
+                val d = shift * 360.0 / total
+                return if (d > 180.0) d - 360.0 else d
+            }
+    }
+
+    /** Súvislý rozsah [začiatok, dĺžka] od prvého po posledný pokrytý index; bez pokrytia celý rozsah. */
     fun span(cov: IntArray): IntArray {
         var a = 0
         var b = cov.size - 1
@@ -529,19 +553,40 @@ internal object PanoCrop {
     }
 
     /**
-     * Najväčšia nepokrytá medzera vnútri výrezu [start, start + len) ako [začiatok, dĺžka], ak má aspoň 1/36
-     * celku (10° pri stĺpcoch); null = nie je. Taká medzera ostane (pokrytá časť prechádza cez ±180°).
+     * Stĺpce bez najväčšej nepokrytej medzery, hľadanej kruhovo (stĺpec W − 1 susedí so stĺpcom 0, šev ±180°).
+     * Ak pokrytá časť prechádza cez ±180° (bežný výsek nasnímaný od prvého záberu jedným smerom), plátno sa
+     * otočí tak, aby bola pokrytá časť v strede, a výrez potom nepretečie cez okraj plnej panorámy.
+     * Medzera pod 1° sa neoreže (guľa ostane celá); bez pokrytia ostane všetko.
      */
-    fun innerGap(cov: IntArray, start: Int, len: Int): IntArray? {
+    fun columns(cov: IntArray): Cols {
+        val w = cov.size
+        val gap = largestCircularGap(cov)
+        if (gap == null || gap[1] >= w || gap[1] * 360 < w) return Cols(0, w, 0, w)
+        val start = (gap[0] + gap[1]) % w
+        val len = w - gap[1]
+        if (start + len <= w) return Cols(start, len, 0, w)
+        val left = (w - len) / 2
+        return Cols(left, len, Math.floorMod(start - left, w), w)
+    }
+
+    /** Najdlhší súvislý nepokrytý úsek aj cez koniec a začiatok poľa ako [začiatok, dĺžka]; null = všetko pokryté. */
+    fun largestCircularGap(cov: IntArray): IntArray? {
+        val w = cov.size
+        val anchor = cov.indexOfFirst { it != 0 }
+        if (anchor < 0) return if (w == 0) null else intArrayOf(0, w)
         var best: IntArray? = null
-        var k = start
-        val end = start + len
-        while (k < end) {
-            if (cov[k] != 0) { k++; continue }
-            val g0 = k
-            while (k < end && cov[k] == 0) k++
-            if (best == null || k - g0 > best[1]) best = intArrayOf(g0, k - g0)
+        var runStart = 0
+        var runLen = 0
+        for (k in 1..w) {
+            val i = (anchor + k) % w
+            if (cov[i] != 0) {
+                runLen = 0
+                continue
+            }
+            if (runLen == 0) runStart = i
+            runLen++
+            if (best == null || runLen > best[1]) best = intArrayOf(runStart, runLen)
         }
-        return best?.takeIf { it[1] * 36 >= cov.size }
+        return best
     }
 }

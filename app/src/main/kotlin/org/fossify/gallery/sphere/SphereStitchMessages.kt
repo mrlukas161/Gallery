@@ -39,6 +39,13 @@ object SphereStitchMessages {
         StitchWarning.Kind.FOV_MISMATCH -> null
     }
 
+    /**
+     * Obrazovka výsledku zobrazí zoznam ako „Upozornenia: a; b“. Upozornenia sú celé vety, preto sa zlúčia do
+     * jednej položky: každá veta na vlastnom riadku pod nadpisom.
+     */
+    fun joinNotices(texts: List<String>): List<String> =
+        if (texts.isEmpty()) texts else listOf(texts.joinToString("\n", prefix = "\n"))
+
     /** Typ chyby skladania (načítanie relácie a spustenie služby rozlišuje volajúci sám). */
     fun failureOf(e: Throwable): Failure = when (e) {
         is StitchFailedException -> when (e.reason) {

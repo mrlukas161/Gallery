@@ -248,7 +248,8 @@ class SphereViewerActivity : SimpleActivity(), SphereRenderer.Listener, SensorEv
             val cy = cos(Math.toRadians(yaw))
             val sp = sin(Math.toRadians(pitch))
             val cp = cos(Math.toRadians(pitch))
-            f[0] = (cp * sy).toFloat(); f[1] = sp.toFloat(); f[2] = (cp * cy).toFloat()
+            val fd = SphereViewMath.dir(yaw, pitch)
+            f[0] = fd[0].toFloat(); f[1] = fd[1].toFloat(); f[2] = fd[2].toFloat()
             r[0] = cy.toFloat(); r[1] = 0f; r[2] = (-sy).toFloat()
             u[0] = (-sp * sy).toFloat(); u[1] = cp.toFloat(); u[2] = (-sp * cy).toFloat()
         }

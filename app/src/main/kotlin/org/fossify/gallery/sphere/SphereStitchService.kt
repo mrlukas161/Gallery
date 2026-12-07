@@ -83,8 +83,12 @@ class SphereStitchService : Service() {
                 } else if (path == null) {
                     state = State.Failed("", getString(R.string.sfera_c_err_no_session), false)
                     finish()
+                } else if (!working && busy) {
+                    // predchádzajúce skladanie (napr. po onTimeout) ešte dobieha v starom vlákne – druhé nespúšťať
+                    finish()
                 } else if (!working) {
                     working = true
+                    busy = true
                     cancelFlag = false
                     timedOut = false
                     currentDir = path
@@ -95,11 +99,14 @@ class SphereStitchService : Service() {
         return START_NOT_STICKY
     }
 
-    /** Android 15+: vyčerpaný čas pre dataSync – skladanie zastaviť a službu ukončiť do pár sekúnd. */
+    /**
+     * Android 15+: vyčerpaný čas pre dataSync – skladanie zastaviť a službu ukončiť do pár sekúnd. Stav ostáva
+     * Running, kým vlákno skladania naozaj neskončí (Failed(TIMEOUT) nastaví ono), aby „Skúsiť znova“ nespustilo
+     * druhé skladanie tej istej relácie popri dobiehajúcom.
+     */
     override fun onTimeout(startId: Int, fgsType: Int) {
         timedOut = true
         cancelFlag = true
-        if (working) state = State.Failed(currentDir, failureText(Failure.TIMEOUT), false)
         finish()
     }
 
@@ -111,7 +118,9 @@ class SphereStitchService : Service() {
             lock.acquire(60 * 60 * 1000L)
             state = State.Running(dir.absolutePath, StitchStage.LOAD, 0f)
             val (path, uri, result) = stitchAndPublish(dir)
-            val notices = SphereStitchMessages.notices(result.warnings).map { noticeText(it) }
+            val notices = SphereStitchMessages.joinNotices(
+                SphereStitchMessages.notices(result.warnings).map { noticeText(it) }
+            )
             state = State.Done(dir.absolutePath, path, uri, result.width, result.height, notices)
             try {
                 File(dir, SphereStore.MARKER_STITCHED).writeText(path)
@@ -135,6 +144,7 @@ class SphereStitchService : Service() {
             }
             if (lock.isHeld) lock.release()
             working = false
+            busy = false
             finish()
         }
     }
@@ -218,9 +228,9 @@ class SphereStitchService : Service() {
                 croppedHeight = result.height,
                 croppedLeft = result.cropLeft,
                 croppedTop = result.cropTop,
-                poseHeadingDeg = session.headingDeg,
-                // úvodný pohľad = stred obrázka = prvý záber (GPano azimuty sú kompasové)
-                initialViewHeadingDeg = session.headingDeg ?: 0.0,
+                // GPano azimuty sú kompasové: stred plnej panorámy (pri výseku cez ±180° otočený) a prvý záber
+                poseHeadingDeg = GPanoInfo.poseHeadingFor(session.headingDeg, result.centerYawDeg),
+                initialViewHeadingDeg = GPanoInfo.initialHeadingFor(session.headingDeg),
                 sourcePhotosCount = result.framesUsed,
                 exposureLockUsed = session.exposureLocked,
                 firstPhotoDate = iso.format(Date(firstMs)),
@@ -450,6 +460,10 @@ class SphereStitchService : Service() {
         @Volatile
         private var cancelFlag = false
 
+        // vlákno skladania beží (aj keď službu medzitým Android ukončil a vznikla nová inštancia)
+        @Volatile
+        private var busy = false
+
         @Volatile
         private var openCvLoaded = false
 
@@ -468,7 +482,7 @@ class SphereStitchService : Service() {
 
         /** Spustí skladanie; stav sa hneď prepne na Running (obrazovka tak nevidí starý výsledok). */
         fun start(context: Context, dir: File) {
-            if (state is State.Running) return
+            if (state is State.Running || busy) return
             cancelFlag = false
             state = State.Running(dir.absolutePath, StitchStage.LOAD, 0f)
             ContextCompat.startForegroundService(

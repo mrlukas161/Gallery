@@ -14,7 +14,10 @@ data class GPanoInfo(
     val usePanoramaViewer: Boolean = true,
     /** Kompasový azimut stredu panorámy, null = neznámy. */
     val poseHeadingDeg: Double? = null,
-    /** Kompasový azimut úvodného pohľadu; Sféra zapisuje azimut prvého záberu (= stred obrázka). */
+    /**
+     * Kompasový azimut úvodného pohľadu; Sféra zapisuje azimut prvého záberu (stred obrázka, ak sa plátno
+     * neotáčalo; pozri [poseHeadingFor]).
+     */
     val initialViewHeadingDeg: Double = 0.0,
     val initialHorizontalFovDeg: Double = 75.0,
     val sourcePhotosCount: Int = 0,
@@ -39,7 +42,9 @@ data class GPanoInfo(
      */
     fun initialViewYawDeg(): Double {
         val pose = poseHeadingDeg ?: 0.0
-        val legacySfera = software == SFERA_SOFTWARE && initialViewHeadingDeg == 0.0 && pose != 0.0
+        // nové gule (od 0.68) nesú zhrnutie skladania; pri nich platí zápis, ako je (aj PoseHeading ≠ 0 bez kompasu)
+        val legacySfera = software == SFERA_SOFTWARE && diagnostics == null &&
+            initialViewHeadingDeg == 0.0 && pose != 0.0
         return if (legacySfera) 0.0 else wrap180(initialViewHeadingDeg - pose)
     }
 
@@ -54,6 +59,20 @@ data class GPanoInfo(
     companion object {
         /** Podpis Sféry v StitchingSoftware/CaptureSoftware. */
         const val SFERA_SOFTWARE = "Galéria+ Sféra"
+
+        /**
+         * PoseHeading (kompasový azimut stredu plnej panorámy) pre guľu, ktorej stred leží [centerYawDeg] od prvého
+         * záberu s kompasovým azimutom [firstFrameHeadingDeg]. Bez kompasu sa berie prvý záber ako 0°, aby úvodný
+         * pohľad ([initialViewYawDeg]) aj tak smeroval na prvý záber; null = neznámy a nepotrebný.
+         */
+        fun poseHeadingFor(firstFrameHeadingDeg: Double?, centerYawDeg: Double): Double? {
+            if (firstFrameHeadingDeg == null && centerYawDeg == 0.0) return null
+            val a = ((firstFrameHeadingDeg ?: 0.0) + centerYawDeg) % 360.0
+            return if (a < 0) a + 360.0 else a
+        }
+
+        /** InitialViewHeading: kompasový azimut prvého záberu (bez kompasu 0° ako v [poseHeadingFor]). */
+        fun initialHeadingFor(firstFrameHeadingDeg: Double?): Double = firstFrameHeadingDeg ?: 0.0
 
         private fun wrap180(a: Double): Double {
             var x = a % 360.0

@@ -1,6 +1,8 @@
 package org.fossify.gallery.sphere
 
 import kotlin.math.atan
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.tan
 
 /**
@@ -39,4 +41,21 @@ object SphereViewMath {
     }
 
     fun clampFov(fovLongDeg: Double): Double = fovLongDeg.coerceIn(MIN_FOV_LONG, MAX_FOV_LONG)
+
+    /**
+     * Smer (azimut [lonDeg] doprava kladný, výška [latDeg] hore kladná) v súradniciach gule prehliadača:
+     * x doprava, y hore, z dopredu (stred obrázka). Rovnaké súradnice ako panoráma skladača.
+     */
+    fun dir(lonDeg: Double, latDeg: Double): DoubleArray {
+        val lon = Math.toRadians(lonDeg)
+        val lat = Math.toRadians(latDeg)
+        return doubleArrayOf(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon))
+    }
+
+    /** Azimut a výška (stupne) vrcholu siete s textúrovou súradnicou (u, v) pre výrez [r]. */
+    fun meshLonLat(r: SphereRegion, u: Double, v: Double): DoubleArray {
+        val lonRange = (r.lonEnd - r.lonStart).coerceAtLeast(1.0)
+        val latRange = (r.latTop - r.latBottom).coerceAtLeast(1.0)
+        return doubleArrayOf(r.lonStart + u * lonRange, r.latTop - v * latRange)
+    }
 }

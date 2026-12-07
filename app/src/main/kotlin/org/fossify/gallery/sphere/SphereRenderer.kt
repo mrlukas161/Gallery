@@ -12,8 +12,6 @@ import java.nio.ShortBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.ceil
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * Vykreslenie panorámy zvnútra UV gule (OpenGL ES 2.0).
@@ -198,15 +196,13 @@ class SphereRenderer(private val listener: Listener) : GLSurfaceView.Renderer {
         var k = 0
         for (j in 0..rows) {
             val v = j.toDouble() / rows
-            val lat = Math.toRadians(r.latTop - v * latRange)
-            val cl = cos(lat).toFloat()
-            val sl = sin(lat).toFloat()
             for (i in 0..cols) {
                 val u = i.toDouble() / cols
-                val lon = Math.toRadians(r.lonStart + u * lonRange)
-                vArr[k++] = cl * sin(lon).toFloat()
-                vArr[k++] = sl
-                vArr[k++] = cl * cos(lon).toFloat()
+                val ll = SphereViewMath.meshLonLat(r, u, v)
+                val d = SphereViewMath.dir(ll[0], ll[1])
+                vArr[k++] = d[0].toFloat()
+                vArr[k++] = d[1].toFloat()
+                vArr[k++] = d[2].toFloat()
                 vArr[k++] = u.toFloat()
                 vArr[k++] = v.toFloat()
             }
