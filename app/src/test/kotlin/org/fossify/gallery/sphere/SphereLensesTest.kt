@@ -333,4 +333,13 @@ class SphereLensesTest {
         val offX = xs.max() < 0 || xs.min() > v.width + 2 * v.left
         return offX || ys.max() < 0 || ys.min() > v.height + 2 * v.top
     }
+
+    @Test
+    fun planChangesOnlyBeforeFirstFrameAndNotWhileSaving() {
+        assertTrue("pred prvým záberom", SphereLenses.canChangePlan(framesEmpty = true, busy = false))
+        // prvý záber sa ukladá: zmena by zapísala zorné pole iného objektívu, než ktorým bol nafotený
+        assertFalse("počas ukladania prvého záberu", SphereLenses.canChangePlan(framesEmpty = true, busy = true))
+        assertFalse("po prvom zábere", SphereLenses.canChangePlan(framesEmpty = false, busy = false))
+        assertFalse("počas ďalšieho záberu", SphereLenses.canChangePlan(framesEmpty = false, busy = true))
+    }
 }

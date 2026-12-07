@@ -120,6 +120,12 @@ object SphereLenses {
             .minOrNull()
     }
 
+    /**
+     * Objektív a hustotu bodov smie používateľ zmeniť len pred prvým záberom a nie počas jeho ukladania: inak by sa
+     * do relácie zapísalo zorné pole iného objektívu, než ktorým bol prvý záber nafotený.
+     */
+    fun canChangePlan(framesEmpty: Boolean, busy: Boolean): Boolean = framesEmpty && !busy
+
     /** Zapamätaný čip, ak ho telefón má, inak „1×". */
     fun pick(chips: List<LensChip>, savedKey: String?): LensChip =
         chips.firstOrNull { it.key == savedKey } ?: chips.first { it.key == KEY_MAIN }

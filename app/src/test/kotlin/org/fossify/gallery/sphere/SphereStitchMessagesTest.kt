@@ -2,10 +2,12 @@ package org.fossify.gallery.sphere
 
 import org.fossify.gallery.sphere.SphereStitchMessages.Failure
 import org.fossify.gallery.sphere.SphereStitchMessages.Notice
+import org.fossify.gallery.sphere.SphereStitchService.State
 import org.fossify.gallery.spherecore.StitchFailedException
 import org.fossify.gallery.spherecore.StitchWarning
 import org.fossify.gallery.spherecore.StitchWarning.Kind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -92,5 +94,15 @@ class SphereStitchMessagesTest {
         assertEquals(Failure.GENERIC, SphereStitchMessages.failureOf(org.opencv.core.CvException("(-215:Assertion)")))
         assertEquals(Failure.GENERIC, SphereStitchMessages.failureOf(RuntimeException()))
         assertTrue(SphereStitchMessages.isNativeOutOfMemory(cv))
+    }
+
+    @Test fun backgroundFailureIsNotifiedButCancelIsNot() {
+        val dir = "/sdcard/Android/data/sk.havrila.galeria/files/sfera/20261207_101500"
+        assertTrue("pamäť, časový limit, iná chyba", SphereStitchMessages.notifyOnFailure(State.Failed(dir, "x", false)))
+        assertFalse("zrušenie používateľom", SphereStitchMessages.notifyOnFailure(State.Failed(dir, "x", true)))
+        val done = State.Done(dir, "/sdcard/Pictures/Sfera/x.jpg", "content://x", 8192, 4096, emptyList())
+        assertFalse("úspech (má vlastné oznámenie)", SphereStitchMessages.notifyOnFailure(done))
+        assertFalse("beh", SphereStitchMessages.notifyOnFailure(State.Running(dir, "load", 0.4f)))
+        assertFalse("nečinnosť", SphereStitchMessages.notifyOnFailure(State.Idle))
     }
 }

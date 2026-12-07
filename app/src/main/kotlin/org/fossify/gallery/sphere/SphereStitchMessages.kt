@@ -58,6 +58,13 @@ object SphereStitchMessages {
     }
 
     /**
+     * Skončené skladanie na pozadí oznámi aj chybu (pamäť, časový limit Androidu, iná chyba), inak by po zavretí
+     * obrazovky výsledku používateľ nevidel nič. Zrušenie používateľom sa neoznamuje.
+     */
+    fun notifyOnFailure(state: SphereStitchService.State): Boolean =
+        state is SphereStitchService.State.Failed && !state.cancelled
+
+    /**
      * Nedostatok natívnej pamäte v OpenCV: väzby ho hlásia ako CvException „… (-4:Insufficient memory) …"
      * (cv::Error::StsNoMem) alebo ako výnimku s textom „std::bad_alloc". Prehľadá sa aj reťaz príčin.
      */

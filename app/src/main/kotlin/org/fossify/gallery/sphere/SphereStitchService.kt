@@ -92,6 +92,7 @@ class SphereStitchService : Service() {
                     cancelFlag = false
                     timedOut = false
                     currentDir = path
+                    cancelFailedNotice()
                     executor.execute { run(File(path)) }
                 }
             }
@@ -143,9 +144,12 @@ class SphereStitchService : Service() {
             } catch (_: Throwable) {
             }
             if (lock.isHeld) lock.release()
+            val end = state // pred busy = false: potom už môže nové skladanie nastaviť Running
             working = false
             busy = false
             finish()
+            // až po finish(): STOP_FOREGROUND_REMOVE by oznámenie inak hneď zmazal
+            if (end is State.Failed && SphereStitchMessages.notifyOnFailure(end)) notifyFailed(end.message)
         }
     }
 
@@ -385,6 +389,45 @@ class SphereStitchService : Service() {
                 .setContentIntent(open)
                 .build()
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIF_DONE_ID, n)
+            failedNoticeShown = false // nahradilo prípadné „Skladanie zlyhalo“
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** Skladanie zlyhalo (nie zrušenie): rovnaké miesto v lište ako „Guľa je hotová“, ťuk otvorí výsledok s chybou. */
+    private fun notifyFailed(message: String) {
+        try {
+            val open = PendingIntent.getActivity(
+                this, 0,
+                Intent(this, SphereCaptureActivity::class.java)
+                    .putExtra(SphereCaptureActivity.EXTRA_SHOW_RESULT, true)
+                    .addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    ),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val n = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_notify_error)
+                .setContentTitle(getString(R.string.sfera_c_result_failed))
+                .setContentText(message)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setContentIntent(open)
+                .build()
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIF_DONE_ID, n)
+            failedNoticeShown = true
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** Nový pokus o skladanie: staré „Skladanie zlyhalo“ z lišty preč (oznámenie o hotovej guli ostáva). */
+    private fun cancelFailedNotice() {
+        if (!failedNoticeShown) return
+        failedNoticeShown = false
+        try {
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIF_DONE_ID)
         } catch (_: Throwable) {
         }
     }
@@ -466,6 +509,10 @@ class SphereStitchService : Service() {
 
         @Volatile
         private var openCvLoaded = false
+
+        // na mieste NOTIF_DONE_ID je oznámenie o zlyhaní (nie o hotovej guli) – nový beh ho zruší
+        @Volatile
+        private var failedNoticeShown = false
 
         private fun loadOpenCv() {
             if (openCvLoaded) return
