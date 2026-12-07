@@ -96,7 +96,8 @@ object SphereViewerLoader {
     private fun sane(i: GPanoInfo) =
         i.fullPanoWidth > 0 && i.fullPanoHeight > 0 && i.croppedWidth > 0 && i.croppedHeight > 0 &&
             i.croppedLeft >= 0 && i.croppedTop >= 0 &&
-            i.croppedLeft + i.croppedWidth <= i.fullPanoWidth + 1 && i.croppedTop + i.croppedHeight <= i.fullPanoHeight + 1
+            i.croppedLeft + i.croppedWidth <= i.fullPanoWidth + 1 &&
+            i.croppedTop + i.croppedHeight <= i.fullPanoHeight + 1
 
     /** Dekóduje obraz tak, aby sa zmestil do textúry; pri nedostatku pamäte skúša väčší inSampleSize. */
     fun decode(

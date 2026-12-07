@@ -9,7 +9,6 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CaptureRequest
-import android.media.MediaActionSound
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -43,6 +42,7 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.Observer
 import org.fossify.commons.extensions.formatSize
 import org.fossify.commons.extensions.viewBinding
+import org.fossify.gallery.helpers.ShutterSound
 import org.fossify.gallery.BuildConfig
 import org.fossify.gallery.R
 import org.fossify.gallery.activities.SimpleActivity
@@ -112,7 +112,7 @@ class SphereCaptureActivity : SimpleActivity() {
     private var streaming = false
     private var bindAttempts = 0
 
-    private var sound: MediaActionSound? = null
+    private var sound: ShutterSound? = null
 
     // výsledok
     private var resultDir: File? = null
@@ -171,7 +171,9 @@ class SphereCaptureActivity : SimpleActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_SHOW_RESULT, false) && SphereStitchService.state !is SphereStitchService.State.Idle) {
+        if (intent.getBooleanExtra(EXTRA_SHOW_RESULT, false) &&
+            SphereStitchService.state !is SphereStitchService.State.Idle
+        ) {
             showResult()
         }
     }
@@ -365,7 +367,9 @@ class SphereCaptureActivity : SimpleActivity() {
                             runOnUiThread { startStitching(dir) }
                         }
                     }
-                    .setNegativeButton(R.string.sfera_c_resume_discard) { _, _ -> worker.execute { SphereStore.delete(dir) } }
+                    .setNegativeButton(R.string.sfera_c_resume_discard) { _, _ ->
+                        worker.execute { SphereStore.delete(dir) }
+                    }
                     .setNeutralButton(R.string.sfera_c_resume_new, null)
                     .show()
             }
@@ -392,7 +396,9 @@ class SphereCaptureActivity : SimpleActivity() {
         binding.spherePreview.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         val pv = Preview.Builder()
             .setResolutionSelector(
-                ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build()
+                ResolutionSelector.Builder()
+                    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                    .build()
             )
             .build()
         pv.surfaceProvider = binding.spherePreview.surfaceProvider
@@ -404,7 +410,9 @@ class SphereCaptureActivity : SimpleActivity() {
                 ResolutionSelector.Builder()
                     .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
                     .setResolutionStrategy(
-                        ResolutionStrategy(android.util.Size(4000, 3000), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
+                        ResolutionStrategy(
+                            android.util.Size(4000, 3000), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER
+                        )
                     )
                     .build()
             )
@@ -464,12 +472,14 @@ class SphereCaptureActivity : SimpleActivity() {
     }
 
     /** Zorné pole hlavného objektívu z charakteristík kamery; záloha = odhad 24 mm ekvivalentu. */
+    @androidx.annotation.OptIn(markerClass = [androidx.camera.camera2.interop.ExperimentalCamera2Interop::class])
     private fun readBaseFov() {
         var fov = LensFov.ASSUMED
         var src = "assumed"
         try {
             val info = Camera2CameraInfo.from(camera!!.cameraInfo)
-            val focal = info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
+            val focal = info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)
+                ?.firstOrNull()
             val size = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)
             val pix = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)
             val act = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
@@ -564,8 +574,8 @@ class SphereCaptureActivity : SimpleActivity() {
     private fun feedback() {
         try {
             binding.sphereGuide.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-            if (sound == null) sound = MediaActionSound().also { it.load(MediaActionSound.SHUTTER_CLICK) }
-            sound?.play(MediaActionSound.SHUTTER_CLICK)
+            if (sound == null) sound = ShutterSound(this)
+            sound?.play()
         } catch (_: Throwable) {
         }
     }
@@ -646,6 +656,7 @@ class SphereCaptureActivity : SimpleActivity() {
         exposureLocked = setAeAwbLock(true)
     }
 
+    @androidx.annotation.OptIn(markerClass = [androidx.camera.camera2.interop.ExperimentalCamera2Interop::class])
     private fun unlockExposure() {
         if (!exposureLocked) return
         try {
@@ -655,6 +666,7 @@ class SphereCaptureActivity : SimpleActivity() {
         exposureLocked = false
     }
 
+    @androidx.annotation.OptIn(markerClass = [androidx.camera.camera2.interop.ExperimentalCamera2Interop::class])
     private fun setAeAwbLock(lock: Boolean): Boolean {
         val c = camera ?: return false
         return try {
@@ -769,7 +781,9 @@ class SphereCaptureActivity : SimpleActivity() {
 
     private fun demoFirstShot() {
         if (isDestroyed || mode != Mode.CAPTURE || guide.hasFirstFrame) return
-        if (!busy && streaming && targetsReady && lastState?.firstFrameReady == true && imageCapture != null) onShutter()
+        if (!busy && streaming && targetsReady && lastState?.firstFrameReady == true &&
+            imageCapture != null
+        ) onShutter()
         else handler.postDelayed({ demoFirstShot() }, 300)
     }
 
@@ -785,7 +799,8 @@ class SphereCaptureActivity : SimpleActivity() {
 
     private fun startStitching(d: File) {
         val needNotif = Build.VERSION.SDK_INT >= 33 && !demo &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED &&
             !prefs().getBoolean(PREF_NOTIF_ASKED, false)
         if (needNotif) {
             prefs().edit().putBoolean(PREF_NOTIF_ASKED, true).apply()
@@ -811,7 +826,10 @@ class SphereCaptureActivity : SimpleActivity() {
         mode = Mode.RESULT
         orientation?.stop()
         unbindCamera()
-        for (v in listOf(binding.spherePreview, binding.sphereGuide, binding.sphereTopbar, binding.sphereBottombar, binding.sphereTips)) {
+        val views = listOf(
+            binding.spherePreview, binding.sphereGuide, binding.sphereTopbar, binding.sphereBottombar, binding.sphereTips
+        )
+        for (v in views) {
             v.visibility = View.GONE
         }
         binding.sphereHint.visibility = View.INVISIBLE
@@ -826,7 +844,11 @@ class SphereCaptureActivity : SimpleActivity() {
         val b = binding
         val st = SphereStitchService.state
         fun show(vararg v: View) {
-            for (x in listOf(b.sphereBtnView, b.sphereBtnRetry, b.sphereBtnNew, b.sphereBtnZip, b.sphereBtnSources, b.sphereBtnCancel, b.sphereBtnClose)) {
+            val buttons = listOf(
+                b.sphereBtnView, b.sphereBtnRetry, b.sphereBtnNew, b.sphereBtnZip,
+                b.sphereBtnSources, b.sphereBtnCancel, b.sphereBtnClose
+            )
+            for (x in buttons) {
                 x.visibility = if (x in v) View.VISIBLE else View.GONE
             }
         }
@@ -864,7 +886,9 @@ class SphereCaptureActivity : SimpleActivity() {
 
             is SphereStitchService.State.Failed -> {
                 if (st.dir.isNotEmpty()) resultDir = File(st.dir)
-                b.sphereResultTitle.setText(if (st.cancelled) R.string.sfera_c_result_cancelled else R.string.sfera_c_result_failed)
+                b.sphereResultTitle.setText(
+                    if (st.cancelled) R.string.sfera_c_result_cancelled else R.string.sfera_c_result_failed
+                )
                 b.sphereResultProgress.visibility = View.GONE
                 b.sphereResultStage.visibility = View.GONE
                 b.sphereResultNote.visibility = View.GONE
@@ -922,7 +946,9 @@ class SphereCaptureActivity : SimpleActivity() {
         worker.execute {
             val name = SphereStore.exportZip(this, d)
             runOnUiThread {
-                if (name != null) Toast.makeText(this, getString(R.string.sfera_c_zip_saved, name), Toast.LENGTH_LONG).show()
+                if (name != null) {
+                    Toast.makeText(this, getString(R.string.sfera_c_zip_saved, name), Toast.LENGTH_LONG).show()
+                }
                 else Toast.makeText(this, R.string.sfera_c_zip_failed, Toast.LENGTH_LONG).show()
             }
         }
@@ -979,7 +1005,8 @@ class SphereCaptureActivity : SimpleActivity() {
             .setPositiveButton(R.string.sfera_c_yes) { _, _ ->
                 val keep = HashSet<String>()
                 sessionDir?.let { keep.add(it.absolutePath) }
-                (SphereStitchService.state as? SphereStitchService.State.Running)?.let { keep.add(File(it.dir).absolutePath) }
+                (SphereStitchService.state as? SphereStitchService.State.Running)
+                    ?.let { keep.add(File(it.dir).absolutePath) }
                 worker.execute {
                     SphereStore.deleteAll(this, keep)
                     runOnUiThread { Toast.makeText(this, R.string.sfera_c_sources_deleted, Toast.LENGTH_SHORT).show() }

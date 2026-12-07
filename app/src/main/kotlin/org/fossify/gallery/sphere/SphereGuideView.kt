@@ -44,7 +44,10 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f * dp }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 5f * dp; strokeCap = Paint.Cap.ROUND; color = Color.parseColor("#FF4CD964")
+        style = Paint.Style.STROKE
+        strokeWidth = 5f * dp
+        strokeCap = Paint.Cap.ROUND
+        color = Color.parseColor("#FF4CD964")
     }
     private val horizonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 1.5f * dp; color = Color.argb(90, 255, 255, 255)
@@ -116,7 +119,8 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
 
     private fun proj(d: DoubleArray): Boolean =
         SphereProjection.project(
-            rCw, d, hFov, vFov, rect.left.toDouble(), rect.top.toDouble(), rect.width().toDouble(), rect.height().toDouble(), out
+            rCw, d, hFov, vFov,
+            rect.left.toDouble(), rect.top.toDouble(), rect.width().toDouble(), rect.height().toDouble(), out
         )
 
     override fun onDraw(canvas: Canvas) {

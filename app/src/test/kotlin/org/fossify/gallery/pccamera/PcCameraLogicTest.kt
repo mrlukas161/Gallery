@@ -95,7 +95,9 @@ class PcCameraLogicTest {
         val h = 2
         // Y s rowStride 6 (výplň), U a V po riadkoch 2 hodnôt
         val y = ByteBuffer.wrap(byteArrayOf(1, 2, 3, 4, 0, 0, 5, 6, 7, 8, 0, 0))
-        val planar = Nv21.from(w, h, y, 6, ByteBuffer.wrap(byteArrayOf(10, 11)), ByteBuffer.wrap(byteArrayOf(20, 21)), 2, 1)
+        val planar = Nv21.from(
+            w, h, y, 6, ByteBuffer.wrap(byteArrayOf(10, 11)), ByteBuffer.wrap(byteArrayOf(20, 21)), 2, 1
+        )
         assertArrayEquals(byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 20, 10, 21, 11), planar)
         // pixelStride 2 (U a V prekladané v jednom buffri, ako na väčšine telefónov)
         val uv = byteArrayOf(10, 20, 11, 21)
@@ -135,6 +137,9 @@ class PcCameraLogicTest {
 
     @Test
     fun photoNameHasDateAndMillis() {
-        assertEquals("IMG_20261201_093005_042.jpg", PcCameraLogic.photoName(LocalDateTime.of(2026, 12, 1, 9, 30, 5, 42_000_000)))
+        assertEquals(
+            "IMG_20261201_093005_042.jpg",
+            PcCameraLogic.photoName(LocalDateTime.of(2026, 12, 1, 9, 30, 5, 42_000_000))
+        )
     }
 }

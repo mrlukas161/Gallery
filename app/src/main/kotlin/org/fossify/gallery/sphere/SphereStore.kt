@@ -90,7 +90,8 @@ object SphereStore {
     fun exportZip(context: Context, dir: File): String? {
         val name = "Sfera_${dir.name}.zip"
         return try {
-            val files = dir.listFiles { f -> f.isFile && ZIP_NAMES.matches(f.name) }?.sortedBy { it.name } ?: return null
+            val files = dir.listFiles { f -> f.isFile && ZIP_NAMES.matches(f.name) }
+                ?.sortedBy { it.name } ?: return null
             if (files.isEmpty()) return null
             fun write(out: java.io.OutputStream) {
                 ZipOutputStream(out.buffered()).use { z ->

@@ -12,7 +12,9 @@ import kotlin.math.abs
 import kotlin.math.tan
 
 class CaptureGuideTest {
-    private val world = PanoFrame(doubleArrayOf(0.0, 1.0, 0.0), doubleArrayOf(1.0, 0.0, 0.0), doubleArrayOf(0.0, 0.0, 1.0))
+    private val world = PanoFrame(
+        doubleArrayOf(0.0, 1.0, 0.0), doubleArrayOf(1.0, 0.0, 0.0), doubleArrayOf(0.0, 0.0, 1.0)
+    )
     private val fovH = 58.9
     private val fovV = 73.9
 
@@ -194,7 +196,8 @@ class CaptureGuideTest {
         }
     }
 
-    /** To isté, čo robí DemoOrientationSource: pomalý presun k prvému nenasnímanému cieľu, stojí, kým sa záber dokončí. */
+    /** To isté, čo robí DemoOrientationSource: pomalý presun k prvému nenasnímanému cieľu, stojí, kým sa záber
+     * dokončí. */
     private fun sweep(h: Double, v: Double): Int {
         val g = CaptureGuide(h, v)
         val first = horizonShot()

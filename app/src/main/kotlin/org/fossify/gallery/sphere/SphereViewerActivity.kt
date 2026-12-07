@@ -1,5 +1,6 @@
 package org.fossify.gallery.sphere
 
+import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Context
 import android.content.res.Configuration
@@ -195,7 +196,9 @@ class SphereViewerActivity : SimpleActivity(), SphereRenderer.Listener, SensorEv
         val bigRam = info.totalMem >= 7_500_000_000L
         executor.execute {
             val bmp = try {
-                SphereViewerLoader.decode(applicationContext, path, m, maxTexture, bigRam) { destroyed || gen != generation }
+                SphereViewerLoader.decode(applicationContext, path, m, maxTexture, bigRam) {
+                    destroyed || gen != generation
+                }
             } catch (e: Throwable) {
                 null
             }
@@ -309,6 +312,8 @@ class SphereViewerActivity : SimpleActivity(), SphereRenderer.Listener, SensorEv
 
     // ---- ovládanie ----
 
+    // GLSurfaceView s vlastnými gestami (ťahanie, štipnutie); ťuknutie sa nespracúva, preto performClick nevolíme
+    @SuppressLint("ClickableViewAccessibility")
     private fun setupTouch() {
         gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
@@ -495,7 +500,8 @@ class SphereViewerActivity : SimpleActivity(), SphereRenderer.Listener, SensorEv
 
     @Suppress("DEPRECATION")
     private fun displayRotation(): Int =
-        if (Build.VERSION.SDK_INT >= 30) (display?.rotation ?: Surface.ROTATION_0) else windowManager.defaultDisplay.rotation
+        if (Build.VERSION.SDK_INT >= 30) (display?.rotation ?: Surface.ROTATION_0)
+        else windowManager.defaultDisplay.rotation
 
     // ---- životný cyklus ----
 

@@ -1,5 +1,6 @@
 package org.fossify.gallery.pccamera
 
+import android.annotation.SuppressLint
 import android.Manifest
 import android.content.ContentValues
 import android.content.Context
@@ -8,7 +9,6 @@ import android.content.pm.PackageManager
 import android.graphics.ImageFormat
 import android.graphics.Rect
 import android.graphics.YuvImage
-import android.media.MediaActionSound
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -44,6 +44,7 @@ import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.extensions.updateTextColors
 import org.fossify.commons.extensions.viewBinding
 import org.fossify.commons.helpers.NavigationIcon
+import org.fossify.gallery.helpers.ShutterSound
 import org.fossify.gallery.R
 import org.fossify.gallery.activities.SimpleActivity
 import org.fossify.gallery.databinding.ActivityPcCameraBinding
@@ -82,7 +83,7 @@ class PcCameraActivity : SimpleActivity() {
 
     // o povolenie sa sama pýta len raz za otvorenie (po systémovej otázke príde onResume znova)
     private var askedHere = false
-    private var sound: MediaActionSound? = null
+    private var sound: ShutterSound? = null
 
     @Volatile
     private var info = PcCameraHub.Info()
@@ -114,6 +115,8 @@ class PcCameraActivity : SimpleActivity() {
         }
     }
 
+    // náhľad kamery: ťuknutie = zaostrenie (performClick sa volá vo focusAt), lint ho cez lambdu nevidí
+    @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
@@ -214,7 +217,7 @@ class PcCameraActivity : SimpleActivity() {
 
     private fun startCamera() {
         binding.pcCameraGrant.visibility = View.GONE
-        if (sound == null) sound = MediaActionSound().also { it.load(MediaActionSound.SHUTTER_CLICK) }
+        if (sound == null) sound = ShutterSound(this).also { it.load() }
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
             try {
@@ -375,15 +378,20 @@ class PcCameraActivity : SimpleActivity() {
             })
             onShutter()
         }
-        if (!done.await(timeoutMs, TimeUnit.MILLISECONDS)) throw PcCameraHub.Failure(PcCameraHub.TIMEOUT)
-        failed?.let { throw PcCameraHub.Failure(it) }
-        return uri?.toString() ?: throw PcCameraHub.Failure(PcCameraHub.FAILED)
+        val error = when {
+            !done.await(timeoutMs, TimeUnit.MILLISECONDS) -> PcCameraHub.TIMEOUT
+            failed != null -> failed
+            uri == null -> PcCameraHub.FAILED
+            else -> null
+        }
+        error?.let { throw PcCameraHub.Failure(it) }
+        return uri.toString()
     }
 
     // zvuk spúšte a blesk na displeji: v mobile je vidno, že PC práve fotí
     private fun onShutter() {
         try {
-            sound?.play(MediaActionSound.SHUTTER_CLICK)
+            sound?.play()
         } catch (ignored: RuntimeException) {
         }
         val f = binding.pcCameraFlash

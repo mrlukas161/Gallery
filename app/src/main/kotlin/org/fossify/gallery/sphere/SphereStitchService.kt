@@ -137,7 +137,9 @@ class SphereStitchService : Service() {
 
     /** EXIF (čas prvého záberu, výrobca, model) a potom znova XMP GPano, lebo ExifInterface ho môže prepísať. */
     private fun writeMetadata(file: File, session: SphereSession, result: StitchResult) {
-        val firstMs = session.frames.firstOrNull()?.timeMs ?: session.startedMs.takeIf { it > 0 } ?: System.currentTimeMillis()
+        val firstMs = session.frames.firstOrNull()?.timeMs
+            ?: session.startedMs.takeIf { it > 0 }
+            ?: System.currentTimeMillis()
         val lastMs = session.frames.lastOrNull()?.timeMs ?: firstMs
         try {
             val exif = ExifInterface(file)
@@ -146,12 +148,15 @@ class SphereStitchService : Service() {
             exif.setAttribute(ExifInterface.TAG_DATETIME, stamp)
             exif.setAttribute(ExifInterface.TAG_MAKE, Build.MANUFACTURER)
             exif.setAttribute(ExifInterface.TAG_MODEL, Build.MODEL)
-            exif.setAttribute(ExifInterface.TAG_SOFTWARE, "Galeria+ Sfera") // EXIF je ASCII, diakritika by sa uložila ako otázniky
+            // EXIF je ASCII, diakritika by sa uložila ako otázniky
+            exif.setAttribute(ExifInterface.TAG_SOFTWARE, "Galeria+ Sfera")
             exif.saveAttributes()
         } catch (_: Throwable) {
             // metadáta nie sú podmienkou výsledku
         }
-        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
         XmpGPano.write(
             file,
             GPanoInfo(
@@ -235,7 +240,9 @@ class SphereStitchService : Service() {
             this, 0,
             Intent(this, SphereCaptureActivity::class.java)
                 .putExtra(SphereCaptureActivity.EXTRA_SHOW_RESULT, true)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                ),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val b = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -363,7 +370,8 @@ class SphereStitchService : Service() {
             state = State.Running(dir.absolutePath, StitchStage.LOAD, 0f)
             ContextCompat.startForegroundService(
                 context.applicationContext,
-                Intent(context.applicationContext, SphereStitchService::class.java).putExtra(EXTRA_DIR, dir.absolutePath)
+                Intent(context.applicationContext, SphereStitchService::class.java)
+                    .putExtra(EXTRA_DIR, dir.absolutePath)
             )
         }
 
@@ -396,7 +404,9 @@ class SphereStitchService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 nm.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, context.getString(R.string.sfera_c_channel), NotificationManager.IMPORTANCE_LOW)
+                    NotificationChannel(
+                        CHANNEL_ID, context.getString(R.string.sfera_c_channel), NotificationManager.IMPORTANCE_LOW
+                    )
                 )
             }
         }
