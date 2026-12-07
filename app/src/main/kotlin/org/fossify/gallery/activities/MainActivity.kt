@@ -882,6 +882,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             }
             val live = org.fossify.gallery.services.IndexingService.liveProgress
             val error = org.fossify.gallery.services.IndexingService.lastError
+            val paused = org.fossify.gallery.services.IndexingService.pausedByLimit(this)
             runOnUiThread {
                 if (isDestroyed || isFinishing) {
                     return@runOnUiThread
@@ -889,6 +890,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
                 binding.pageHome.homeStatus.text = when {
                     live.isNotEmpty() -> live
+                    // denný limit Androidu nie je chyba — pokojný stav, pokračuje sa po otvorení appky
+                    paused -> getString(R.string.c1_indexing_timeout)
                     error != null -> getString(R.string.index_overview_error, error)
                     percent < 0 -> getString(R.string.c4_home_status_failed)
                     percent >= 100 -> getString(R.string.index_overview_done)

@@ -149,4 +149,45 @@ class ProcessingPolicyTest {
         assertTrue(ProcessingPolicy.multiScale(Profile.LIGHT, charging = true))
         assertFalse(ProcessingPolicy.multiScale(Profile.LIGHT, charging = false))
     }
+
+    // L3: po prerušení denným limitom sa pokračuje hneď pri otvorení appky, nie až po 6 hodinách
+    @Test
+    fun autoScanResumesRightAfterLimitPause() {
+        val recent = 10 * 60 * 1000L
+        assertFalse(ProcessingPolicy.autoScanDue(recent, deferredAndCharging = false, pausedByLimit = false))
+        assertTrue(ProcessingPolicy.autoScanDue(recent, deferredAndCharging = false, pausedByLimit = true))
+        assertTrue(ProcessingPolicy.autoScanDue(recent, deferredAndCharging = true, pausedByLimit = false))
+        val old = ProcessingPolicy.AUTO_SCAN_INTERVAL_MS + 1
+        assertTrue(ProcessingPolicy.autoScanDue(old, deferredAndCharging = false, pausedByLimit = false))
+    }
+
+    // L6: wake lock len počas spracovania na nabíjačke; na batérii sa so zhasnutou obrazovkou nespracúva
+    @Test
+    fun wakeLockOnlyWhileProcessingAndCharging() {
+        assertTrue(ProcessingPolicy.keepAwake(processing = true, charging = true))
+        assertFalse(ProcessingPolicy.keepAwake(processing = true, charging = false))
+        assertFalse(ProcessingPolicy.keepAwake(processing = false, charging = true))
+        assertFalse(ProcessingPolicy.keepAwake(processing = false, charging = false))
+    }
+
+    // wake lock vždy s poistným časom, obnovuje sa najviac raz za WAKE_LOCK_RENEW_MS
+    @Test
+    fun wakeLockHasSafetyTimeoutAndThrottledRenewal() {
+        assertTrue(ProcessingPolicy.WAKE_LOCK_TIMEOUT_MS > ProcessingPolicy.WAKE_LOCK_RENEW_MS)
+        assertTrue(ProcessingPolicy.WAKE_LOCK_TIMEOUT_MS <= 15 * 60 * 1000L)
+        assertTrue(ProcessingPolicy.renewWakeLock(held = false, sinceRenewMs = 0))
+        assertFalse(ProcessingPolicy.renewWakeLock(held = true, sinceRenewMs = 1000))
+        assertTrue(ProcessingPolicy.renewWakeLock(held = true, sinceRenewMs = ProcessingPolicy.WAKE_LOCK_RENEW_MS))
+    }
+
+    // L7: zmazaný model hľadania predmetov sa automaticky stiahne len na Wi-Fi (nemeraná sieť)
+    @Test
+    fun missingClipModelRestoredOnlyOnUnmeteredNetwork() {
+        assertTrue(ProcessingPolicy.autoClip(inUse = true, modelPresent = true, metered = true))
+        assertTrue(ProcessingPolicy.autoClip(inUse = true, modelPresent = false, metered = false))
+        assertFalse(ProcessingPolicy.autoClip(inUse = true, modelPresent = false, metered = true))
+        // nepoužívané hľadanie predmetov sa automaticky nespúšťa ani nesťahuje
+        assertFalse(ProcessingPolicy.autoClip(inUse = false, modelPresent = true, metered = false))
+        assertFalse(ProcessingPolicy.autoClip(inUse = false, modelPresent = false, metered = false))
+    }
 }

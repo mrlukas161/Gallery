@@ -77,4 +77,29 @@ object ProcessingPolicy {
     // E3: detekcia vo viacerých mierkach a dlaždiciach (~5 detekcií a väčšie dekódovanie na fotku) — len pri
     // nabíjaní alebo v Plnom profile; v Ľahkom profile na batérii nie
     fun multiScale(profile: Profile, charging: Boolean): Boolean = charging || profile == Profile.FULL
+
+    // automatický beh pri návrate do appky: od posledného dokončeného uplynulo viac ako AUTO_SCAN_INTERVAL_MS,
+    // odložené čaká na nabíjanie a telefón sa nabíja, alebo beh prerušil denný limit Androidu (otvorenie
+    // appky limit vynuluje — pokračuje sa hneď, nie až o 6 hodín)
+    const val AUTO_SCAN_INTERVAL_MS = 6 * 60 * 60 * 1000L
+
+    fun autoScanDue(sinceLastMs: Long, deferredAndCharging: Boolean, pausedByLimit: Boolean): Boolean =
+        pausedByLimit || deferredAndCharging || sinceLastMs > AUTO_SCAN_INTERVAL_MS
+
+    // Čiastočný wake lock: len kým služba naozaj spracúva A telefón je na nabíjačke (spracovanie aj so zhasnutou
+    // obrazovkou, napr. cez noc). Na batérii nie — so zhasnutou obrazovkou sa nespracúva ako doteraz.
+    fun keepAwake(processing: Boolean, charging: Boolean): Boolean = processing && charging
+
+    // poistný čas wake locku (nikdy neostane visieť); kým spracovanie postupuje, obnovuje sa najviac raz za
+    // WAKE_LOCK_RENEW_MS
+    const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
+    const val WAKE_LOCK_RENEW_MS = 60 * 1000L
+
+    fun renewWakeLock(held: Boolean, sinceRenewMs: Long): Boolean = !held || sinceRenewMs >= WAKE_LOCK_RENEW_MS
+
+    // Hľadanie predmetov (CLIP) v automatickom behu: len ak sa používa (index má záznamy alebo je zapnuté
+    // hľadanie po slovensky). Chýbajúci model (napr. zmazaný Košom vo verzii 0.67.4) sa automaticky stiahne
+    // znova len na nemeranej sieti (Wi-Fi), na mobilných dátach nie.
+    fun autoClip(inUse: Boolean, modelPresent: Boolean, metered: Boolean): Boolean =
+        inUse && (modelPresent || !metered)
 }
