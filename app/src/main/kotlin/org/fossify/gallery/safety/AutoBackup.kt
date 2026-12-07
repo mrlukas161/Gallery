@@ -15,7 +15,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 // Automatická záloha osôb (A3): raz za týždeň pri nabíjaní (PeopleBackupJob) alebo ručne z Nastavení.
-// Do Documents/Galeria+/zalohy/ (AutoBackupStore) zapíše:
+// Do Documents/Galeria+/zalohy/ (v skúšobnej kópii Documents/Galeria+ skuska/zalohy/, AutoBackupStore) zapíše:
 //  1. F6 súbor .galeria-family (PeopleBackup) — bežná obnova cez existujúcu F6 obnovu (len dopĺňa);
 //  2. ZIP s kópiami people.db, extras.db a family.db cez `VACUUM INTO` (konzistentný snímok aj počas
 //     zápisov) — len na núdzovú obnovu po poškodení DB (A1, DbRestore). Na začiatku ZIP-u sú aj
