@@ -113,7 +113,8 @@ class MoreTab(
             val status = Status(
                 live = IndexingService.liveProgress,
                 paused = IndexingService.pausedByLimit(activity),
-                error = IndexingService.lastError,
+                // aj chyba uložená pred reštartom appky – ten istý údaj ako prehľad v Nastaveniach
+                error = IndexingService.lastErrorPersisted(activity),
                 percent = percent,
                 summary = summary,
             )
