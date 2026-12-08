@@ -13,7 +13,7 @@ Cesty sú v <scratchpad>/.
 1. `zadania69/SPOLOCNE.md` a `zadaniaTvare/SPOLOCNE.md` (dodatok línie; pri rozdiele platí dodatok).
 2. `zadaniaTvare/zmluva.md` – celý oddiel 1, 2 (časť „Krok 1"), 3 a 4. Mená odtiaľ nemeň.
 3. `diag/tvare-zamok/rozhodnutia-veduceho.md` – oddiel 0 (Z1, Z2), R10a v oddiele 2, N4, N5, N8 v oddiele 3,
-   oddiel 8 (M1, M9).
+   oddiel 8 (M1, M9), oddiel 10 (O2, O4) a oddiel 11 (T20, T24, T29, T30).
 4. `zadaniaTvare/mapa-mena.md` – oddiel 1 (R10a: vznik osoby, odberatelia, návrh dát, tabuľka, čo nepridávať
    do `person.faces`).
 Skratky: `K/` = `app/src/main/kotlin/org/fossify/gallery/`, `T/` = `app/src/test/kotlin/org/fossify/gallery/`.
@@ -111,10 +111,9 @@ Skratky: `K/` = `app/src/main/kotlin/org/fossify/gallery/`, `T/` = `app/src/test
    s menom a bez `photosMissing`), `PeopleAdapter` (riadok 4 ukáže meno, bez mena `faceCount = 0`).
    **Známe obmedzenie (O4).** Osoba, ktorej všetky viditeľné tváre sú bez odtlačku a ktorá má aspoň jednu fotku
    v zamknutom priečinku, sa neukáže, kým nevznikne odtlačok alebo sa zámok nezruší (riadok 2 má prednosť pred
-   riadkom 4). Zapíš ho:
-   - do `KNOWN_GAPS` ako `"PersonGrouper.visiblePerson" to "obmedzenie (O4): osoba s fotkou v zámku a viditeľnými
-     tvárami len bez odtlačku sa neukáže do vzniku odtlačku alebo zrušenia zámku"` (výnimka zmluvy 3.6 bod 2);
-   - do `changelog` ako druhú vetu (bod „Čo vrátiť").
+   riadkom 4). Je zapísané v `zadaniaTvare/SPOLOCNE.md`, oddiel „Známe obmedzenia línie", bod 4. Do
+   `KNOWN_GAPS` NEPATRÍ (T30: nie je to medzera statického testu). V kóde ho povie KDoc `visiblePerson`
+   jednou vetou s odkazom „O4".
 
 6. **Statický test rozsahu** (zmluva, oddiel 3). Štyri súbory v `T/conventions/`:
    `FaceScopeAnalyzer.kt`, `FaceScopeInventory.kt`, `FaceScopeStaticTest.kt`, `FaceScopeAnalyzerTest.kt`.
@@ -122,17 +121,17 @@ Skratky: `K/` = `app/src/main/kotlin/org/fossify/gallery/`, `T/` = `app/src/test
      `WORK`, `RELIABLE`, `KNOWN_GAPS` a vráti zoznam porušení s `SourceTree.where`. Pravidlá: zmluva 3.2–3.6.
    - `ENTRIES` podľa prílohy A. `WORK`, `RELIABLE` a `KNOWN_GAPS` podľa zmluvy 3.7 – všetky riadky, ktorých
      funkcia dnes existuje (bez `catchUp`). `TASK_ENTRIES` podľa zmluvy 3.8, len riadky kroku 1.
-   - `KNOWN_GAPS`: hodnota každej medzery začína `krok N: ` (N je krok, ktorý ju podľa zmluvy 3.7 zavrie), plus
-     jedna položka `obmedzenie (O4): …` z bodu 5. `DONE_STEPS = setOf(1)` (zmluva 3.3, 3.6 bod 17).
-   - `OUTSIDE_READS` (zmluva 3.3, 3.6 bod 16): spusti kontrolu nad stromom a zapíš presne tie funkcie, ktoré
-     nájde. Podľa čítania `rel-0.69` @ `6cde62900` ich čakám asi desať: `helpers/CompareRepository.kt`
-     `contentMatcher`, `family/SecureChannel.kt` `openHello` (iný `keyFor` – kľúč párovania, nie fotka),
-     `family/FamilySend.kt` `enqueue`, `family/BundleApplier.kt` `apply` a `takeNames`, `family/InboundParts.kt`
-     `complete`, `family/FamilyInbox.kt` `check`, `family/LocalPhotoFinder.kt` `exact`,
-     `family/BundleBuilder.kt` `build`, `family/ContentKeyStore.kt` `keyFor`. Pri každej napíš dôvod: ako je
-     rozsah strážený (napr. `builder.isAllowed`, `scope.allows`), alebo že ide o práve prijatý alebo vlastný
-     súbor. Funkciu bez stráže a bez takého dôvodu zapíš s dôvodom „mimo línie: …" a daj ju do `found_outside`.
-   - Kontroly 3.6 bod 1–11 a 15–17 platia od tohto kroku. Body 12–14 pridajú kroky 2, 3 a 7.
+   - `KNOWN_GAPS`: hodnota každej medzery začína `krok N: ` (N je krok, ktorý ju podľa zmluvy 3.7 zavrie) alebo
+     `mimo línie: ` (medzera v súboroch pridaných podľa T30, ktorú línia nezavrie; aj do `found_outside`).
+     Žiadne známe obmedzenia správania (O4, T1, T7, T14) – tie sú v dodatku SPOLOCNE (T30).
+   - Strop (T30, zmluva 3.6 bod 15): `FaceScopeStaticTest` má konštantu `KNOWN_GAPS_CAP` = počet medzier po
+     tomto kroku a test `KNOWN_GAPS.size == KNOWN_GAPS_CAP`. Spolu s kontrolou 3.6 bod 2 (každá medzera
+     zlyhá) to stráži, že zoznam sa len zmenšuje.
+   - `SCANNED` (zmluva 3.2, T30): `K/faces/*.kt`, `FamilySync.kt`, `FamilyFaces.kt` a navyše
+     `family/BundleApplier.kt`, `family/FamilyInbox.kt`, `family/FamilySend.kt`, `family/BundleBuilder.kt`,
+     `family/PeopleBackup*.kt`. Nové funkcie inventára z týchto súborov zaraď podľa 3.5 (príloha B má čakané
+     zaradenie) a pri každej napíš, ako je rozsah strážený.
+   - Kontroly 3.6 bod 1–11 a 15 platia od tohto kroku. Body 12, 13, 17, 16 a 14 pridajú kroky 2, 3, 4–7, 6 a 7.
    - Ak test nájde funkciu, ktorá v prílohe A nie je, zaraď ju podľa 3.5, pridaj do `ENTRIES` a do výsledku
      napíš, ktorú a prečo. Medzeru (`KNOWN_GAPS`) pre ňu pridaj len s dôvodom a s krokom, ktorý ju zavrie.
    - Hlásenie zlyhania má byť čitateľné: „`Súbor.funkcia` (súbor:riadok): číta X bez kontroly rozsahu; pridaj
@@ -209,13 +208,10 @@ Každý test musí zlyhať, keď sa pokazí rozhodnutie, ktoré stráži. Pri ka
   - `TASK_ENTRIES`: volajúci navyše alebo chýbajúci → hlásenie;
   - komentáre: slovo z `READS` v `//` aj `/* */` sa nepočíta; `"http://x"` nič nezhodí; výrazová funkcia
     `fun a() = UprightDecoder.decode(p)` má správny rozsah;
-  - `DONE_STEPS` (3.6 bod 17): medzera `krok 1: …` pri `DONE_STEPS = {1}` → hlásenie; `krok 4: …` → nič;
-    hodnota bez predpony `krok N: ` ani `obmedzenie (O4): ` → hlásenie; položka `obmedzenie (O4): …`, ktorá
-    žiadnu kontrolu nezlyhá → nič (výnimka 3.6 bod 2);
-  - umiestnenie rozsahu (3.6 bod 15): `IndexScope(` vo vlastnosti `object`, `companion object` a na úrovni
-    súboru → hlásenie (tri prípady); vo vlastnosti `class`, v `by lazy` v `class` a v tele funkcie → nič;
-  - `OUTSIDE_READS` (3.6 bod 16): súbor mimo `SCANNED` s `keys.keyFor(` vo funkcii mimo zoznamu → hlásenie;
-    funkcia zo zoznamu, ktorá už nič také nevolá → „odstráň z OUTSIDE_READS".
+  - strop (3.6 bod 15): dve medzery pri strope 3 → hlásenie „zníž KNOWN_GAPS_CAP"; tri medzery pri strope 2 →
+    hlásenie „pridaná medzera"; hodnota bez predpony `krok N: ` ani `mimo línie: ` → hlásenie;
+  - `SCANNED`: umelý súbor `family/BundleBuilder.kt` s `keys.keyFor(` vo funkcii bez záznamu → hlásenie
+    (stráži, že rozšírený zoznam súborov sa naozaj skenuje).
 - `T/conventions/FaceScopeStaticTest.kt` (skutočný strom):
   - analyzátor nad stromom nehlási nič mimo `KNOWN_GAPS` a každá medzera zlyhá;
   - kontrola zdravého rozumu: inventár obsahuje `RefreshFaces.refreshPhoto`, `FaceIndexer.indexPhoto`,
@@ -236,8 +232,9 @@ Každý test musí zlyhať, keď sa pokazí rozhodnutie, ktoré stráži. Pri ka
   - tretí prípad: tvár s odtlačkom na `<tmp>/open/d.jpg` (súbor existuje) a zámok znova → Ján JE s jednou
     tvárou (riadok 1), `unembeddedPaths` neobsahuje cestu v `lock`.
   Stráži, že `PeopleIndex.build` naozaj volá `withUnembedded` a že výsledok prejde cez `filterPersons`
-  (statická kontrola 3.6 bod 11 stráži len poradie v texte). Ak Room v Robolectric nejde, napíš to do
-  `not_verified` a nechaj čisté testy.
+  (statická kontrola 3.6 bod 11 stráži len poradie v texte). Povinný (T29); musí zlyhať, keď sa
+  `PersonGrouper.visiblePerson` rozbije. Krok 7 ten istý scenár zopakuje po prepnutí na v2. Ak Room
+  v Robolectric nejde, napíš to do `not_verified` a nechaj čisté testy.
 - Testy z rozhodnutí, oddiel 5: tento krok pokrýva časť „osoba skrytá" (R10a). Celý scenár presunu do zámku
   príde v kroku 3.
 
@@ -261,11 +258,12 @@ Podľa dodatku (`zadaniaTvare/SPOLOCNE.md`, posledný oddiel) a navyše:
 - ktorý vstup dáva v `classify` vetvu bez modelu;
 - `not_verified`: správanie na telefóne (osoba s tvárami bez odtlačku počas prepočtu); výkon `getFacesByIds`
   pri veľkej knižnici; či obal kontextu v Robolectricu zhodí `build` tak, ako v appke;
-- `OUTSIDE_READS` po kroku s dôvodmi a funkcie bez stráže (tie aj do `found_outside`);
+- `KNOWN_GAPS_CAP` po kroku; funkcie zo súborov pridaných podľa T30 s druhom a stráží; medzery `mimo línie`
+  (tie aj do `found_outside`);
 - meno súboru nastavení, pre ktorý hádže `unreadableScope` (bod 7);
 - `changelog`: „Ľudia: osoba, ktorej všetky fotky sú v zamknutom priečinku, sa už neukáže ani vtedy, keď jej
-  tváre ešte čakajú na spracovanie." a poznámka k nej (O4): „Ak má osoba fotku v zamknutom priečinku a jej
-  ostatné fotky ešte čakajú na spracovanie tvárí, ukáže sa až po spracovaní alebo po zrušení zámku."
+  tváre ešte čakajú na spracovanie." Poznámku k O4 nepíš; vedúci ju vezme z dodatku SPOLOCNE („Známe
+  obmedzenia línie", bod 4).
 
 ## Príloha A – inventár dnes a záznamy `ENTRIES` pre krok 1
 Zistené skriptom nad `fc9e04859` (rovnaké pravidlá ako zmluva 3.2). Súkromné funkcie záznam nemajú, súdia sa
@@ -300,3 +298,26 @@ podľa volajúcich (zmluva 3.4); sú tu v zátvorke pre kontrolu.
 - Vlastné riadky vo `WORK` alebo `RELIABLE`, a preto aj v `KNOWN_GAPS`, majú aj súkromné funkcie
   `FaceRelinker.findCandidates`, `RefreshFaces.refreshAll`, `FaceMetaBackfill.runAll`, `FaceReembedV2.migrate`,
   `FaceReembedV2.runRound` a funkcia mimo inventára `FaceIndexer.maybeRepairUnembedded`.
+
+## Príloha B – súbory pridané do `SCANNED` (T30), čakané zaradenie
+Zistené grepom nad `6cde62900`, nie skriptom; presný inventár dá až analyzátor. Zaraď podľa 3.5 a napíš, ak
+sa líši.
+- `BundleApplier.apply` (`keyFor` cez `ContentKeyStore`, `takeNames` → `FamilyFaces.localBoxes`): `GATED` –
+  prvý riadok `if (!scope.allows(path) || …) return TakePlan()`, `scope` je vlastnosť `class` (3.4).
+- `BundleBuilder.build` (`keys.keyFor`, `takenAt` → `exifTakenAt`): brána cez `isAllowed` (volá
+  `scope.allows`); ak to pevný bod 3.4 neuzná (volanie metódy, nie `<id>.allows(`), zaraď `isAllowed` ako
+  `GATED` a `build` ako súkromne strážený, alebo `build` ako `PRIMITIVE` s dôvodom „prvý riadok
+  `isAllowed`". Top-level `exifTakenAt` (`ExifInterface(`) – `PRIMITIVE` s dôvodom.
+- `FamilySend.enqueue` (`keys.keyFor`): stráž `builder.isAllowed(path)` pred `keyFor`. Odoslanie fotiek
+  vybraných používateľom → `USER_ACTION` s presnými volajúcimi (zisti).
+- `FamilyInbox.check` (súkromná, `keyFor`) ← `supplies` ← `withoutSupplied`: volajú indexery
+  (`ClipIndexer`, `GeoIndexer`, `OcrIndexer`, `FaceIndexer`, `QrIndexer`, `PhashIndexer`) so zoznamom
+  `candidates`. Či sú `candidates` už filtrované cez `IndexScope`, je neoverené – over pri každom indexeri.
+  Ak áno: `UI_FILTERED` s `pattern = "FamilyInbox.withoutSupplied("` a presnými volajúcimi. Ak nie: medzera
+  `mimo línie:` a `found_outside`.
+- `PeopleBackup.create` a súkromná `links` (`refFor(` → `FamilyFaces.refFor`, ktorá je `GATED`): `USER_ACTION`
+  (záloha na pokyn) alebo `UI_FILTERED`; zisti volajúcich (`PeopleBackupUi`, automatická záloha).
+- `PeopleBackup.read` (`openInputStream(` na súbor zálohy): `NOT_PHOTO`.
+- `PeopleBackupExtras.plan` (volá `target.findFace(`; implementácia `FamilyFaces.findFace`): `UI_FILTERED`
+  alebo `PRIMITIVE` s dôvodom „čítanie robí `ExtrasTarget`"; deklarácia `fun findFace(` v rozhraní sa
+  nepočíta (3.2).

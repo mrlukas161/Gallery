@@ -203,3 +203,19 @@ vetvy sa nič nepridáva, takže pri vypnutom prepínači je kód cesty 0.69 dos
 
 Zoznam „Otvorené pre vedúceho po štvrtom kole" v `navrh-v2.md` sa tým uzatvára (položky → R64, R65; tretí nález
 kontroly → R66).
+
+## 14. Rozhodnutia po piatom kole (R67–R69, 8. 12. 10:50)
+
+Piate kolo zapracovalo R64–R66. Nezávislá kontrola (`kontrola-kolo5.json`): **verdikt ok**, tri nálezy P3. Dva sú
+len spresnenie textu (odkaz na dnešný `ClipIndexer.index` platí iba pre `HeavyGate.Stopped`; pole `cancelling`
+číta v H2-5 aj služba) a zapracoval som ich bez rozhodnutia. Tretí a dve otázky redaktora rozhodujem tu. Úpravy
+som do zadaní zapísal sám, bez ďalšieho kola – ide o pár viet a jeden blok kódu.
+
+| Č. | Otázka | Rozhodnutie |
+|---|---|---|
+| R67 | R65 pokrýva `autoTasks` a vstupné funkcie služby, ale nie `allTasks`. „Spracovať všetko" v okne návratu dostane snímku ako pri vypnutí, číta `ClipModels` a sieť a na mobilných dátach bez starého modelu zapíše `fail(TASK_CLIP, a3_clip_metered_skipped)` – falošnú chybu, hoci návrat skončí v NONE | **`allTasks` časť hľadania počas návratu preskočí celú, rovnako ako `autoTasks`:** blok hľadania v 8.3 stojí za `if (!(SearchModelSpec.ENABLED && SearchTransition.cancelling))`. Žiadna úloha hľadania, žiadny zápis dôvodu, žiadne čítanie `ClipModels` ani siete; ostatné úlohy zoznamu sa nemenia. Pri vypnutom prepínači sa príznak nečíta a kód je cesta 0.69. Statický test R65 v `IndexTaskListsTest` sa rozširuje o `allTasks` (príznak v jednej podmienke s `ENABLED`, pred `SearchTransition.current(`, `ClipModels.` aj `fail(`). Dôsledok, prijatý: „Spracovať všetko" spustené v okne návratu (sekundy) hľadanie predmetov nezaradí; dobehne ho ďalší beh. |
+| R68 | Čítania mimo služby (`IndexStatus`, `ClipSearch`, `PendingCounter` z obrazoviek) idú v okne návratu starou cestou a cez `LegacyClipIndex.dbOrNull` môžu vytvoriť prázdnu `clip.db`, aj keď návrat skončí v NONE | **Prijaté riziko, nerieši sa.** Prázdna `clip.db` stav nemení (I vyžaduje aspoň jeden riadok, B.1) a nič sa podľa nej nespustí. Je to rovnaký druh rizika ako prázdna `search.db` pri R62. Zapísané v h2-5 (odsek o návrate, `not_verified`) a v F.5. |
+| R69 | `SearchModels.ensure` vráti `STOPPED` aj pri súbežnom volaní (h2-3 bod 3.4). Po R66 tak beh, ktorý narazí na už bežiace sťahovanie, skončí potichu s `onDone(0)` | **Prijaté, bez novej hodnoty výsledku.** Sťahovanie dobehne v prvom volaní a index spracuje ďalší beh (automatický alebo ručný). Chybová hláška „zastavené" by tu používateľovi nepovedala nič užitočné a nová hodnota (napr. `BUSY`) by v tejto fáze menila zmluvu H2-3. Zapísané v h2-5 krok 4, A.11 a F.5. |
+
+Tým sú zadania H2-1 až H2-7 uzavreté. Pred programovaním platí R40: fakty o dnešnom kóde (čísla riadkov, mená)
+sa ešte raz overia proti konečnému stromu 0.69.0.

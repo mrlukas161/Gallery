@@ -6,19 +6,20 @@ Kľúč línie: `tvare` · vetva: `tvare-zamok` · pracovná kópia:
 Dopĺňanie údajov starých tvárí (`FaceMetaBackfill`) dnes číta EXIF, hlavičku aj pixely aj z fotiek v zamknutých
 a vylúčených priečinkoch. Po tomto kroku ich preskočí ešte pred `FaceTakenAt.batch` a nič o nich nezapíše (R5).
 Nový zámok nespustí celý prechod: uloží sa len odtlačok množiny preskočených ciest (N15, O5). Keď sa niečo vráti
-do rozsahu, prechod sa spustí sám pri ďalšom nabíjaní; priebeh neukáže počet preskočených (O8).
+do rozsahu, prechod sa spustí sám pri ďalšom nabíjaní; priebeh neukáže počet preskočených (T13). Priečinok
+zamknutý počas behu sa prestane čítať najneskôr po dávke (T16).
 
 ## Podklady na prečítanie
 Cesty sú v <scratchpad>/.
 1. `zadania69/SPOLOCNE.md` a `zadaniaTvare/SPOLOCNE.md` (dodatok línie; pri rozdiele platí dodatok).
 2. `diag/tvare-zamok/rozhodnutia-veduceho.md`: oddiel 0 (Z1, Z2), R5, oddiel 3 (N15), oddiel 5 (posledná odrážka
-   „nový zámok nespustí celý prechod"), oddiel 9 (P7) a oddiel 10 (O1, O2, O5, O8). Oddiely 8–10 majú prednosť.
-3. `zadaniaTvare/zmluva.md`: oddiel 1, oddiel 2 (časti „Krok 2", „Krok 4", „Krok 5"), 3.4–3.7, 6.2 a 9.
-   Zmluva je od kontroly zadaní zosúladená s O5 (text „počet:súčet", `String`, pravidlo 6). Ostatné návrhy
-   tohto kroku sú v zmluve, oddiel 12; vráť ich v `contract_deviations` (zoznam v „Čo vrátiť").
+   „nový zámok nespustí celý prechod"), oddiel 9 (P7), oddiel 10 (O1, O2, O5) a oddiel 11 (T13, T14, T15, T16,
+   T19, T20). Novší oddiel má prednosť; T13 nahrádza O8.
+3. `zadaniaTvare/zmluva.md`: oddiel 1, oddiel 2 (časti „Krok 2", „Krok 4", „Krok 5"), 3.4–3.7, 6.2 a 9. Všetky
+   mená tohto zadania v zmluve sú (T4, T14, T15).
 4. `diag/tvare-zamok/oponentura-uplnost.md`, N15; `diag/tvare-zamok/mapa-ulohy.md` – časť o `FaceMetaBackfill`.
 5. `zadaniaTvare/tvare-2.md`, bod 7 (`markPending`, `face_meta_mark_gen`, `passAtAfterRun`) a `tvare-4.md`,
-   bod 1 (`ScopeWork.shownDone`).
+   body 1 a 2 (`ScopeWork.shownDone`, `ScopeWork.rescoped`, `RefreshFaces.RESCOPE_EVERY`).
 Skratky: `K/` = `app/src/main/kotlin/org/fossify/gallery/`, `T/` = `app/src/test/kotlin/org/fossify/gallery/`.
 
 ## Východiskový stav
@@ -50,12 +51,13 @@ Overené na `rel-0.69` @ `6cde62900` (`faces/FaceMetaBackfill.kt`, `faces/FaceDa
   (dobehne pri ďalšom nabíjaní), `onError` → `fail("facemeta", …)`.
 
 **Z krokov 1–4 (zmluva, zadania):** `IndexScope.reliable`; `internal object ScopeWork` s `split`, `keysToCompute`,
-`passAtAfterRun`, `refreshWork`, `queueWork`, `repairPick` a (ak ju vedúci prijal) `shownDone`;
+`passAtAfterRun`, `refreshWork`, `queueWork`, `repairPick`, `shownDone`, `rescoped`; `RefreshFaces.RESCOPE_EVERY`;
 `FaceMetaBackfill.markPending` a kľúč `face_meta_mark_gen` (krok 2); statický test `T/conventions/FaceScope*`.
-V `KNOWN_GAPS` sú `FaceMetaBackfill.run` a `FaceMetaBackfill.runAll`. `WORK` má `FaceMetaBackfill.runAll` →
-`ScopeWork.metaWork` [`getPathsNeedingMeta`, `getPathsNeedingQuality`], `RELIABLE` má `FaceMetaBackfill.run`.
-Kontrola z kroku 2: telo `run` obsahuje `passAtAfterRun(` a neobsahuje `KEY_PASS_AT, startedAt`.
-**Over:** či krok 4 zaviedol `ScopeWork.shownDone`. Ak ho vedúci nahradil iným pravidlom, použi to isté ako krok 4.
+V `KNOWN_GAPS` sú `FaceMetaBackfill.run`, `FaceMetaBackfill.runAll` a `FaceMetaBackfill.isPending` (krok 1
+zapísal všetky riadky zmluvy 3.7, ktorých funkcia existuje). `WORK` má `FaceMetaBackfill.runAll` a
+`FaceMetaBackfill.isPending`, `RELIABLE` má `FaceMetaBackfill.run` a `FaceMetaBackfill.isPending` (T15).
+Kontrola z kroku 2: telo `run` obsahuje `passAtAfterRun(` a neobsahuje `KEY_PASS_AT, startedAt`. Kontrola
+3.6 bod 17 (krok 4) je funkcia `FaceScopeAnalyzer`, ktorú tu len zavoláš.
 
 ## Body práce
 1. **`ScopeWork` – zmluva krok 5 a odtlačok podľa O5** (`K/faces/ScopeWork.kt`, bez Androidu a `java.io.File`):
@@ -63,7 +65,7 @@ Kontrola z kroku 2: telo `run` obsahuje `passAtAfterRun(` a neobsahuje `KEY_PASS
      `fun metaWork(paths: List<String>, allows: (String) -> Boolean): MetaWork` – podľa zmluvy. `allows` presne
      raz na RÔZNU cestu (vstup môže mať duplikát, keď sa zlúčia dva zoznamy; druhý výskyt sa už nepýta). `paths`
      = povolené v poradí vstupu bez duplikátov, `skipped` = ostatné. Žiadny stat.
-   - **Navrhnuté (O5, mimo zmluvy):** `fun skipPrint(paths: Collection<String>): String` – odtlačok množiny:
+   - `fun skipPrint(paths: Collection<String>): String` (O5, T14) – odtlačok množiny:
      `"<počet>:<súčet>"`. Počet = počet RÔZNYCH ciest. Súčet = súčet (Long, pretečenie sa ignoruje) FNV-1a 64
      z UTF-8 bajtov každej rôznej cesty, zapísaný ako `sum.toULong().toString(16)` (malé písmená, bez núl na
      začiatku). Prázdna množina → `"0:0"`. FNV-1a: `h = 0xcbf29ce484222325` (v Kotline `-0x340d631b7bdddcdbL`),
@@ -72,8 +74,7 @@ Kontrola z kroku 2: telo `run` obsahuje `passAtAfterRun(` a neobsahuje `KEY_PASS
      spusteniami). Cesty sa nikam neukladajú.
    - `enum class MetaDecision { RUN, STORE_SKIPPED, NOTHING }` – podľa zmluvy.
    - `fun metaDecision(reliable: Boolean, passAt: Long, newNeedingMeta: Int, skippedNow: String,
-     skippedStored: String?): MetaDecision` – **typy `String` a `String?` namiesto `Int` (O5)**. Pravidlá
-     v tomto poradí:
+     skippedStored: String?): MetaDecision` (O5, T14). Pravidlá v tomto poradí:
      1. `!reliable` → `NOTHING`;
      2. `passAt == 0L` → `RUN`;
      3. `newNeedingMeta > 0` → `RUN`;
@@ -82,6 +83,8 @@ Kontrola z kroku 2: telo `run` obsahuje `passAtAfterRun(` a neobsahuje `KEY_PASS
         `:`; `null`, prázdny alebo neplatný text = `-1`;
      6. inak → `RUN` (počet klesol = niečo sa vrátilo do rozsahu; alebo rovnaký počet s iným súčtom = výmena
         jedného zámku za iný, O5).
+     Zložená zmena (niečo sa vráti a zároveň pribudne aspoň toľko preskočených) vedie na `STORE_SKIPPED` –
+     prijaté známe obmedzenie (T14; dodatok SPOLOCNE, „Známe obmedzenia línie", bod 3).
      Prečo pravidlo 5 aj pri `null`: po aktualizácii appky je `face_meta_pass_at` z posledného úplného behu, ktorý
      ešte čítal aj zamknuté fotky. Ich údaje sú doplnené, nový celý prechod netreba.
 
@@ -99,55 +102,72 @@ Kontrola z kroku 2: telo `run` obsahuje `passAtAfterRun(` a neobsahuje `KEY_PASS
    - Detekt (`NestedBlockDepth` 4, `LongMethod`): zápis na konci daj do súkromnej funkcie, napr.
      `finishPass(app, genBefore, startedAt, skipped)`. Baseline nemeň.
 
-3. **`FaceMetaBackfill.runAll`** (R5, Z1, O8, `WORK`):
+3. **`FaceMetaBackfill.runAll`** (R5, Z1, T13, T15, T16, `WORK`):
    - Nový podpis: `private fun runAll(app: Context, models: FaceModels, scope: IndexScope,
      onProgress: (Int, Int) -> Unit): Set<String>?` – `null` = beh sa zastavil, inak zjednotenie preskočených
      ciest oboch zoznamov. Parameter `IndexScope` je v súkromnej funkcii dovolený (3.4).
    - `fillEmbedVersion` ostáva na začiatku ako dnes (len DB).
    - `val meta = ScopeWork.metaWork(dao.getPathsNeedingMeta(), scope::allows)`.
    - Pre priebeh: `val qStart = ScopeWork.metaWork(dao.getPathsNeedingQuality(), scope::allows)`;
-     `total = meta.paths.size + meta.skipped.size + qStart.paths.size + qStart.skipped.size` (menovateľ = všetko,
-     O8) a `inScope = meta.paths.size + qStart.paths.size`. `qStart.paths` sa nespracúva. Je to tretie volanie
-     `metaWork` (zmluva hovorí „dvakrát") – vráť v `contract_deviations`.
-   - `FaceTakenAt.batch(app, meta.paths.filter { File(it).isFile })` – stat aj MediaStore len nad cestami v
-     rozsahu. `metaPaths` ani `getPathsNeedingMeta` sa v tele inde nepoužijú (`WORK`).
-   - Prvá slučka cez `meta.paths` (`fillMeta` ako dnes). Potom
-     `val qAfter = ScopeWork.metaWork(dao.getPathsNeedingQuality(), scope::allows)` (až po prvej slučke ako dnes)
-     a druhá slučka cez `qAfter.paths` (`fillQuality` ako dnes).
-   - `done` = vybavené cesty v rozsahu (obe slučky). Všade, kde sa dnes volá `onProgress(done, total)`:
-     `onProgress(ScopeWork.shownDone(done, inScope, total), total)`. Funkcia oreže výsledok do `0..total`, takže
-     dnešné prekročenie (`qAfter` väčšie ako `qStart`) zmizne. Na začiatku `onProgress(0, total)`.
+     `total = meta.paths.size + meta.skipped.size + qStart.paths.size + qStart.skipped.size` (menovateľ = všetko)
+     a `inScope = meta.paths.size + qStart.paths.size`. `qStart.paths` sa nespracúva. Tretie volanie `metaWork`
+     je prijaté (T15, zmluva 6.2).
+   - Obnova rozsahu (T16, zmluva 2 „rescoped"): obe slučky idú cez `ScopeWork.rescoped(…, { it },
+     RefreshFaces.RESCOPE_EVERY, { IndexScope(app).let { s -> if (s.reliable) s::allows else null } },
+     onUnreadable = { … })`. Pri `onUnreadable` beh skončí ako zastavený (`return null`, nič ďalšie sa nezapíše).
+   - Prvá slučka: `ScopeWork.rescoped(meta.paths, …).chunked(RefreshFaces.RESCOPE_EVERY)`; pre každý kus
+     `FaceTakenAt.batch(app, kus.filter { File(it).isFile })` a potom `fillMeta` pre cesty kusa ako dnes. EXIF a
+     MediaStore sa tak čítajú len pre cesty, ktoré práve pustil rozsah starý najviac jednu dávku (dnes
+     `FaceTakenAt.batch` pre všetky cesty naraz pred slučkou). `metaPaths` ani `getPathsNeedingMeta` sa v tele
+     inde nepoužijú (`WORK`).
+   - Potom `val qAfter = ScopeWork.metaWork(dao.getPathsNeedingQuality(), scope::allows)` (až po prvej slučke
+     ako dnes) a druhá slučka `ScopeWork.rescoped(qAfter.paths, …)` → `fillQuality` ako dnes.
+   - Priebeh (T13): `done` = spracované cesty (obe slučky). Všade, kde sa dnes volá `onProgress(done, total)`:
+     `onProgress(ScopeWork.shownDone(done, total, inScope), total)`. Funkcia oreže výsledok do `0..total`, takže
+     dnešné prekročenie (`qAfter` väčšie ako `qStart`) zmizne. Na začiatku `onProgress(0, total)`, na konci
+     úspešného behu `onProgress(total, total)`.
    - `return null` namiesto `return false` pri `!isRunning` (obe slučky). Na konci
-     `if (isRunning) meta.skipped + qAfter.skipped else null`.
-   - `FamilyFaces` ostáva lokálna (O2). Živú kontrolu zámku počas behu (ako N10 v kroku 4) tento krok NEPRIDÁVA –
-     zmluva ju nežiada; riziko je v „Čo vrátiť".
+     `if (isRunning) meta.skipped + qAfter.skipped else null`. Cesty, ktoré `rescoped` počas behu preskočil, do
+     odtlačku nejdú; `isPending` ich pri ďalšom štarte zachytí ako zmenu odtlačku.
+   - `FamilyFaces` ostáva lokálna (O2).
    - Komentár hlavičky objektu doplň: fotky v zamknutých a vylúčených priečinkoch sa preskočia a nič sa o nich
-     nezapíše; dobehnú po návrate do rozsahu; uloží sa len odtlačok množiny preskočených (nie cesty).
+     nezapíše; rozsah sa obnovuje každých `RESCOPE_EVERY` fotiek; dobehnú po návrate do rozsahu; uloží sa len
+     odtlačok množiny preskočených (nie cesty).
 
-4. **`FaceMetaBackfill.isPending`** (N15, O5):
+4. **`FaceMetaBackfill.isPending`** (N15, O5, T19):
+   - Nový dotaz `FaceDao.getPathsNewNeedingMeta(since: Long): List<String>` =
+     `SELECT DISTINCT media_full_path FROM faces WHERE detected_at > :since AND (quality IS NULL OR taken_at IS
+     NULL OR box_space = 0)` (zmluva 6.2; len text dotazu, entita ani verzia faces.db sa nemenia).
+     `countNewNeedingMeta` ostáva (môže ho volať iný kód; ak nie, nechaj ho).
    - Postup v jednom `try` (pri výnimke `false` ako dnes):
      `passAt`; `val scope = IndexScope(context)`; ak `scope.reliable`:
      `skippedNow = ScopeWork.skipPrint(ScopeWork.metaWork(dao.getPathsNeedingMeta() + dao.getPathsNeedingQuality(),
-     scope::allows).skipped)`, inak `""` (pri nespoľahlivom rozsahu sa `metaWork` nevolá – vyšlo by „všetko mimo").
+     scope::allows).skipped)` a `newNeedingMeta = ScopeWork.metaWork(dao.getPathsNewNeedingMeta(passAt),
+     scope::allows).paths.size`; inak `skippedNow = ""`, `newNeedingMeta = 0` (pri nespoľahlivom rozsahu sa
+     `metaWork` nevolá – vyšlo by „všetko mimo").
      `skippedStored` čítaj cez `prefs.all[KEY_SKIPPED] as? String` (iný typ pod kľúčom = `null`, nie výnimka).
-     `newNeedingMeta = dao.countNewNeedingMeta(passAt)`.
+   - T19: nová tvár MIMO rozsahu (aj s `detectedAt` v budúcnosti po posune hodín) tak `RUN` nespúšťa; sleduje ju
+     odtlačok. Doslovné `minOf(detectedAt, now)` z T19 nepomôže: `face_meta_pass_at` je začiatok behu, vždy pred
+     „teraz", takže `minOf(D, now) > passAt` platí ďalej a `RUN` by sa opakoval. Vedúci to potvrdí (zmluva 12).
    - `when (ScopeWork.metaDecision(scope.reliable, passAt, newNeedingMeta, skippedNow, skippedStored))`:
      `RUN` → `true`; `STORE_SKIPPED` → pod `synchronized(this)` zapíš `face_meta_skipped = skippedNow`, vráť
      `false`; `NOTHING` → `false`.
-   - Len DB a `allows`, žiadny stat ani čítanie súboru. Cenu dvoch `DISTINCT` dotazov zmeraj, ak sa dá (pozri
+   - Len DB a `allows`, žiadny stat ani čítanie súboru. Cenu troch `DISTINCT` dotazov zmeraj, ak sa dá (pozri
      `not_verified`); `isPending` volá len `autoTasks` pri štarte úloh.
-   - **Navrhnuté (mimo zmluvy):** `FaceMetaBackfill.isPending` pridaj do `WORK` →
-     `ScopeWork.metaWork` [`getPathsNeedingMeta`, `getPathsNeedingQuality`] a do `RELIABLE`. Stráži, že sa
-     zoznamy neprejdú mimo `metaWork` a že nespoľahlivý rozsah nezapíše odtlačok. Vráť v `contract_deviations`.
+   - `FaceMetaBackfill.isPending` je vo `WORK` → `ScopeWork.metaWork` [`getPathsNeedingMeta`,
+     `getPathsNeedingQuality`, `getPathsNewNeedingMeta`] a v `RELIABLE` (T15, zmluva 3.7).
 
 5. **Statický test** (`T/conventions/FaceScopeInventory.kt`, `FaceScopeStaticTest.kt`):
-   - Z `KNOWN_GAPS` vymaž `FaceMetaBackfill.run` a `FaceMetaBackfill.runAll`. Test ťa k tomu donúti („odstráň").
-     `DONE_STEPS` doplň o `5` (zmluva 3.6 bod 17).
-   - `WORK`/`RELIABLE` podľa zmluvy 3.7 musia prejsť bez medzery; pribudne riadok `isPending` z bodu 4.
-   - Kontrola z kroku 2 (`passAtAfterRun(`, nie `KEY_PASS_AT, startedAt`) ostáva. Pridaj: v tele `runAll` je
-     `FaceTakenAt.batch(` až za prvým `ScopeWork.metaWork(` (poradie podľa posunu v texte bez komentárov) a v
-     argumentoch `FaceTakenAt.batch(` je `meta.paths` (alebo meno, ktoré si dal výsledku). Logiku daj do
-     `FaceScopeAnalyzer`, hlásenie po slovensky (súbor:riadok).
+   - Z `KNOWN_GAPS` vymaž `FaceMetaBackfill.run`, `FaceMetaBackfill.runAll` a `FaceMetaBackfill.isPending`.
+     Test ťa k tomu donúti („odstráň"). `KNOWN_GAPS_CAP` zníž o počet vymazaných (zmluva 3.6 bod 15).
+   - `WORK`/`RELIABLE` podľa zmluvy 3.7 musia prejsť bez medzery; `WORK` pre `isPending` dostane zdroj
+     `getPathsNewNeedingMeta`.
+   - Zmluva 3.6 bod 17 pre `FaceMetaBackfill.runAll`: obe slučky cez `ScopeWork.rescoped(` s `RESCOPE_EVERY` a
+     `IndexScope(` v argumentoch; `fillMeta(`, `fillQuality(` a `FaceTakenAt.batch(` až za prvým
+     `ScopeWork.rescoped(`.
+   - Kontrola z kroku 2 (`passAtAfterRun(`, nie `KEY_PASS_AT, startedAt`) ostáva. Pridaj: v argumentoch
+     `FaceTakenAt.batch(` nie je `getPathsNeedingMeta` ani `meta.paths` priamo (len kus z `rescoped`). Logiku daj
+     do `FaceScopeAnalyzer`, hlásenie po slovensky (súbor:riadok).
    - Ak analyzátor zaradí novú súkromnú funkciu (`finishPass`) do inventára, súdi sa podľa volajúcich (3.4).
 
 ## Čo NEMENIŤ
@@ -155,7 +175,8 @@ Kontrola z kroku 2: telo `run` obsahuje `passAtAfterRun(` a neobsahuje `KEY_PASS
 - `fillMeta`, `uprightV1`, `fillQuality`, `FaceTakenAt`, `FaceBoxSpace`, `RelinkData` – správanie nad povolenou
   cestou je rovnaké ako dnes. `stop`, `isRunning`, `MAX_DECODE`, `MAX_ERROR_LEN`.
 - `markPending`, `face_meta_mark_gen`, `ScopeWork.passAtAfterRun` (krok 2) – len sa k nim pridá odtlačok.
-- `FaceDao` (dotazy ani podpisy), Room entity, verzie, `app/schemas`, `app/detekt-baseline.xml`.
+- `FaceDao` okrem nového dotazu `getPathsNewNeedingMeta` (len text; bod 4). Room entity, verzie, `app/schemas`,
+  `app/detekt-baseline.xml`.
 - `IndexingService` (`autoTasks`, `runFaceMeta`, texty priebehu). Nová úloha, spúšťač ani hák na zrušenie zámku
   nevzniká – dobehnutie po zrušení zámku príde cez `autoTasks` pri ďalšom behu úloh.
 - `RefreshFaces`, `FaceReembedV2`, `FaceRelinker`, `FamilyFaces`, `FamilySync`, `IndexStatus` (iné kroky).
@@ -182,14 +203,16 @@ testoch skladaj z `helpers/VisibilityRules` ako v kroku 4 (zamknutý `/s/A`, fot
   - `now = "3:bb"`, `stored = "2:aa"` → `STORE_SKIPPED` (N15: nový zámok nespustí celý prechod);
   - `now = "1:cc"`, `stored = "2:aa"` → `RUN` (zrušenie zámku → dobehne);
   - `now = "2:dd"`, `stored = "2:aa"` → `RUN` (O5: výmena pri rovnakom počte);
-  - `stored = null` a `stored = "x"` pri `now = "0:0"` → `STORE_SKIPPED` (po aktualizácii bez celého prechodu).
-- `shownDone` (O8) netreba znova – stráži ho krok 4. Pridaj len prípad kroku 5: `shownDone(12, 10, 20) == 20`
+  - `stored = null` a `stored = "x"` pri `now = "0:0"` → `STORE_SKIPPED` (po aktualizácii bez celého prechodu);
+  - T14, zložená zmena: `now = "3:ee"`, `stored = "2:aa"` (jedna cesta sa vrátila, dve pribudli) →
+    `STORE_SKIPPED` (prijaté obmedzenie; test ho drží viditeľné).
+- `shownDone` (T13) netreba znova – stráži ho krok 4. Pridaj len prípad kroku 5: `shownDone(12, 20, 10) == 20`
   (dnešné prekročenie po raste zoznamu kvality).
 
 `T/conventions/FaceScopeStaticTest.kt` a `FaceScopeAnalyzerTest.kt`:
 - dve medzery vymazané, strom bez hlásenia (Z1, N4); `WORK`/`RELIABLE` pre `isPending`;
-- samotest novej kontroly poradia: umelý `runAll` s `FaceTakenAt.batch(` pred `metaWork(` alebo s
-  `metaPaths.filter` v argumente → hlásenie; správna verzia → nič.
+- samotest novej kontroly: umelý `runAll` s `FaceTakenAt.batch(meta.paths…)` pred slučkou → hlásenie; správna
+  verzia → nič. Kontrolu 3.6 bod 17 stráži samotest z kroku 4; tu ju len zavolaj pre `runAll`.
 
 `T/ui/FaceMetaPendingTest.kt` (Robolectric, len s `-Pui`; vzor zámku `AlbumExcludedSmokeTest`:
 `app.config.addFolderProtection(cesta, "hash", PROTECTION_PIN)`, odomknutie `removeFolderProtection`):
@@ -201,6 +224,10 @@ testoch skladaj z `helpers/VisibilityRules` ako v kroku 4 (zamknutý `/s/A`, fot
      Dnešný kód vráti `false`, ale kľúč nezapíše → test zlyhá.
   2. Druhé volanie `false`, odtlačok sa nezmení.
   3. Po `removeFolderProtection` → `isPending(app) == true`. Dnešný kód vráti `false` → test zlyhá.
+- T19 (povinný): príbeh N15 po bode 2, potom tvár `lock/d.jpg` s `boxSpace = 0` a `detectedAt =
+  System.currentTimeMillis() + 1 deň` (hodiny išli dopredu) → `isPending == false` aj pri druhom volaní (dnes:
+  `countNewNeedingMeta(1000) > 0` → `true` pri každom štarte). Druhý prípad: tá istá tvár na `open/d.jpg` →
+  `true` (nová tvár v rozsahu spustí prechod).
 - O5 (samostatný test): tváre `lock/b.jpg` a `lock2/c.jpg`, obe `boxSpace = 0`, `detectedAt = 500`; zamknutý len
   `lock2`; `face_meta_pass_at = 1000`; do prefs priamo `face_meta_skipped = skipPrint(listOf(<lock/b.jpg>))`.
   Teraz je preskočená len `lock2/c.jpg` (rovnaký počet 1, iný súčet) → `isPending == true`. Verzia, ktorá
@@ -212,6 +239,13 @@ testoch skladaj z `helpers/VisibilityRules` ako v kroku 4 (zamknutý `/s/A`, fot
   s `boxSpace = 0` (nič sa nedoplnilo). Čakanie cez `CountDownLatch`. Ak `run` v Robolectric spadne pred
   rozsahom, oprav obal; ak to nejde, napíš presný dôvod do výsledku ako nesplnený bod (nie len do
   `not_verified`) – vedúci rozhodne.
+- T16 (povinný), priečinok zamknutý počas behu: 200 tvárí s `boxSpace = 0` na cestách `open/f000.jpg` …
+  `open/f199.jpg` (súbory netreba) a ako posledná vložená tvár `late/x.jpg` (skutočný JPEG cez `SmokeFixtures`).
+  `late` na začiatku NIE JE zamknutý. `FaceMetaBackfill.run(app, …)` s `onProgress`, ktorý pri prvom volaní
+  s `done > 0` zamkne `late`. Očakávané: tvár `late/x.jpg` ostane s `boxSpace = 0` (rozsah obnovený pri indexe
+  200 ju nepustil). S jedným rozsahom na celý beh by sa doplnila → test zlyhá. Poradie `DISTINCT` bez `ORDER
+  BY` nie je zaručené: over, že `late/x.jpg` je v zozname na indexe ≥ 200, inak napíš presný dôvod ako
+  nesplnený bod.
 - Ak Room v Robolectric nejde (`FacesDatabase.getInstance`), napíš to do `not_verified` a nechaj čisté testy.
 
 Testy z rozhodnutí, oddiel 5, ktoré tento krok pokrýva: „nový zámok nespustí celý prechod dopĺňania údajov
@@ -232,27 +266,18 @@ origin`; ak sa `origin/rel-0.69` pohol, neprebázuj, napíš to.
 
 ## Čo vrátiť
 Podľa dodatku (`zadaniaTvare/SPOLOCNE.md`, posledný oddiel) a navyše:
-- `known_gaps` po kroku: má ostať len to, čo zmluva 3.7 dáva krokom 6 a 7 (a čo kroky 1–4 zapísali s krokom > 5);
-- `contract_deviations`: `face_meta_skipped` je `String` „počet:súčet" (zmluva 9: `Int`; O5);
-  `metaDecision(…, skippedNow: String, skippedStored: String?)` (zmluva: `Int`, `Int`); nová
-  `ScopeWork.skipPrint`; pravidlo 6 v `metaDecision` (zmluva 6.2: „inak `NOTHING`"; O5 to mení na `RUN` pri
-  rovnakom počte a inom súčte); tretie volanie `metaWork` v `runAll`; `isPending` vo `WORK` a `RELIABLE`;
-- `not_verified`: cena dvoch `DISTINCT` v `isPending` na veľkej knižnici; správanie na telefóne (priebeh
+- `known_gaps` po kroku: má ostať len to, čo zmluva 3.7 dáva krokom 6 a 7, a medzery `mimo línie`;
+- `contract_deviations`: každá odchýlka (`skipPrint`, `String` odtlačok, tretie `metaWork`, `isPending` vo
+  `WORK`/`RELIABLE`, `getPathsNewNeedingMeta` a `rescoped` v `runAll` už v zmluve sú);
+- `not_verified`: cena troch `DISTINCT` v `isPending` na veľkej knižnici; správanie na telefóne (priebeh
   „dopĺňanie údajov" pri zamknutom priečinku, dobehnutie po zrušení zámku pri najbližšom nabíjaní); Robolectric
   časti, ktoré nešli;
 - riziká:
-  - priečinok zamknutý POČAS behu sa do konca behu nezistí (rozsah sa neobnovuje, na rozdiel od kroku 4/N10);
-    fotky v ňom sa ešte prečítajú. Návrh: obnova rozsahu po dávkach ako v kroku 4 – rozhodne vedúci;
-  - zložená zmena: niečo sa vráti do rozsahu a zároveň pribudne aspoň toľko preskočených ciest → `STORE_SKIPPED`,
-    vrátené cesty dobehne až najbližší prechod spustený z iného dôvodu (nová tvár, `markPending`);
+  - zložená zmena (T14): známe obmedzenie, dodatok SPOLOCNE, „Známe obmedzenia línie", bod 3;
   - premenovanie alebo presun vnútri zámku zmení súčet pri rovnakom počte → jeden celý prechod navyše (O5,
     vedome);
   - zmazanie zamknutej fotky s neúplnými údajmi zníži počet → jeden celý prechod navyše;
-  - čas detekcie v budúcnosti (hodiny telefónu išli dopredu a vrátili sa): `countNewNeedingMeta(passAt)` ráta
-    `detected_at > passAt`. Tvár mimo rozsahu s takým `detectedAt` sa nedoplní, ostane „nová" a `isPending`
-    vráti `RUN` pri každom štarte úloh, kým čas telefónu `detectedAt` nedobehne. Nič sa nečíta (prechod
-    preskočí cesty mimo rozsahu), stojí to len prechod cez cesty v rozsahu, ktoré ešte údaje nemajú. To isté
-    robí dnes nedoplniteľná tvár v rozsahu. Oprava (orezať `detected_at` na teraz) by menila dotaz `FaceDao`,
-    ktorý tento krok nemení. Do kódu nič nepridávaj, len do rizík;
+  - priečinok zamknutý počas behu: fotky do konca rozbehnutej dávky (najviac `RESCOPE_EVERY`) sa ešte
+    prečítajú (T16, rovnako ako v krokoch 4 a 7);
 - `changelog` (jedna veta): Dopĺňanie údajov tvárí preskočí fotky v zamknutých a vylúčených priečinkoch;
   po zrušení zámku ich doplní samo pri najbližšom nabíjaní.

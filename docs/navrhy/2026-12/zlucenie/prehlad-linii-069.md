@@ -8,7 +8,9 @@ znova nehlás, pokiaľ oprava nie je chybná. Časť E1a (beh B) sa doplní po j
 - `796bd5fdc` – 0.68.0 (posledný overený stav, základ).
 - `fc9e04859` – línia E0′ (príprava: `MainTab`, `Destinations`, `NavigationMap`, `FunctionMap` a ich testy). Dve nezávislé kontroly, druhá bez nálezov.
 - `6cde62900` – línia E2a (4 commity: `469f0b2ce`, `1f78c2485`, `ea6962ed7`, `f37a07281`).
-- __E1A_ZLUCENIE__ – línia E1a (štyri karty, Zbierky, Viac).
+- `e9989319d` – línia E1a (9 commitov: štyri karty, Zbierky, Viac; strom zhodný s `9fc06cba7`).
+- `6956dd49e` – 0.69.0 (95): blok 0.69.0 v `changelog.html`, „Pripravuje sa" bez štyroch kariet, číslo verzie
+  v `gradle.properties`. **Toto je kontrolovaný stav.**
 
 ## Línia E2a – mazanie, potvrdenie pred spracovaním, slová a dialógy
 
@@ -166,12 +168,52 @@ Kontrola opráv (druhý nezávislý recenzent): verdikt ok, 0 nálezov.
 
 ## Línia E1a, beh B – karta Viac a dodatok vedúceho
 
-__E1A_BEH_B__
+Beh B = krok 3 zadania (`e1a-3.md`) po zlúčení E2a a dva dodatky vedúceho (`e1a-3-dodatok.md` S1–S3,
+`e1a-4-dodatok.md` V1–V4).
+
+**Commity:**
+- `734de150e` – zlúčenie rel-0.69 do línie; konflikt v `FunctionMap.kt` vyriešený v prospech oboch línií.
+- `104fda9b0` – karta Viac v sekciách (`MoreRows.kt`, `MoreTab.kt`, `page_more.xml`); riadok stavu cez
+  `IndexStartFlow.rowTap`; Podobné a duplikáty bez indexu → `Request.task(TASK_PHASH)`; `MainActivity.deleteFolders`
+  cez `DeletePolicy.folderAction`; `Destinations.App.settingsAt` + `SettingsActivity.focusRequestedRow` (Nastavenia
+  sa otvoria posunuté na riadok).
+- `e49655c7f` – A42 (popisy spodnej lišty vždy vidno), A43 („Hľadať v knižnici").
+- `ee694565d` – len testy: `LibraryFixtures`, `FakeMediaStore`, `JxlCoderShadow`, `PhotosRowsSmokeTest`, snímky
+  s naplnenou knižnicou.
+- `9fc06cba7` – dodatok 2: nadpis sekcie „Knižnica" (riadok sa ďalej volá „Spracovanie knižnice"), popisy riadkov
+  karty Viac na dva riadky, ikona `ic_linked_phone_vector` pri Prepojenom telefóne, dva statické testy
+  v `MoreRowsSourcesTest`.
+
+**Kontroly:**
+- Nezávislá kontrola behu B (kroky 1–2): verdikt ok, jeden nález P3 – odkaz z karty Viac na „Import tvárí
+  z Picasy" rozbalí v Nastaveniach „Pokročilé nástroje" a rozbalenie sa zapamätá (`adv_tools_open=true`).
+  **Vedúci ho prijal bez zmeny** (pamätá sa rovnako ako po ručnom ťuknutí, nič sa nestratí). Nehlásiť znova.
+- Kontrola dodatku 2 (diff `ee694565d..9fc06cba7`): verdikt ok, 0 nálezov.
+
+**Overené:** brána línie na `9fc06cba7` – unit testy, detekt a lint bez chyby; dymové testy 193 (48 preskočených)
+v skúšobnej kópii a 193 (47 preskočených) v ostrej appke, 0 zlyhaní; `app/schemas` bez zmeny.
+
+**Čo videl vedúci na snímkach** (58 PNG, `diag/snimky/069/krok3`): štyri karty vo svetlej aj tmavej téme, popisy
+lišty celé aj pri písme 1,3, bodka na „Viac" počas spracovania a riadok „Zastaviť spracovanie", karta Viac bez
+orezaných popisov, ikona Prepojeného telefónu sa farbí ako ostatné.
+
+**Neoverené (dá sa len na telefóne):** vzhľad kariet a karty Viac na HyperOS; štyri celé riadky Fotiek na Xiaomi 15
+(test počíta s lištami 40 + 24 dp a vychádza presne na hrane); posun Nastavení na riadok; zastavenie bežiaceho
+spracovania zo skutočnej služby; systémové nastavenia batérie; variant gplay (riadok „Ďalšie aplikácie").
+
+**Známe obmedzenia testov (nie nálezy):** na snímke 05 (ponuka ⋮ na Priečinkoch) a 18 (obsah priečinka) sú
+náhľady čierne; v tmavej téme má snímka 02 pri troch dlaždiciach ikonu varovania namiesto náhľadu; bunka videa
+nemá náhľad (fiktívne MP4). Je to Glide v Robolectricu, produkčný kód sa kvôli snímkam nemenil. Snímky ukazujú
+„Verzia 0.68.0", lebo vznikli pred zmenou čísla verzie.
+
+**Riziká z línie:** zvýraznenie riadku v Nastaveniach (stlačený stav na 1,2 s) nemusí byť na telefóne vidno;
+pomoc s batériou na karte Viac sa obnoví až pri návrate na kartu; `JxlCoderShadow` umožní Glide načítať obrázky
+vo všetkých testoch obrazoviek (dnes všetky prechádzajú).
 
 ## Rozhodnutia vedúceho, ktoré zmenili zadania počas práce
 
 - A42: popisy kariet v spodnej lište sú vidno stále (`labelVisibilityMode="labeled"`).
 - A43: hľadanie v celej knižnici sa volá „Hľadať v knižnici" (kratšie, zmestí sa do poľa); nápoveda na karte Hľadať je „Osoba, miesto, text alebo predmet".
 - D1 (E2a): „Spustiť bez hľadania predmetov" nezapíše chybu hľadania predmetov (príznak `without_objects`).
-- Zadania: `e2a-d1.md` a `e1a-3-dodatok.md` v priečinku zadaní sú súčasťou zadania línií.
+- Zadania: `e2a-d1.md`, `e1a-3-dodatok.md` a `e1a-4-dodatok.md` v priečinku zadaní sú súčasťou zadania línií.
 

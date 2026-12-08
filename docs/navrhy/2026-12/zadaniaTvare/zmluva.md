@@ -146,7 +146,10 @@ fun v2CatchUp(
 ```kotlin
 fun processedInScope(processed: Collection<String>, allowed: Set<String>): Int
 ```
-Počet spracovaných ciest, ktoré sú v `allowed`. Volajúci: `IndexStatus.all` (riadok „faces").
+Počet spracovaných ciest, ktoré sú v `allowed`. Volajúci: `IndexStatus.all` (riadok „faces") cez súkromnú
+`IndexStatus.facesDone`. K tomu v `K/helpers/IndexStatus.kt` (T17): cache `facesDoneCache` s
+`FACES_DONE_TTL_MS = 5_000L` a `@VisibleForTesting internal fun resetCaches()` (len pre testy).
+Krok 8 navyše len preverí `SettingsActivity.updateFaceIndexingSummary` (rozhodnutia, oddiel 11, mimo línie).
 
 ## 3. Statický test rozsahu (krok 1, rastie v každom kroku)
 
@@ -593,7 +596,9 @@ private interface V2Sink {
     fun done(items: List<Triple<Long, ByteArray, ByteArray?>>)
     fun failed(items: List<Pair<Long, ByteArray?>>, state: Int)
 }
-private fun processPhoto(dao, path, candidates, models, accept: (FaceEntity) -> Boolean, sink: V2Sink): Pair<Int, Set<Long>>
+private fun processPhoto(
+    dao, path, candidates, models, accept: (FaceEntity) -> Boolean, sink: V2Sink,
+): Pair<Int, Set<Long>>
 internal fun catchUp(context: Context, dao: FaceDao, models: FaceModels, active: () -> Boolean)
 internal const val CATCH_UP_SAMPLE = 5000
 internal const val CATCH_UP_BUDGET = 300
@@ -619,11 +624,11 @@ internal const val CATCH_UP_BUDGET = 300
 | Kľúč | Typ | Krok | Píše | Číta |
 |---|---|---|---|---|
 | `face_meta_mark_gen` (nový) | Long | 2 | `FaceMetaBackfill.markPending` | `FaceMetaBackfill.run` |
-| `face_meta_skipped` (nový) | String „počet:súčet" (O5) | 5 | `FaceMetaBackfill.run`, `isPending` | `FaceMetaBackfill.isPending` |
+| `face_meta_skipped` (nový) | String „počet:súčet" (O5) | 5 | `run`, `isPending` | `isPending` |
 | `face_meta_pass_at` | Long | 2 | `run` cez `passAtAfterRun`, `markPending` | `isPending` |
 | `faces_refresh_pending` | Set | 2, 4 | `add`, `rename`, `processAsync` | `processAsync` |
 | `faces_embed_repair_at` | Long | 4 | `maybeRepairUnembedded`, len pri `reliable` | tamže |
-| `faces_relink_transferred` | Set | – | `relinkMissing` pri `TRANSFERRED`; R11 nikdy; od kroku 2 nie pri `SKIPPED` (T10) | `relinkMissing` |
+| `faces_relink_transferred` | Set | – | `relinkMissing` len pri `TRANSFERRED` (R11 nikdy, T10) | `relinkMissing` |
 
 Konštanty kľúčov ostávajú súkromné v triede, ktorá ich vlastní. `face_meta_skipped` sa číta cez
 `prefs.all[KEY] as? String` (iný typ = `null`, nie výnimka).
@@ -658,31 +663,58 @@ Dve nezávislé kontroly zadaní (kontrola údajov 7 nálezov, kontrola úplnost
 všetky a rozhodol v oddiele 11 rozhodnutí (T1–T30); zmluva a zadania sú s ním zosúladené. Každý nález bol
 overený v strome `rel-0.69` @ `6cde62900` (worktree `wt69/rel`) alebo v podkladoch.
 
-### Kontrola údajov
-| Nález | Čo sa zmenilo |
-|---|---|
-| P2 `tvare-7` – `progressOf` pripočíta tváre mimo rozsahu, zamknutie zvýši číslo v Nastaveniach o ich počet | Overené: `SettingsActivity.updateFaceV2Summary` ukazuje `FaceReembedV2.progress` cez `tb_face_v2_pending`. Podľa T13 platí pre všetky ukazovatele `ScopeWork.shownDone`; `progressOf` vracia `V2Progress` a číslo je `shown` (oddiel 8, `tvare-7` body 2, 5, 6). Test: zamknutie priečinka s K nehotovými tvárami nezmení číslo o K. Zvyšok rizika je v `decisions_needed` výsledku kontroly. |
-| P2 `tvare-3` – `movesInto` pustí dva zdroje s rovnakým menom do toho istého cieľa | Overené: `DirectoryAdapter.copyMoveTo` zbiera súbory z viacerých priečinkov. Podľa T12 sa vynechajú VŠETKY zdroje s cieľom, ktorý sa v dávke opakuje (bez ohľadu na veľkosť písmen); testy (5.2, `tvare-3` bod 2 a testy). |
-| P2 `tvare-2` – medzistav po kroku 2 (sivá osoba ako návnada na zmazanie) | Overené logikou relinkera. Podľa T2 sa línia zlučuje len celá; `SPOLOCNE.md` („Línia") a `tvare-2` to píšu záväzne, krok 2 uvedie výnimku vo výsledku. `decisions_needed` z `tvare-2` vypadlo. |
-| P3 `tvare-3` – kľúč sa stratí pri `Carry`, keď sa zmení `mtime` | Podľa T7: platnosť riadku sa overuje voči zdroju (`mtimeBefore`), prenesený riadok dostane stat nového súboru; čistá `RelinkPlanner.carryKey` s tabuľkovým testom (5.2). Prípad bez platného riadku je známe obmedzenie (SPOLOCNE). |
-| P3 `zmluva` – medzery statického testu (`IndexScope(` v `object`, `KNOWN_GAPS` bez stráže, čítačky mimo `SCANNED`) | T24: 3.6 bod 16 (od kroku 6). T30: strop `KNOWN_GAPS_CAP` (3.6 bod 15) a `SCANNED` rozšírený o `BundleApplier`, `FamilyInbox`, `FamilySend`, `BundleBuilder`, `PeopleBackup*` (3.2). |
-| P3 `tvare-5` – `detectedAt` v budúcnosti opakuje `RUN` | T19 rozhodlo opraviť. Doslovné `minOf(detectedAt, now)` nepomôže: `face_meta_pass_at` je začiatok behu, vždy menší než „teraz", takže `minOf(D, now) > passAt` platí ďalej. Zadanie preto ráta nové tváre len v rozsahu (`FaceDao.getPathsNewNeedingMeta` + `metaWork`, 6.2) – výsledok, ktorý T19 chcelo. Na potvrdenie vedúcim (`decisions_needed`). |
-| P3 `SPOLOCNE` – záloha vynecháva mená zo zámku a hlási ich počet | Overené: `PeopleBackup.links` vynechá tvár bez `refFor`, `ta1_backup_omitted` a `ta1_auto_backup_omitted` ukazujú počet. Vedúci to dal medzi otázky pre Lukáša (rozhodnutia, oddiel 11, „Zistené mimo línie"); `SPOLOCNE.md` to zapisuje do `found_outside` ako známe, kroky to nemenia. |
+Formát: nález (kontrola, závažnosť, súbor) → čo sa zmenilo, alebo prečo neplatí. Spolu 16 nálezov:
+15 platných a zapracovaných, 1 neplatný v tvrdení (R12), dôvod pri ňom; jeho platná časť je zapracovaná.
 
-### Kontrola úplnosti
-| Nález | Čo sa zmenilo |
-|---|---|
-| P2 `tvare-3` – duplicitný cieľ v `movesInto` | Ako vyššie (T12). |
-| P2 `tvare-7` – M7 prezradí počet tvárí v zámku | Ako vyššie (T13). |
-| P2 `tvare-7` – chýba test „osoba celá v zámku je skrytá" cez `PeopleIndex.build` | T29: povinný Robolectric test celej cesty `PeopleIndex.get` → `filterPersons` v kroku 1 (`PeopleIndexScopeTest`) aj v kroku 7 po prepnutí (`FaceV2ScopeTest`); oddiel 4. |
-| P3 `tvare-1` – obmedzenie O4 nikde nie je | T30: obmedzenia nie sú v `KNOWN_GAPS`, ale v `SPOLOCNE.md`, oddiel „Známe obmedzenia línie" (O4, T1, T7, T14). Odkazy v `tvare-6` a `tvare-7` opravené. |
-| P3 `tvare-4`, `tvare-5` – test nespoľahlivého rozsahu je voliteľný | T20: povinný v oboch krokoch, aj pre `maybeRepairUnembedded` (`@VisibleForTesting internal`). Spoločný obal `unreadableScope` z kroku 1 hádže len pre nastavenia `Visibility` (oddiel 1). |
-| P3 `tvare-6` – zobrazenie vety po obnove je len `not_verified` | T25: čistá `restoreMessage` s testom (oddiel 7). |
-| P3 `tvare-2` – nález 4 stráži len poradie v texte | Test správania v `FaceQueueMarkTest`: po `onRewritten` je riadok `content_keys` so stat súboru (`tvare-2`, testy). |
-| P3 `zmluva` – zmluva nezodpovedá zadaniam (O3, O5, `V2Sink`, aliasy, `peers`, `countUnparkableOps`) | T4, T5, T14, T21–T23, T27: oddiely 2, 5.2, 5.3, 6.2, 7, 8 a 9 prepísané; zmluva obsahuje každé meno zo zadaní. |
-| P3 – R12 nemá zadanie ani vysvetlenie | Tvrdenie „nikde nevysvetlené" bolo len čiastočne pravdivé (oddiel 0, `SPOLOCNE.md` „Čo do línie nepatrí"). Podľa T1 je dôvod na jednom mieste: `SPOLOCNE.md`, „Známe obmedzenia línie". |
+### Kontrola údajov (7)
+1. P2 `tvare-7` – `progressOf` pripočíta tváre mimo rozsahu; zamknutie zvýši číslo v Nastaveniach o ich počet.
+   Overené: `SettingsActivity.updateFaceV2Summary` ukazuje `FaceReembedV2.progress` (`tb_face_v2_pending`).
+   → T13: všetky ukazovatele cez `ScopeWork.shownDone`; `progressOf` vracia `V2Progress`, ukazuje sa `shown`
+   (oddiel 8, `tvare-7` body 2, 5, 6). Test: zamknutie K nehotových nezmení číslo o K.
+2. P2 `tvare-3` – `movesInto` pustí dva zdroje s rovnakým menom do toho istého cieľa. Overené:
+   `DirectoryAdapter.copyMoveTo` berie súbory z viacerých priečinkov. → T12: vynechajú sa VŠETKY zdroje
+   s opakovaným cieľom (bez ohľadu na veľkosť písmen) aj cieľ, ktorý existoval; tri testy (5.2, `tvare-3`).
+3. P2 `tvare-2` – medzistav po kroku 2 (sivá osoba ponúka zmazanie). Overené logikou relinkera. → T2: línia
+   sa zlučuje len celá; `SPOLOCNE.md` („Línia") a `tvare-2` to píšu záväzne; krok 2 uvedie výnimku vo výsledku.
+4. P3 `tvare-3` – kľúč sa pri `Carry` stratí, keď sa zmení `mtime`. → T7: platnosť riadku sa overuje voči
+   zdroju (`mtimeBefore`), prenesený riadok dostane stat nového súboru; `RelinkPlanner.carryKey` s tabuľkovým
+   testom (5.2). Zvyšok je známe obmedzenie 2 v `SPOLOCNE.md`.
+5. P3 `zmluva` – medzery statického testu (`IndexScope(` v `object`, `KNOWN_GAPS` bez stráže, čítačky mimo
+   `SCANNED`). → T24: 3.6 bod 16 (od kroku 6). T30: strop `KNOWN_GAPS_CAP` (3.6 bod 15) a `SCANNED` rozšírený
+   o `BundleApplier`, `FamilyInbox`, `FamilySend`, `BundleBuilder`, `PeopleBackup*` (3.2, `tvare-1` príloha B).
+6. P3 `tvare-5` – `detectedAt` v budúcnosti opakuje `RUN`. → T19 rozhodlo opraviť. Doslovné
+   `minOf(detectedAt, now)` nepomôže: `face_meta_pass_at` je začiatok behu, vždy pred „teraz", takže
+   `minOf(D, now) > passAt` platí ďalej. Zadanie preto ráta nové tváre len v rozsahu
+   (`FaceDao.getPathsNewNeedingMeta` + `metaWork`, 6.2) – výsledok, ktorý T19 chcelo. Vedúci to potvrdí.
+7. P3 `SPOLOCNE` – záloha vynecháva mená zo zámku a hlási ich počet. Overené: `PeopleBackup.links` vynechá
+   tvár bez `refFor`; `ta1_backup_omitted` a `ta1_auto_backup_omitted` ukazujú počet. → Vedúci to dal medzi
+   otázky pre Lukáša (oddiel 11, „Zistené mimo línie"); `SPOLOCNE.md` to zapisuje v oddiele „Zistené mimo
+   línie", kroky to nemenia.
+
+### Kontrola úplnosti (9)
+1. P2 `tvare-3` – duplicitný cieľ v `movesInto`. → Ako údaje 2 (T12).
+2. P2 `tvare-7` – M7 prezradí počet tvárí v zámku. → Ako údaje 1 (T13).
+3. P2 `tvare-7` – chýba test „osoba celá v zámku je skrytá" cez `PeopleIndex.build`. → T29: povinný
+   Robolectric test `PeopleIndex.get` → `filterPersons` v kroku 1 (`PeopleIndexScopeTest`) aj v kroku 7 po
+   prepnutí (`FaceV2ScopeTest`); oddiel 4.
+4. P3 `tvare-1` – obmedzenie O4 nikde nie je. → T30: obmedzenia nie sú v `KNOWN_GAPS`, ale v `SPOLOCNE.md`,
+   „Známe obmedzenia línie" (O4, T1, T7, T14, P5). Odkazy v `tvare-1`, `tvare-6`, `tvare-7` opravené.
+5. P3 `tvare-4`, `tvare-5` – test nespoľahlivého rozsahu je voliteľný. → T20: povinný v oboch krokoch, aj pre
+   `maybeRepairUnembedded` (`@VisibleForTesting internal`). Spoločný obal `unreadableScope` z kroku 1 (oddiel 1).
+6. P3 `tvare-6` – zobrazenie vety po obnove je len `not_verified`. → T25: čistá `restoreMessage` s testom a
+   statická kontrola volania (oddiel 7, `tvare-6` bod 9).
+7. P3 `tvare-2` – nález 4 stráži len poradie v texte. → Test správania vo `FaceQueueMarkTest`: po
+   `onRewritten` je riadok `content_keys` so statom súboru, bez tvárí nevznikne (`tvare-2`, testy).
+8. P3 `zmluva` – zmluva nezodpovedá zadaniam (O3, O5, `V2Sink`, aliasy, `peers`, `countUnparkableOps`).
+   → T4, T5, T14, T21–T23, T27: oddiely 2, 3, 5, 6, 7, 8 a 9 prepísané; zmluva obsahuje každé meno zo zadaní.
+9. P3 – R12 nemá zadanie ani vysvetlenie. NEPLATÍ v tvrdení „nikde nevysvetlené": R12 je vylúčené s dôvodom
+   P1 v oddiele 0 zmluvy, v `SPOLOCNE.md` („Čo do línie nepatrí") a v `tvare-2`, `tvare-3`, `tvare-7`. Platná
+   časť (dôvod nie je na jednom mieste) je zapracovaná podľa T1: `SPOLOCNE.md`, „Známe obmedzenia línie", bod 1.
 
 ### Ďalšie zosúladenia s T1–T30 (nie nálezy kontrol)
 T5 (`PcBin.restore`), T6 (`FOLDER_RENAME` bez veľkosti), T8 (P6 sa nerobí), T9 (`followFolderRename` v inventári
 a `ENTRIES`), T10 (`transferAssignments` → `SKIPPED`), T11 (línia „zámok" skôr), T16 (`rescoped` vo všetkých
-dlhých behoch), T17, T18 (text `reembed_confirm`), T26–T28.
+dlhých behoch, 3.6 bod 17), T17 (`resetCaches`, `facesDoneCache`), T18 (text `reembed_confirm`), T20 (povinné
+testy nespoľahlivého rozsahu, `maybeRepairUnembedded` internal), T26–T28. Zmenené zadania: `SPOLOCNE.md` (nové
+oddiely „Známe obmedzenia línie" a „Zistené mimo línie", pravidlo zlúčenia celej línie, poradie línií) a
+`tvare-1.md` až `tvare-8.md`. Zálohy pôvodnej zmluvy a dodatku sú v `zadaniaTvare/tmp/`.

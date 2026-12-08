@@ -13,7 +13,7 @@ Cesty sú v <scratchpad>/.
 1. `zadania69/SPOLOCNE.md` a `zadaniaTvare/SPOLOCNE.md` (dodatok línie; pri rozdiele platí dodatok).
 2. `zadaniaTvare/zmluva.md` – oddiel 2 (časť „Krok 2"), 3.6 bod 12, 3.7, 3.8, 5.1, 9. Mená odtiaľ nemeň.
 3. `diag/tvare-zamok/rozhodnutia-veduceho.md` – oddiel 0 (Z1, Z2), R1, R2, R7, R8, nálezy 4, 5, N11 v oddiele 3,
-   oddiel 9 (P1, P6, P7 a posledný odsek o `Transfer`), oddiel 10 (O1).
+   oddiel 9 (P1, P6, P7 a posledný odsek o `Transfer`), oddiel 10 (O1), oddiel 11 (T2, T4, T8, T10).
 4. `zadaniaTvare/mapa-presuny.md` – časť 1 (relinker krok za krokom), 1.6, časť 5 (nálezy 4, 5, N11).
    Časť 4 (R12) NEPLATÍ: R12 padlo (P1).
 Skratky: `K/` = `app/src/main/kotlin/org/fossify/gallery/`, `T/` = `app/src/test/kotlin/org/fossify/gallery/`.
@@ -48,10 +48,14 @@ Kód, ktorý tento krok mení:
 **Medzistav po tomto kroku a pravidlo zlúčenia (záväzné):** fotka presunutá DO zamknutého alebo vylúčeného
 priečinka sa relinkerom nepreklopí. Tváre ostanú na starej chýbajúcej ceste, osoba sa ukáže sivo „fotky sa
 nenašli" a ponúkne zmazanie, hoci fotky sú v zámku. Dnes relinker fotku v zámku prečíta, preklopí a osoba
-ostane skrytá. Pri presune V APPKE by tak samotný krok 2 nechal appku horšiu než dnes. Preto:
-- **Krok 2 sa do `rel-0.69` NEZLUČUJE bez kroku 3.** Zlučujú sa spolu (dodatok `zadaniaTvare/SPOLOCNE.md`,
-  „Línia"). Push kroku 2 na `origin/tvare-zamok` je v poriadku; krok 3 ide hneď po ňom.
-- Pre presun MIMO appky je sivá osoba trvalé známe obmedzenie (P1, R12 sa nerobí). Krok 3 ho nemení.
+ostane skrytá. Pri presune V APPKE by tak samotný krok 2 nechal appku horšiu než dnes. Preto (T2):
+- Línia sa do vydávanej vetvy zlučuje LEN CELÁ (dodatok `zadaniaTvare/SPOLOCNE.md`, „Línia"). Kroky 2 a 3 sa
+  nikdy nezlučujú ani nevydávajú oddelene. Push kroku 2 na `origin/tvare-zamok` je v poriadku; krok 3 ide hneď
+  po ňom.
+- Medzistav medzi commitmi krokov 2 a 3 je povolená výnimka z pravidla „po každom kroku nie horšie než dnes".
+  Krok 2 ju uvedie vo výsledku v `risks` (jednou vetou: čo je horšie a že to krok 3 opraví).
+- Pre presun MIMO appky je sivá osoba známe obmedzenie (dodatok SPOLOCNE, „Známe obmedzenia línie", bod 1).
+  Krok 3 ho nemení.
 - Variant „krok 2 ponechá čítanie kandidáta v zámku, kým nepríde krok 3" neexistuje: porušil by Z1.
 
 ## Body práce
@@ -81,7 +85,18 @@ ostane skrytá. Pri presune V APPKE by tak samotný krok 2 nechal appku horšiu 
      nejednoznačnou (R2): kópia v zámku + kópia v rozsahu = preklopí sa na kópiu v rozsahu.
    - `apply(…, scope)`: ako PRVÚ vec (pred `getFacesForPath`, `keyFor(new)` aj `transferAssignments`)
      `if (!scope.allows(newPath)) return Outcome.SKIPPED`. Je to poistka; kandidáti sú už filtrovaní.
-   - `RelinkPlanner.plan`, `decide`, `move`, `transferAssignments`, `faces_relink_transferred` sa NEMENIA.
+   - `RelinkPlanner.plan`, `decide`, `move` a zápis `faces_relink_transferred` v `relinkMissing` sa NEMENIA.
+     `transferAssignments` mení len návratovú hodnotu (bod 3a).
+
+3a. **T10 – prenos bez rozmerov sa zopakuje.** Dnes `transferAssignments` pri `RelinkData.rawGeometry(newPath)
+   == null` skončí bez práce a `apply` aj tak vráti `Outcome.TRANSFERRED`; `relinkMissing` pár zapíše do
+   `faces_relink_transferred` a už ho neskúsi. (Vedúci v T10 menuje `relinkOne`; v strome `6cde62900` je to
+   `FaceRelinker.apply`.) Zmena:
+   - `transferAssignments(…): Boolean` – `false` LEN vtedy, keď `rawGeometry(newPath)` je `null` (nič sa
+     nezapísalo). Prázdne `pairs` a úspešný zápis → `true` (ako dnes, opakovanie by nič nezmenilo).
+   - `apply`, vetva `Transfer`: `if (transferAssignments(…)) Outcome.TRANSFERRED else Outcome.SKIPPED`.
+   - Mená sa dnes nestratia (ostanú na starých záznamoch), len sa neprenesú. Po oprave sa prenesú pri behu,
+     keď sa súbor dá prečítať.
 
 4. **Kľúče s rozsahom.**
    - `K/faces/RelinkData.kt` `precomputeKeys(app, keys, paths, running)`: podpis bez zmeny. Vnútri
@@ -133,14 +148,14 @@ ostane skrytá. Pri presune V APPKE by tak samotný krok 2 nechal appku horšiu 
      `scope.allows(newPath)` a niektorá zo starých tvárí (`oldFaces`, sú v pamäti) potrebuje údaje.
      Podmienku zhodnú s dotazom `FaceDao.countNewNeedingMeta` (`quality IS NULL OR taken_at IS NULL OR
      box_space = 0`) daj do čistej funkcie `RelinkPlanner.needsMeta(faces: List<FaceEntity>): Boolean`
-     (meno nie je v zmluve, pozri výsledok). `FaceRefreshQueue.rename` aj `markPending` vo vlastnom `try`:
+     (zmluva 5.1). `FaceRefreshQueue.rename` aj `markPending` vo vlastnom `try`:
      chyba v nastaveniach nesmie zmeniť výsledok `Outcome.MOVED` (presun v DB už prebehol).
 
 8. **Statický test** (`T/conventions/FaceScopeInventory.kt`, `FaceScopeStaticTest.kt`):
    - z `KNOWN_GAPS` vymaž `FaceRelinker.relink`, `FaceRelinker.findCandidates`, `RelinkData.precomputeKeys`,
      `FamilySync.prepareFaceKeys` (zmluva 3.7). Test ťa k tomu donúti („odstráň z KNOWN_GAPS"). Iné medzery
      ostávajú; ak niektorá prejde, nevymazávaj ju potichu – napíš, prečo prešla.
-   - `DONE_STEPS` doplň o `2` (zmluva 3.6 bod 17): medzera s `krok 2: ` by test zhodila.
+   - `KNOWN_GAPS_CAP` zníž o 4 (zmluva 3.6 bod 15, T30).
    - `ENTRIES`: `FaceRotation.onRewritten` je po bode 5 v inventári (`keyFor(`). Druh `USER_ACTION`, `pattern`
      `FaceRotation.onRewritten(`, `callers` = `extensions/Activity.kt`, `activities/EditActivity.kt`, dôvod
      „akcia používateľa: appka práve prepísala otvorenú fotku, len kľúč (Z1 bod 3, nález 4)".
@@ -150,6 +165,8 @@ ostane skrytá. Pri presune V APPKE by tak samotný krok 2 nechal appku horšiu 
    - zmluva 3.6 bod 12: telo `FaceRotation.onRewritten` obsahuje `forgetCaches(`, za ním `keyFor(` a za ním
      `FaceRefreshQueue.add(` (poradie podľa posunu v texte bez komentárov). Telo `rotateFaces` naďalej
      obsahuje `keyFor(`.
+   - T10 (záložná stráž k testu nižšie): v tele `FaceRelinker.apply` vetva s `transferAssignments(` obsahuje
+     aj `Outcome.SKIPPED`; `transferAssignments` má návratový typ `Boolean`.
    - navyše (stráž poistky z bodu 3 a P7): v tele `FaceRelinker.apply` je prvé `scope.allows(` pred prvým
      `keyFor(` aj pred `transferAssignments(`; telo `FaceMetaBackfill.run` obsahuje `passAtAfterRun(` a
      neobsahuje `KEY_PASS_AT, startedAt`. Hlásenie pri zlyhaní: súbor, funkcia, čo chýba.
@@ -160,9 +177,7 @@ ostane skrytá. Pri presune V APPKE by tak samotný krok 2 nechal appku horšiu 
    - súbeh fronty (P6): `processAsync` vezme zoznam, `refreshAll` vyhodnotí starú cestu ako chýbajúcu =
      vybavenú a `removeAll(done)` ju zmaže; ak `rename` príde až po `removeAll`, nič nenájde a položka sa
      stratí. Okno je krátke (dve úlohy na pozadí naraz). Dôsledok = dnešný stav (rámčeky sa samy neopravia).
-   - `transferAssignments`: pri `rawGeometry == null` vracia `apply` dnes `TRANSFERRED` a pár sa už nezopakuje.
-     V tomto kroku to NEMEŇ: zmysluplný test by potreboval Robolectric s troma databázami a obrázkom (vedúci,
-     oddiel 9: „inak do rizík"). Krok 2 to nezhoršuje: `rawGeometry` sa číta len v rozsahu.
+   - medzistav medzi krokmi 2 a 3 (T2): povolená výnimka, uveď ju (časť „Medzistav" vyššie).
    - fotka, ktorá sa dostala do zámku skôr, než dostala kľúč (rozpočet 300 na batérii), kľúč počas zámku
      nedostane. Ak ju niekto počas zámku presunie von MIMO appky, relinker ju nenájde a indexer ju na novej
      ceste deteguje nanovo. Mená ostanú na starej ceste, nestratia sa, ale samy sa nevrátia.
@@ -175,7 +190,8 @@ ostane skrytá. Pri presune V APPKE by tak samotný krok 2 nechal appku horšiu 
 - `IndexScope.allows`, `VisibilityRules`, `Visibility` (okrem toho, čo pridal krok 1). Rozsah je „zamknuté a
   vylúčené"; skryté fotky a `.nomedia` patria do rozsahu (M9). `RelinkData.hiddenTwin` ostáva.
 - `IndexStatus.reallyMissingTester`, `RelinkPlanner.plan`, `decide`, `collides`, `transferPairs`,
-  `FaceRelinker.move`, `transferAssignments`, `transferIgnored`, `faces_relink_transferred`.
+  `FaceRelinker.move`, `transferIgnored`, `faces_relink_transferred`. Telo `transferAssignments` okrem
+  návratovej hodnoty (bod 3a).
 - `FaceRefreshQueue.add`, `processAsync`, `RefreshFaces.*` (krok 4). `FaceMetaBackfill.isPending`, `runAll`
   (krok 5). `FamilyFaces.*` (krok 6). `FaceReembedV2`, `EmbedVersionRules` (krok 7).
 - `FaceIndexer.index` (volá `relink` pred vlastným `IndexScope`; relinker si rozsah vytvorí sám).
@@ -205,6 +221,14 @@ Každý test musí zlyhať, keď sa rozhodnutie, ktoré stráži, pokazí. V KDo
     nikam nepreklopia); po „zrušení zámku" (`allows` pustí všetko) → zhoda s ním (vráti sa bežným relinkerom);
   - `needsMeta`: tvár so všetkými údajmi → `false`; každá z `quality = null`, `takenAt = null`,
     `boxSpace = FaceBoxSpace.UNKNOWN` sama → `true`; prázdny zoznam → `false`.
+- T10, test správania (povinný): `T/ui/FaceRelinkTransferTest.kt` (Robolectric, `-Pui`). Chýbajúca cesta
+  `/…/stara.jpg` s pomenovanou tvárou a kľúčom `k`; kandidát `<tmp>/Fotky/nova.jpg` s tým istým kľúčom
+  (`content_keys`) a s vlastnou tvárou s odkazom (aby `decide` dal `Transfer`), súbor nie je obrázok (rozmery
+  sa nedajú prečítať, `rawGeometry == null`). Po `FaceRelinker.relink` nie je pár vo
+  `faces_relink_transferred`. Potom súbor nahraď skutočným JPEG-om (`SmokeFixtures`), uprav riadok
+  `content_keys` na nový stat a spusti `relink` znova → pár tam je. Dnešný kód pár zapíše hneď → test zlyhá.
+  Či Robolectric s `FakeMediaStore` dá kandidáta z `RelinkData.queryImagesWithSize`, je neoverené. Ak nie,
+  nevymýšľaj nové verejné meno: ostane statická stráž z bodu 8, test zapíš do `not_verified` s dôvodom.
 - `T/ui/FaceQueueMarkTest.kt` (Robolectric, beží len s `-Pui`; potrebuje `SharedPreferences`):
   - `rename`: fronta `{/a, /x}` zapísaná priamo do `galeria_faces`/`faces_refresh_pending` → `rename(/a, /b)`
     → `{/b, /x}`; fronta bez `/a` → `rename(/a, /b)` nezmení nič a `/b` nepribudne; fronta `{/a, /b}` →
@@ -224,7 +248,8 @@ Každý test musí zlyhať, keď sa rozhodnutie, ktoré stráži, pokazí. V KDo
 - Testy z rozhodnutí, oddiel 5, ktoré pokrýva tento krok: „presun správcom súborov do zámku → osoba sivo,
   mená sa nikam nepreklopia" (RelinkPlannerTest P1 + `visiblePerson` riadok 3 z kroku 1); „otočenie fotky
   v zámku, presun von" – časť nález 4 (statická kontrola a test správania v `FaceQueueMarkTest`) a nález 5
-  (`rename` + volanie v `apply` stráži `TASK_ENTRIES`); „nespoľahlivý rozsah → žiadny zápis" pre relinker a kľúče (`keysToCompute` s `{ false }`).
+  (`rename` + volanie v `apply` stráži `TASK_ENTRIES`); „nespoľahlivý rozsah → žiadny zápis" pre relinker a kľúče
+  (`keysToCompute` s `{ false }`).
   Presun v appke (R11) a premenovanie priečinka sú v kroku 3.
 
 ## Overenie
@@ -242,9 +267,10 @@ na pozadí a blokujúce čakanie podľa SPOLOCNE.md. `<kópia>` = `…/wt69/tvar
 ## Čo vrátiť
 Podľa dodatku (`zadaniaTvare/SPOLOCNE.md`, posledný oddiel) a navyše:
 - `known_gaps`: `KNOWN_GAPS` po kroku a štyri vymazané kľúče;
-- `contract_deviations`: aspoň `RelinkPlanner.needsMeta`, ak ho vedúci do zmluvy nedoplnil; každé iné meno;
+- `contract_deviations`: každé meno alebo podpis mimo zmluvy (`RelinkPlanner.needsMeta` a návrat `Boolean`
+  z `transferAssignments` už v zmluve sú, 5.1);
 - funkcie, ktoré analyzátor po zmene zaradil do inventára (s druhom);
-- riziká z bodu 9 (súbeh fronty, `TRANSFERRED` bez rozmerov, fotka v zámku bez kľúča, obnova zálohy);
+- riziká z bodu 9 (súbeh fronty, medzistav T2, fotka v zámku bez kľúča, obnova zálohy);
 - `not_verified`: správanie na telefóne (presun z/do zámku správcom súborov, MediaStore po presune); koľko
   fotiek s tvárami v zámku ešte nemá kľúč; či `markPending` po presune spustí dopĺňanie pri najbližšom nabíjaní;
 - `changelog`: „Pri hľadaní presunutých fotiek s tvárami Galéria+ už nečíta fotky v zamknutých a vylúčených

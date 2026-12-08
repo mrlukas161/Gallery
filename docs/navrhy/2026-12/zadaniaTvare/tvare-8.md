@@ -12,7 +12,8 @@ povolenými fotkami (R10), takže číslo nič o zámku neprezradí.
 Cesty sú v <scratchpad>/.
 1. `zadania69/SPOLOCNE.md` a `zadaniaTvare/SPOLOCNE.md` (dodatok línie; pri rozdiele platí dodatok).
 2. `diag/tvare-zamok/rozhodnutia-veduceho.md`: oddiel 0 (Z1, Z2), R10 (tam ešte „krok 6"; poradie krokov podľa
-   oddielu 4 a zmluvy je krok 8) a oddiel 10 (O8 – počet mimo rozsahu sa nikde neukazuje).
+   oddielu 4 a zmluvy je krok 8), oddiel 11 (T13 – počet mimo rozsahu sa nikde neukazuje; T17; „Zistené mimo
+   línie", bod 2).
 3. `zadaniaTvare/zmluva.md`: oddiel 0, oddiel 2 (úvod a „Krok 8"), oddiel 11 („číslo, z ktorého sa dá vyčítať
    počet tvárí alebo fotiek v zámku").
 4. `diag/tvare-zamok/navrh.md`, odsek „Mimo piatich úloh, ale súvisí (T4)"; `diag/tvare-zamok/mapa-viditelnost.md`,
@@ -46,8 +47,12 @@ duplikátov), `getProcessedCount()`. `FaceIndexer` a `FaceRelinker` zapisujú do
 ako v `MediaStore` `DATA`.
 
 **Z kroku 1:** `internal object ScopeWork` v `K/faces/ScopeWork.kt` (bez Androidu). Statický test
-`T/conventions/FaceScope*` súbor `helpers/IndexStatus.kt` neskenuje (`SCANNED` je `K/faces/*` + dva súbory
-`family/`).
+`T/conventions/FaceScope*` súbor `helpers/IndexStatus.kt` neskenuje (`SCANNED` je `K/faces/*` a súbory
+`family/` podľa zmluvy 3.2). Strop `KNOWN_GAPS_CAP` sa v tomto kroku nemení.
+
+**`activities/SettingsActivity.updateFaceIndexingSummary`** (overené čítaním): „N tvárí na M fotkách" cez
+`FaceDao.getFaceCount()` (`SELECT COUNT(*) FROM faces`) a `getPhotosWithFacesCount()` (`indexed_photos` s
+`face_count > 0`). Obe rátajú aj zamknuté a vylúčené. Rovnaké počty má `FaceIndexer` (okolo riadku 208–210).
 
 ## Body práce
 1. **`ScopeWork.processedInScope`** (zmluva, krok 8; `K/faces/ScopeWork.kt`):
@@ -76,14 +81,22 @@ ako v `MediaStore` `DATA`.
    - Komentár nad položkou: čitateľ = spracované cesty medzi povolenými fotkami (zamknuté a vylúčené sa nerátajú,
      R10); cache 5 s.
    - Pre testy: `@VisibleForTesting internal fun resetCaches()` – nastaví `allowedSnapshot` aj `facesDoneCache`
-     na `null`. Iný kód ju nevolá.
+     na `null`. Iný kód ju nevolá. Mená `resetCaches`, `facesDoneCache`, `FACES_DONE_TTL_MS` sú prijaté (T17,
+     zmluva 2 „Krok 8").
+
+3. **Preveriť `updateFaceIndexingSummary`** (rozhodnutia, oddiel 11, „Zistené mimo línie", bod 2; R10). Nemeň.
+   Zisti a napíš do výsledku (`found_outside`): kde presne sa veta „N tvárí na M fotkách" ukáže (Nastavenia,
+   prípadne oznámenie `FaceIndexer`), či je obrazovka za PIN-om, a o koľko by číslo kleslo na skúšobnej
+   knižnici so zámkom (ak ju máš). Ak sa z čísla pred a po zamknutí dá vyčítať počet tvárí v zámku, napíš to
+   jednou vetou a navrhni riešenie (napr. to isté pravidlo ako bod 2). Rozhodne vedúci.
 
 ## Čo NEMENIŤ
 - Podpis `IndexStatus.all`, `Item`, `overallPercent`, `photoCount`, `allowedPhotos` (ani `ALLOWED_TTL_MS`),
   `maybeCleanup`, `cleanupIndexes`, `reallyMissingTester`.
 - Položky `ocr`, `geo`, `qr`, `phash`, `clip` – ich čitateľ sa opiera o výber pri indexovaní; ak nájdeš rovnaký
   únik, len ho zapíš do `found_outside`.
-- `SettingsActivity` (`refreshIndexOverview`, `updateFaceIndexingSummary`), `MainActivity` / `MoreTab`,
+- `SettingsActivity` (`refreshIndexOverview`, `updateFaceIndexingSummary` – len preveriť, bod 3), `MainActivity` /
+  `MoreTab`,
   `IndexDetailDialog`, texty `index_detail_line` a `indexing_faces`.
 - `FaceDao` (dotazy ani podpisy), Room entity, verzie, `app/schemas`, `app/detekt-baseline.xml`.
 - `IndexScope`, `Visibility`, `VisibilityRules`. Nijaká nová úloha ani spúšťač. Nič sa nemaže.
@@ -137,11 +150,9 @@ origin`; ak sa `origin/rel-0.69` pohol, neprebázuj, napíš to.
 ## Čo vrátiť
 Podľa dodatku (`zadaniaTvare/SPOLOCNE.md`, posledný oddiel) a navyše:
 - `known_gaps` po kroku (krok 8 nič nevymazáva, len over, že sa nič nepridalo);
-- `contract_deviations`: `IndexStatus.resetCaches` (len pre testy) a cache `facesDoneCache` / `FACES_DONE_TTL_MS`
-  (mená nie sú v zmluve); každá ďalšia odchýlka;
-- `found_outside` (len zapísať): `SettingsActivity.updateFaceIndexingSummary` („N tvárí na M fotkách" cez
-  `getFaceCount`, `getPhotosWithFacesCount`) a `FaceIndexer` (~r. 208–210, rovnaké počty) rátajú aj zamknuté (T4);
-  čo si zistil o čitateľoch `ocr`, `geo`, `qr`, `phash`, `clip`;
+- `contract_deviations`: každá odchýlka od zmluvy (mená z T17 v zmluve sú);
+- `found_outside` (len zapísať): výsledok bodu 3 (`updateFaceIndexingSummary` a `FaceIndexer`, kde sa ukáže, či
+  prezradí počet v zámku, návrh); čo si zistil o čitateľoch `ocr`, `geo`, `qr`, `phash`, `clip`;
 - `not_verified`: správanie na telefóne (percento „Tváre" pri zamknutom priečinku s fotkami ľudí; po zrušení
   zámku do 60 s); cena `getProcessedPaths` raz za 5 s počas indexovania na veľkej knižnici; Robolectric časti,
   ktoré nešli;

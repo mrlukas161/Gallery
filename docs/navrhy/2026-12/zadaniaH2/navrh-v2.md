@@ -1,7 +1,7 @@
 # Jadro línie H2 – návrh v2 (SigLIP 2 namiesto CLIP B/32, kroky H2-1 až H2-7)
 
 Stav 8. 12. 2026. Z tohto súboru traja pisatelia súbežne píšu zadania krokov. Všetko potrebné je tu.
-Poradie platnosti podkladov: `rozhodnutia-veduceho.md` (R1–R63 (vrátane kap. 10–12); medzi rozhodnutiami platí
+Poradie platnosti podkladov: `rozhodnutia-veduceho.md` (R1–R69 (vrátane kap. 10–14); medzi rozhodnutiami platí
 novšie) > `oponent/sprava.md` (N1–N15) > `navrh.md` > správy prieskumu. Kód overený na `rel-0.69` @ `fc9e04859`, po
 kontrole zadaní znova na `6cde62900` (po zlúčení E2a, R40; pracovná kópia `scratchpad/wt69/rel`, len čítanie). Zmeny
 po kontrole zadaní sú v texte označené „(po kontrole)" a vypísané v poslednej kapitole „Zmeny po kontrole zadaní"; pri
@@ -440,7 +440,8 @@ abstract class SearchIndexDatabase : RoomDatabase() {
     abstract fun dao(): SearchIndexDao
     companion object {
         fun getInstance(context: Context): SearchIndexDatabase   // DB_NAME, fallbackToDestructiveMigration;
-                                                                 // po kontrole (R62): lieči sa, ak súbor chýba
+                                                                 // po kontrole (R62, R64): lieči sa len otvorená
+                                                                 // inštancia, ak súbor chýba
         fun existsOnDisk(context: Context): Boolean              // getDatabasePath(DB_NAME).exists(), bez Room
         fun closeAndForget()
     }
@@ -463,9 +464,14 @@ object SearchMeta {   // kľúče tabuľky meta
   (konštanta, nie zmena schémy).
 - Žiadna zmena entít ani verzií `people.db`, `faces.db`, `extras.db`, `family.db`, `clip.db`.
 - `count` a `page` filtrujú podľa `model_id`. Vektory iného modelu sa nikdy nemiešajú (N12).
-- Po kontrole (R62 b): `getInstance` sa lieči sama. Ak má uloženú inštanciu a súbor databázy na disku neexistuje,
-  inštanciu zavrie, zabudne a vytvorí novú, pod tým istým zámkom, pod ktorým inštanciu vytvára. Robí H2-2 (databázu
-  zakladá), test `T/ui/H2SearchIndexHealRoomTest.kt` pridá H2-4.
+- Po kontrole (R62 b v znení R64): `getInstance` lieči len OTVORENÚ inštanciu. Ak `uložená.isOpen &&
+  !súbor.exists()`, inštanciu zavrie, zabudne a vytvorí novú, pod tým istým zámkom, pod ktorým inštanciu vytvára
+  (v rýchlej ceste bez zámku platí tá istá podmienka, ak ju funkcia má). Čerstvá, ešte neotvorená inštancia sa
+  vracia bez zmeny, aj keď súbor ešte neexistuje (Room ho vytvorí až pri prvom dotaze; iné vlákno ju môže práve
+  držať). Overené vedúcim v bajtkóde Room 2.8.4: `isOpen` = `supportDatabase?.isOpen ?: false`, `supportDatabase`
+  sa nastaví až pri otvorení. Robí H2-2 (databázu zakladá), test `T/ui/H2SearchIndexHealRoomTest.kt` s prípadmi
+  (2a), (2b) a (3) pridá H2-4 (F.4). Ak sa `isOpen` v teste správa inak, test sa neoslabuje; náhradné riešenie je
+  vlastný príznak z `RoomDatabase.Callback.onOpen`, zrušený pri zatvorení.
 
 ```kotlin
 data class IndexHealth(val count: Int, val meanPairCos: Float, val allFiniteUnit: Boolean)
@@ -540,8 +546,9 @@ object SearchTransition {
     fun tidy(context: Context)                      // fázy upratania podľa LegacyCleanup.plan, idempotentne
     fun releaseLegacyNow(context: Context)          // fáza 2 hneď (H2-8 „Uvoľniť miesto")
     fun cancel(context: Context): CancelResult      // po kontrole (R41, R54; predtým Boolean), B.6
-    @Volatile internal var cancelling: Boolean       // po kontrole (R58, R62): H2-4 založí, číta current (H2-4)
-                                                     // a SearchIndexer.index (H2-5), nastavuje cancelNow (H2-6)
+    @Volatile internal var cancelling: Boolean       // po kontrole (R58, R62): H2-4 založí, číta current (H2-4),
+                                                     // SearchIndexer.index a služba (H2-5, R65),
+                                                     // nastavuje cancelNow (H2-6)
 }
 enum class CancelResult { DONE, NOT_ALLOWED, ALREADY_SWITCHED, TRY_AGAIN, DISABLED }   // po kontrole (R54)
 ```
@@ -565,6 +572,8 @@ enum class CancelResult { DONE, NOT_ALLOWED, ALREADY_SWITCHED, TRY_AGAIN, DISABL
   `getInstance`) a bez uloženia do pamäte. Na čítaní nie je zámok (čítanie stavu nesmie čakať na dlhý
   `trySwitch`). Zvyškové riziko je známe a prijaté: čítanie, ktoré prešlo kontrolou tesne pred začiatkom návratu,
   môže po zmazaní vytvoriť prázdnu `search.db`; tá nemá `ACTIVE` ani iné značky a stav vyjde rovnako ako bez súboru.
+- Po kontrole (R65): počas `cancelling` služba úlohy hľadania nespúšťa (A.12, C). Snímka „ako pri vypnutí" by ich
+  inak poslala starou cestou.
 - `readInputs`:
   - `search.db` otvorí len ak `SearchIndexDatabase.existsOnDisk`, inak A = S = B = false a `switchedAt = 0`,
   - `clip.db` číta bez Room (B.1).
@@ -668,6 +677,12 @@ Postup jedného behu:
    vlákna (`onDone(0)` a `return`). Statický test R57 v `SearchIndexerRulesTest`.
 2. Ak `download`, zavolá `SearchModels.ensure(allowMetered)`. Ak výsledok nie je `READY`, zavolá `onError`
    s textom z A.15.
+   Po kontrole (R66): výnimkou je `STOPPED` – zastavenie, nie chyba (ako `HeavyGate.Stopped` v bode 3; dnešný
+   `ClipIndexer.index` hlási zastavenie počas sťahovania ako `q1_stopped`, vzor z neho sa neberie). Vetva
+   nastaví `count = 0`, `error` ostane `null` a beh skončí jediným spätným volaním za
+   `finally`, teda `onDone(0)`; `trySwitch` sa nevolá. `ensure` vráti `STOPPED` aj po `stop()` z `cancelNow`
+   alebo `markBroken` (nemenia `run.gen`), aj pri súbežnom `ensure`. Statický test v `SearchIndexerRulesTest`:
+   vetva `STOPPED` neobsahuje `error =`. Súbežné `ensure` tak tiež skončí potichu (R69, prijaté).
 3. Ak !S, spustí `SelfCheck`. Pri zlyhaní pokračuje podľa B.4 a zavolá `onError`.
    Po kontrole (R37, R42, R43, R46, R47, R50): `s.broken` → `onError` a koniec, `s.offerRedownload` → koniec bez
    chyby (encoder sa v oboch prípadoch nevytvorí); sessia sa vytvorí a zahreje **pred** slučkou
@@ -731,6 +746,16 @@ Postup jedného behu:
 - `runClip(run, next)` a `runClipMl(run, next)` ostanú pod týmito menami. Na začiatku sa rozhodne podľa
   `SearchRouting`, vetva `LEGACY` je dnešné telo bez zmeny. `IndexingFailRunTest` ich tak nájde ďalej.
 - Nová `runClipUpgrade(run: Launch, next)` volá `fail(…, run)` s `run` ako posledným argumentom.
+- Po kontrole (R65 so spresnením): počas návratu služba úlohy hľadania nespúšťa. V `runClip`, `runClipMl`,
+  `runClipUpgrade` (a v každej ďalšej vstupnej funkcii služby pre úlohu hľadania z H2-5) je
+  `if (SearchTransition.cancelling) { next(); return }` prvá vec vo vetve `if (SearchModelSpec.ENABLED)`, pred
+  `SearchTransition.current`; bez hlásenia chyby a bez oznámenia. V `autoTasks` sa pri `cancelling` (tiež len pri
+  `ENABLED`) celá časť hľadania preskočí: žiadna úloha hľadania, žiadne `ClipDatabase`, `ClipModels`,
+  `ClipMlModels` (`legacyAuto` sa nevolá). Mimo vetvy `ENABLED` sa nič nepridáva. Statický test v
+  `IndexTaskListsTest` (F.5). Úloha preskočená v okne návratu (sekundy) sa spustí pri ďalšom behu.
+- Po kontrole piateho kola (R67): to isté platí pre `allTasks` – pri `ENABLED && cancelling` sa časť hľadania
+  preskočí celá (žiadna úloha, žiadne `fail(TASK_CLIP, …)`, žiadne čítanie `ClipModels` ani siete). Bez toho by
+  „Spracovať všetko" v okne návratu na mobilných dátach bez starého modelu zapísalo falošnú chybu.
 
 ### A.13 Rodina (H2-7)
 
@@ -911,8 +936,11 @@ Postup `cancel` (po kontrole R41, R54 – výsledok `CancelResult`; `!ENABLED` �
    `cancelling = false` vo `finally`. Nový beh `SearchIndexer` z reťaze služby vtedy skončí cez `onDone(0)` bez
    čítania a zápisu, takže `search.db` po návrate nevznikne znova. Po kontrole (R62): počas príznaku `current`
    vráti snímku ako pri vypnutí bez čítania (B.2 pravidlo 0) a `SearchIndexDatabase.getInstance` sa lieči sama
-   (A.6). Druhé `closeAndForget` v `cancelNow` sa nepridáva. Zvyškové riziko (prázdna `search.db` po čítaní, ktoré
-   prešlo kontrolou tesne pred začiatkom návratu) je známe a prijaté (A.8).
+   (A.6). Po kontrole (R64): lieči sa len otvorená inštancia (`uložená.isOpen && !súbor.exists()`); čerstvá, ešte
+   neotvorená inštancia sa vracia bez zmeny. Druhé `closeAndForget` v `cancelNow` sa nepridáva. Zvyškové riziko
+   (prázdna `search.db` po čítaní, ktoré prešlo kontrolou tesne pred začiatkom návratu) je známe a prijaté (A.8).
+   Po kontrole (R65): počas príznaku služba úlohy hľadania nespúšťa (`runClip`, `runClipMl`, `runClipUpgrade`,
+   časť hľadania v `autoTasks`; A.12), takže v okne návratu sa nezačne stará cesta ani sťahovanie starého modelu.
 1. `SearchIndexer.stop()` a `awaitIdle(10 s)` **mimo zámku**. Vypršané čakanie → `TRY_AGAIN`, nič sa nemaže.
    Pod zámkom `trySwitch` sa stav prečíta znova: medzitým prepnuté → `ALREADY_SWITCHED`, nič sa nemaže;
    `!canCancel` → `NOT_ALLOWED`. Ďalšie kroky sú pod zámkom. Indexer po `stop()` `trySwitch` nevolá.
@@ -988,6 +1016,9 @@ Pravidlá k tabuľke:
   `applyPolicy` (vetva `else` v `onStartCommand`), takže aj Ľahký profil. Jadro to nemení.
   Rieši H2-8 cez `IndexStartFlow` (decisions_needed i).
 - **`ENABLED = false`.** Všetko je OLD, teda stĺpec „dnes".
+- **Návrat (R65, R67).** Počas `cancelNow` vráti `current` snímku ako pri vypnutí (stĺpec „dnes"), ale služba
+  úlohy hľadania nespúšťa: `TASK_CLIP`, `TASK_CLIP_ML` aj `TASK_CLIP_UPGRADE` → `S` a `autoTasks` ani `allTasks`
+  ich nezaradia (A.12). Pravidlo N1 tak platí aj v okne návratu. Pri vypnutom prepínači sa nemení nič.
 
 ---------------------------------------------------------------------------------------------------------------------
 ## D. Životný cyklus súborov a databáz
@@ -1174,7 +1205,8 @@ Spoločné pravidlá pre každý krok:
   `T/clip2/{SelfCheckTest,LoadGuardTest,SiglipEncoderIntegrationTest}.kt`, `T/faces/UprightTransformTest.kt`.
   Po kontrole (R33, R45): aj `K/clip2/SearchIndexDatabase.kt`, `app/schemas/org.fossify.gallery.clip2.
   SearchIndexDatabase/1.json`, `T/clip2/{SiglipEncoderTest,H2StaticTest,SearchIndexAccessTest}.kt`.
-  Po kontrole (R62 b): `SearchIndexDatabase.getInstance` sa lieči sama (A.6); Room test pridá H2-4.
+  Po kontrole (R62 b, R64): `SearchIndexDatabase.getInstance` lieči len otvorenú inštanciu (A.6); Room test pridá
+  H2-4.
 - **Menené súbory:** `app/build.gradle.kts` (jeden riadok `testImplementation`), `K/faces/UprightDecoder.kt`
   (len vytiahnutie čistej funkcie, R26).
 - **Nesmie sa dotknúť:** `K/clip/OrtOptions.kt` (len použiť), `ClipEncoder`, služby, správanie `UprightDecoder`.
@@ -1250,7 +1282,7 @@ Spoločné pravidlá pre každý krok:
   - čisté jadro `SearchTransition`: `decide`, `sourceOf`, `switchVerdict`, `canCancel` (N13),
   - I/O časť: `readInputs`, `current`, `state`, `invalidate`, `trySwitch`, `markBroken`, `clearBroken`,
   - po kontrole (R62): pole `cancelling` a čistá `earlySnapshot` (kontrola v `current`), overenie liečenia
-    `SearchIndexDatabase.getInstance` z H2-2,
+    `SearchIndexDatabase.getInstance` z H2-2 (R64: len otvorená inštancia),
   - `LegacyClipIndex.hasRows`,
   - `ClipDatabase.closeAndForget`,
   - `vec_index` v `IndexStatus.cleanupIndexes` (len pri `ENABLED && existsOnDisk`),
@@ -1295,9 +1327,12 @@ Spoločné pravidlá pre každý krok:
   - Po kontrole (R62 a): tabuľka `earlySnapshot` v `SearchTransitionTest` (snímka pri `cancelling` = snímka pri
     `!ENABLED`); statický test v `SearchIndexAccessTest` – v `current` stojí `cancelling` pred `LoadGuard.evaluate(`,
     `readInputs(`, `existsOnDisk(`, `getInstance(` aj pred zápisom do pamäte `cached =`.
-  - Po kontrole (R62 b): `T/ui/H2SearchIndexHealRoomTest.kt` (Robolectric, skutočný súbor) – súbor zmazaný pod
-    otvorenou inštanciou cez `context.deleteDatabase` bez `closeAndForget` → ďalšie `getInstance` vráti novú
-    inštanciu, zápis a čítanie fungujú, súbor existuje; bez zmazania tá istá inštancia.
+  - Po kontrole (R62 b, R64): `T/ui/H2SearchIndexHealRoomTest.kt` (Robolectric, skutočný súbor), tri prípady:
+    (2a) dve `getInstance` po sebe bez dotazu → ten istý objekt (`===`), súbor ešte neexistuje a prvá inštancia nie
+    je zavretá (dotaz cez ňu potom funguje); (2b) po zápise (`putMeta`) bez zmazania → ten istý objekt; (3) po
+    dotaze a `context.deleteDatabase` pod otvorenou inštanciou bez `closeAndForget` → ďalšie `getInstance` vráti
+    INÝ objekt, zápis a čítanie fungujú, súbor existuje. Ak sa `isOpen` správa inak, test sa neoslabuje a vec sa
+    nahlási (náhradné riešenie: príznak z `RoomDatabase.Callback.onOpen`, A.6).
 - **Riziká:**
   - Čítanie `clip.db` len na čítanie vo WAL je neoverené. Pri chybe sa berie I = true (B.1).
   - Čas načítania 20 000 × 1 536 B na telefóne je nemeraný.
@@ -1348,6 +1383,8 @@ Spoločné pravidlá pre každý krok:
       `error =` a vyskočí, bez `onError(`,
     - statický test (kolo 3b): `catch (…: HeavyGate.Stopped)` stojí pred všeobecným `catch` v každom `try`
       s `slot.require()` a nenastaví chybu,
+    - statický test (R66): vetva `STOPPED` za `SearchModels.ensure(` (A.11 bod 2) obsahuje `count = 0` a `return@`
+      a neobsahuje `error =`, `onError(` ani `onDone(`,
     - statický test: hranica R49 sa berie zo stavu pred stiahnutím – medzi `SearchModels.ensure(` a
       `clipCutoffSec(` nie je v `index` ďalšie `SearchTransition.current(` (A.11 bod 9, R63),
     - `selfCheckAction`: `shape` → `MARK_BROKEN` / `DELETE_FILES` (R55).
@@ -1365,11 +1402,22 @@ Spoločné pravidlá pre každý krok:
     - `IndexOrder.HEAVY` (ťažké úlohy),
     - `PendingCounter.indexedPaths` (úlohy s indexom).
     Zhodí ho vynechanie `TASK_CLIP_UPGRADE` v ktoromkoľvek zozname.
+    Po kontrole (R65), v tom istom teste: v `runClip`, `runClipMl` a `runClipUpgrade` stojí
+    `SearchTransition.cancelling` za `SearchModelSpec.ENABLED` a pred `SearchTransition.current(`,
+    `ClipIndexer.index(`, `ClipMlModels.download(`, `modelDownloadOk(` (ktoré z nich telo obsahuje); vetva má
+    `next()` a `return`, bez `fail(`. V `autoTasks` stojí v jednej podmienke s `ENABLED` pred
+    `SearchTransition.current(` a `legacyAuto(` (tam sú prístupy k `ClipDatabase`, `ClipModels`, `ClipMlModels`;
+    telo `autoTasks` ich priamo neobsahuje). V `allTasks` (R67) stojí v jednej podmienke s `ENABLED` pred
+    `SearchTransition.current(`, `ClipModels.` aj `fail(`.
   - `IndexingFailRunTest` ostane zelený bez zmeny. `runClipUpgrade` musí volať `fail(…, run)`.
   - `IndexOrderTest`: `clipup` je za `ocr`.
 - **Riziká:**
   - `IndexingService` je veľký. `IndexStartFlow` (0.69 E2a) odkazuje na `TASK_*`, pri zlúčení skontrolovať.
   - Ručný štart obchádza `ProcessingPolicy` (C).
+  - Po kontrole (R65): úloha hľadania preskočená v okne návratu (sekundy) sa spustí až pri ďalšom behu.
+  - Po kontrole piateho kola (R67–R69, prijaté): „Spracovať všetko" v okne návratu úlohu hľadania nezaradí;
+    čítania mimo služby môžu v tom okne vytvoriť prázdnu `clip.db` (stav nemení, I vyžaduje aspoň jeden riadok);
+    beh pri súbežnom `ensure` skončí potichu s `onDone(0)` a index spracuje ďalší beh.
 - **Pre H2-8 ostáva:** názov úlohy v rozpise Spracovania knižnice a ručný štart cez `IndexStartFlow`.
 
 ### F.6 H2-6 Hľadanie, upratanie, návrat (beh B)
@@ -1545,6 +1593,8 @@ Skripty v `tools/siglip2/` berú cesty ako argumenty a nemajú cesty do scratchp
     nerobí (h2-5 bod 8.6). Voľbu „Hľadanie po slovensky" v NEW/NONE skryť alebo presmerovať. To isté
     `SettingsActivity` r. 1616 (`TASK_CLIP_ML`).
   - `SelfCheckReport.detail` (R38, R50) ukázať v diagnostike.
+  - **R65:** počas návratu (`cancel`) ukazuje obrazovka hľadania snímku OLD (ako pri vypnutí). Ponuka stiahnuť
+    starý model v tomto okne nič nespustí (služba úlohu preskočí, A.12); po návrate platia pravidlá stavu (N1).
 
 ### G.3 Pre H2-0 (po súhlase Lukáša, R1, R2)
 
@@ -1576,16 +1626,17 @@ Skripty v `tools/siglip2/` berú cesty ako argumenty a nemajú cesty do scratchp
 - Po treťom kole: `File.lastModified` súboru `visual.onnx` na telefóne (0 alebo budúci čas → „teraz", R52);
   súbeh reťaze služby s `cancelNow` (R58) a čas behu bez načítania modelu pri prázdnom zozname (R60).
 - Po štvrtom kole: súbeh čítania stavu s návratom na telefóne (R62: `cancelling` v `current`, liečenie
-  `SearchIndexDatabase.getInstance`); kedy Room 2.8.4 vytvorí súbor databázy (pri `build()` alebo až pri prvom
-  dotaze) – od toho závisí, či liečenie zavrie aj ešte neotvorenú inštanciu (pozri „Otvorené pre vedúceho").
+  `SearchIndexDatabase.getInstance`).
+- Po piatom kole: že Room 2.8.4 vytvorí súbor databázy až pri prvom dotaze, je odvodené z bajtkódu, nie spustené;
+  overí ho Room test (2a) v H2-4 (R64). Okno návratu, v ktorom služba úlohy hľadania preskočí (R65), na telefóne.
 
 ---------------------------------------------------------------------------------------------------------------------
 ## Zmeny po kontrole zadaní
 
 Dve nezávislé kontroly zadaní (8. 12.): kontrola 1 (17 nálezov: 4× P1, 8× P2, 5× P3) a kontrola 2 (8 nálezov:
 3× P1, 5× P2; jej zoznam bol v podklade odrezaný za 8. nálezom). Každý nález bol overený v kóde `wt69/rel`
-(strom `6cde62900`) alebo v podkladoch. Rozhodnutia R33–R63 sú záväzné (`rozhodnutia-veduceho.md` kap. 7–12;
-R1–R63 (vrátane kap. 10–12)).
+(strom `6cde62900`) alebo v podkladoch. Rozhodnutia R33–R69 sú záväzné (`rozhodnutia-veduceho.md` kap. 7–14;
+R1–R69 (vrátane kap. 10–14)).
 „Zapracované" = text zadaní sa zmenil. Súbory: `SPOLOCNE.md`, `h2-1` … `h2-7`, tento návrh.
 
 | Nález | Platí? | Čo sa zmenilo |
@@ -1666,18 +1717,9 @@ Otvorené pre vedúceho po treťom kole – po štvrtom kole **uzavreté**:
 - súbeh `current` s `cancelNow` mimo R58 → **R62** (dve poistky, žiadny zámok na čítaní, zvyškové riziko prijaté),
 - hranica R49 po ručnom stiahnutí v NONE → **R63** (platí zapísaný zámer, `s` sa po stiahnutí nečíta znova).
 
-Otvorené pre vedúceho po štvrtom kole:
-- **R62 (b) a lenivé vytvorenie súboru v Room (neoverené).** Ak Room 2.8.4 vytvorí súbor `search.db` až pri prvom
-  dotaze, nie pri `build()`, potom doslovné R62 (b) („uložená inštancia a súbor chýba → zavrieť") zavrie aj čerstvú
-  inštanciu, ktorú iné vlákno práve dostalo a ešte nepoužilo (napr. `LoadGuard` v hľadaní a indexer naraz pri
-  prvom vytvorení databázy). Návrh: liečiť len otvorenú inštanciu (`isOpen && !súbor.exists()`). Zadania zatiaľ
-  píšu R62 (b) doslovne (h2-2 bod 3, h2-4 bod 1).
-- **R62 (a) a smerovanie služby počas návratu.** Snímka „ako pri vypnutí" má `inputs = null`, takže počas
-  `cancelNow` smeruje `runClip` (`clipRoute` → `LEGACY`), `runClipMl` (`mlAllowed` → `true`) aj `autoTasks`
-  (`legacyAuto`) po starej ceste (h2-5 bod 1, 8.2, 8.5, 8.6). Úloha, ktorá sa spustí v tomto okne, môže otvoriť
-  `clip.db` a pri chýbajúcom starom modeli ho začať sťahovať (`ClipModels.ensure`, `ClipMlModels.download`), aj
-  keď návrat skončí v NONE (proti N1 len na čas návratu). Zadania to neriešia; možnosť: v `runClip`, `runClipMl`
-  a `autoTasks` pri `SearchTransition.cancelling` úlohu preskočiť (`next()`).
+Otvorené pre vedúceho po štvrtom kole – po piatom kole **uzavreté**: obe veci uzavreli **R64** (liečenie
+`getInstance` len pri otvorenej inštancii) a **R65** (služba počas návratu úlohy hľadania nespúšťa); tretí nález
+kontroly štvrtého kola (`STOPPED` zo sťahovania) uzavrel **R66**. Zmeny sú v pododdiele „Piate kolo" nižšie.
 
 #### Doplnková kontrola po treťom kole (8. 12. 2026)
 
@@ -1704,3 +1746,33 @@ Každý nález overený v textoch a v kóde `wt69/rel` (`ClipIndexer.index`, `Cl
 | 3 P3 `HeavyGate.Stopped` pri `slot.require()` skončí chybou | áno | h2-5 krok 6: `Stopped` je zastavenie, chytá sa pred všeobecnou výnimkou, enkodér sa zavrie, beh skončí bez `onError` (`onDone(count)`), krok 12 sa nevolá; nový statický test v `SearchIndexerRulesTest`; A.11 bod 3, F.5 |
 | 4 P3 dve neuzavreté voľby (hranica R49 v NONE, súbeh `readInputs` s `cancelNow`) | áno | uzavreli R62 a R63 (riadky vyššie); vety „vedúci ho môže zmeniť" (A.11 bod 9) a „kým vedúci nerozhodne" (h2-6 bod 11) vypustené |
 | 5 P3 zoznam „Zmeny, ktoré prepínač nevypína" bez `busy`/`awaitIdle` a `dbOrNull` | áno | `SPOLOCNE.md`, odsek „Prestavby s rovnakým správaním": `busy`/`awaitIdle` v `ClipIndexer` a `ClipMlModels` (test: statický test R57/R61 v `LegacyAccessTest`) a `LegacyClipIndex.dbOrNull` namiesto `ClipDatabase.getInstance` (test: `LegacyRoomTest` 1, doplnený o snímku `inputs = null`, h2-6 Testy, F.6) |
+
+### Piate kolo (8. 12. 2026)
+
+Kontrola štvrtého kola (`diag/siglip2/kontrola-kolo4.json`: 1× P2, 2× P3) a rozhodnutia R64–R66
+(`rozhodnutia-veduceho.md` kap. 13, so spresnením R65 na konci kapitoly). Vedúci prijal všetky tri nálezy. Kde sa
+návrh opravy v náleze líši od kapitoly 13, platí kapitola 13. Každý nález overený v textoch; `IndexingService`
+(`autoTasks`, `runClip`, `runClipMl`, `modelDownloadOk`) v strome `6cde62900`; verzia Room 2.8.4 v
+`gradle/libs.versions.toml`.
+
+| Položka | Čo sa kde zmenilo |
+|---|---|
+| Nález 1 P2 doslovné R62 (b) zavrie aj čerstvú neotvorenú inštanciu → **R64** | h2-2 bod 3 a Podklady (podmienka `uložená.isOpen && !súbor.exists()`, aj v rýchlej ceste; čerstvá inštancia bez zmeny; čo overil vedúci v Room 2.8.4), Čo vrátiť; h2-4 bod 1 (to isté, náhradné riešenie príznakom z `RoomDatabase.Callback.onOpen`, test sa neoslabuje), Podklady, Čo vrátiť; h2-4 Testy `T/ui/H2SearchIndexHealRoomTest.kt` rozpísaný na prípady (2a) bez dotazu `===` a prvá inštancia nie je zavretá, (2b) po `putMeta` `===`, (3) po dotaze a `deleteDatabase` iný objekt; h2-6 Východiskový stav a bod 11; `SPOLOCNE.md` brána; A.6 (kód aj text), B.6 bod 0, F.2, F.4, H |
+| Nález 2 P3 počas návratu ide služba starou cestou → **R65** (so spresnením) | h2-5 Cieľ (veta o N1 platí aj počas návratu), Podklady, 8.2 (`autoTasks`: blok hľadania za `if (!(ENABLED && cancelling))`, `legacyAuto` sa nevolá), 8.5 (`runClip`), 8.6 (`runClipMl`, celá vetva `ENABLED` vypísaná), 8.7 (`runClipUpgrade` krok 2), spoločný odsek R65 s rizikom, statický test R65 v `IndexTaskListsTest`, Čo vrátiť (odchýlky, `not_verified`, pre H2-6); h2-4 bod 6 (kto číta `cancelling`); h2-6 Podklady, Východiskový stav, bod 11; `SPOLOCNE.md` „Prestavby s rovnakým správaním"; A.8 (kód aj text), A.12, B.6 bod 0, C (pravidlo „Návrat"), F.5 (test a riziko), G.2, H |
+| Nález 3 P3 `STOPPED` zo sťahovania sa hlási ako chyba → **R66** | h2-5 bod 2 krok 4 (`STOPPED` → `count = 0`, `error` ostane `null`, `onDone(0)` za `finally`, krok 12 sa nevolá; veta „služba ho podľa `run.gen` nehlási ako chybu" vypustená), Podklady, statický test v `SearchIndexerRulesTest` (vetva `STOPPED` bez `error =`), Čo vrátiť; A.11 bod 2, F.5 |
+| Odkazy na rozhodnutia | „R1–R63 (vrátane kap. 10–12)" → „R1–R66 (vrátane kap. 10–13)" v `SPOLOCNE.md` (Záväzné podklady 1) a v hlavičke tohto návrhu; R33–R66 a kap. 7–13 v úvode tejto kapitoly. Historické riadky tabuliek ostávajú |
+| „Otvorené pre vedúceho po štvrtom kole" | nahradené vetou, že obe veci uzavreli R64 a R65 a tretí nález R66 |
+
+### Po kontrole piateho kola (8. 12. 2026, zapísal vedúci)
+
+Nezávislá kontrola piateho kola (`diag/siglip2/kontrola-kolo5.json`): verdikt ok, 3× P3. Rozhodnutia R67–R69
+(`rozhodnutia-veduceho.md` kap. 14) a dve spresnenia textu zapísal vedúci priamo, bez ďalšieho kola.
+
+| Položka | Čo sa kde zmenilo |
+|---|---|
+| P3 odkaz „ako dnes `ClipIndexer.index`" platí len pre `HeavyGate.Stopped` | h2-5 bod 2 krok 4 a A.11 bod 2: vzor z `ClipIndexer` sa pri `STOPPED` neberie |
+| P3 `allTasks` počas návratu → **R67** | h2-5 Cieľ, 8.3 (blok za `if (!(ENABLED && cancelling))`), odsek „R65, R67 – návrat a služba", `IndexTaskListsTest`, Čo vrátiť; A.12, C, F.5 |
+| Prázdna `clip.db` z čítania mimo služby → **R68** (prijaté riziko) | h2-5 odsek o návrate a `not_verified`; F.5 riziká |
+| Súbežné `ensure` skončí potichu → **R69** (prijaté) | h2-5 bod 2 krok 4; A.11 bod 2; F.5 riziká |
+| P3 bod 3: `cancelling` číta aj služba | h2-5 bod 3 |
+| Odkazy na rozhodnutia | „R1–R66 (vrátane kap. 10–13)" → „R1–R69 (vrátane kap. 10–14)" v `SPOLOCNE.md` a v hlavičke tohto návrhu |

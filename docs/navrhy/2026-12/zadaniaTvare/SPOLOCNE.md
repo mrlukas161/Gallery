@@ -15,12 +15,17 @@ Kde sa líšia, platí dodatok.
 - Osem krokov na jednej vetve: `tvare-1.md` … `tvare-8.md`. Poradie je záväzné, krok 8 smie ísť kedykoľvek po
   kroku 1. Po každom kroku sa strom skompiluje, testy prejdú a appka je sama osebe v poriadku: žiadny
   medzistav nesmie meno stratiť ani ukázať tam, kde nemá.
-- Push len do `origin/tvare-zamok`. Do `rel-0.69` zlučuje vedúci.
+- **Línia sa do vydávanej vetvy zlučuje len celá** (T2): všetkých 8 krokov a kontrola línie. Kroky 2 a 3 sa
+  nikdy nezlučujú ani nevydávajú oddelene. Medzistav medzi commitmi krokov 2 a 3 je povolená výnimka
+  z pravidla vyššie (fotka presunutá v appke do zámku sa nepreklopí a osoba je sivá); krok 2 ju uvedie vo
+  výsledku v `risks`.
+- Push len do `origin/tvare-zamok`. Do `rel-0.69` zlučuje vedúci, a to celú líniu naraz.
 
 ## Záväzné podklady (pri rozpore platí skorší)
 Cesty sú v <scratchpad>/.
-1. `diag/tvare-zamok/rozhodnutia-veduceho.md` – Z1, Z2, R1–R13, prijaté nálezy, oddiel 8 (M1–M10) a oddiel 9
-   (P1–P7). Oddiely 8 a 9 majú prednosť pred oddielmi 0–5. R12 PADLO (P1).
+1. `diag/tvare-zamok/rozhodnutia-veduceho.md` – Z1, Z2, R1–R13, prijaté nálezy, oddiel 8 (M1–M10), oddiel 9
+   (P1–P7), oddiel 10 (O1–O10) a oddiel 11 (T1–T30). Novší oddiel má prednosť pred starším (oddiel 11 pred
+   všetkými). R12 PADLO (P1, T1).
 2. `zadaniaTvare/zmluva.md` – mená, podpisy, kľúče prefs, texty. Meno zo zmluvy nemeň.
 3. `zadaniaTvare/mapa-mena.md` (R10a, R9, R9a, R9b, R3, R13, N12) a `zadaniaTvare/mapa-presuny.md`
    (relinker, R11, nálezy 4, 5, N11). Ich návrhy platia, len kde ich rozhodnutia nezmenili.
@@ -51,16 +56,18 @@ priečinku, sa neukáže. Po zrušení zámku sa všetko vráti samo. Pri rozpor
 - Zmena Room entít, stĺpcov alebo verzií people.db, faces.db, extras.db, family.db. Ak sa krok bez nej nedá,
   ZASTAV a napíš to do výsledku. Texty dotazov DAO meniť smieš (Room exportuje schému, nie dotazy).
 - Nová úloha na pozadí, nový spúšťač, hák na zrušenie zámku.
-- R12 (zhoda podľa mena, veľkosti a času pre súbory mimo rozsahu). Presun mimo appky do zámku je známe
-  obmedzenie: osoba ostane sivo „fotky sa nenašli" a po zrušení zámku ju vráti bežný relinker.
+- R12 (zhoda podľa mena, veľkosti a času pre súbory mimo rozsahu). Prečo, hovorí oddiel „Známe obmedzenia
+  línie", bod 1.
 - Zmena `IndexScope.allows` alebo `VisibilityRules` (rozsah ostáva „zamknuté a vylúčené", M9).
 
 ## Koordinácia s inými líniami
 - Línia zámkov (zamok-1…4, 0.69.1) mení `helpers/Visibility.kt`, `helpers/VisibilityRules.kt` a premenovanie
-  zamknutého priečinka. Táto línia vo `Visibility.kt` pridá LEN `val loaded`. Ktorá línia sa zlúči prvá, určí
-  vedúci; druhá sa prebázuje. Nikdy nerieš konflikt v `Visibility*` sám – zastav a napíš.
-- D16: premenovanie zamknutého priečinka presúva zámok. `FaceRelinker.followFolderRename` (krok 3) beží v tom
-  istom callbacku `DirectoryAdapter.renameDir`. Ak zámok ešte nie je zlúčený, krok 3 zapíše miesto do výsledku.
+  zamknutého priečinka. Táto línia vo `Visibility.kt` pridá LEN `val loaded`. **Poradie (T11): najprv línia
+  „zámok", potom táto línia.** Táto línia vychádza zo stromu, v ktorom je „zámok" zlúčený; ak nie je, krok 1
+  to napíše a čaká. Nikdy nerieš konflikt v `Visibility*` sám – zastav a napíš.
+- D16: premenovanie zamknutého priečinka presúva zámok (línia „zámok", je v strome skôr). Krok 3 pridá
+  `FaceRelinker.followFolderRename` do toho istého callbacku `DirectoryAdapter.renameDir`. Ak by D16 v strome
+  nebol, krok 3 miesto zapíše do výsledku a nič nedomýšľa.
 - D10: úlohy smú cestu len preskočiť, nikdy nič nemazať. D17: `Visibility`, `IndexScope`, `FaceVisibility`
   ostávajú podľa predka.
 - Línia začína po 0.69.0, keď sú línie 0.69 (E0′, E2a, E1a) zlúčené. Mená súborov a funkcií hľadaj v
@@ -72,7 +79,12 @@ priečinku, sa neukáže. Po zrušení zámku sa všetko vráti samo. Pri rozpor
 - Čistá logika (`ScopeWork`, `PersonGrouper`, `RelinkPlanner`, `EmbedVersionRules`) = JUnit v `T/faces/`.
   Žiadny test, ktorý prejde aj s pokazenou funkciou (napr. len „nehodí výnimku").
 - Statický test `T/conventions/FaceScopeStaticTest.kt` (zmluva, oddiel 3) beží vždy. `KNOWN_GAPS` a
-  `MOVE_GAPS` sa smú len zmenšovať. Každý krok vymaže medzery, ktoré zavrel; test ho k tomu donúti.
+  `MOVE_GAPS` sa smú len zmenšovať. Každý krok vymaže medzery, ktoré zavrel, a zníži strop `KNOWN_GAPS_CAP`
+  (zmluva 3.6 bod 15, T30); test ho k tomu donúti. `KNOWN_GAPS` sú len medzery statického testu. Známe
+  obmedzenia správania do nich nepatria (oddiel nižšie).
+- Test „pri nespoľahlivom rozsahu sa nič nezapíše ako hotové" je povinný všade, kde zmluva menuje `RELIABLE`
+  (T20). Spoločný pomocník `unreadableScope(app)` v `T/ui/ScopeTestContexts.kt` vzniká v kroku 1 (zmluva,
+  oddiel 1). Stráž bez testu sa neráta.
 - Robolectric beží LEN v balíku `org.fossify.gallery.ui` a len s `-Pui` (`app/build.gradle.kts` ho inak
   vylúči). Test, ktorý potrebuje Android (`Context`, prefs, Room v pamäti), patrí tam.
 - Testy z rozhodnutí, oddiel 5, majú existovať najneskôr v kroku, ktorý ich tému robí. Zoznam s krokmi je
@@ -89,6 +101,33 @@ priečinku, sa neukáže. Po zrušení zámku sa všetko vráti samo. Pri rozpor
 - **Krok 7 sa nezlučuje bez dobehnutia R13** (`FaceReembedV2.catchUp`). Krok 7 bez neho je neúplný, aj keď
   testy prejdú.
 
+## Známe obmedzenia línie
+Toto línia zámerne nerieši. Nie sú to medzery statického testu, preto nie sú v `KNOWN_GAPS` (T30). Vedúci ich
+prenesie do poznámok k zoznamu zmien. Krok, ktorého sa obmedzenie týka, na tento oddiel odkáže a nič nedomýšľa.
+1. **Presun mimo appky do zámku (T1, P1).** Fotka presunutá iným správcom súborov do zamknutého alebo
+   vylúčeného priečinka sa nepreklopí. Osoba sa ukáže sivo „fotky sa nenašli", kým sa zámok nezruší; potom ju
+   vráti bežný relinker podľa obsahového kľúča. R12 (zhoda podľa mena, veľkosti a času bez čítania obsahu) sa
+   nerobí: nesprávne preklopenie mien na cudziu fotku je horšie než dočasne sivá osoba. Veta do zoznamu zmien:
+   „Fotky presúvaj do zamknutého priečinka v Galérii+; po presune iným správcom súborov sa osoba ukáže sivo,
+   kým zámok nezrušíš."
+2. **Kľúč sa pri presune neprenesie (T7).** Pri presune v appke sa riadok `content_keys` prenesie len vtedy,
+   keď platí pre zdroj (zmluva 5.2, `carryKey`). Inak fotka v zámku ostane bez kľúča; po neskoršom presune
+   mimo appky ju relinker podľa obsahu nenájde (bod 1). V rozsahu sa kľúč dopočíta.
+3. **Zložená zmena zámku pri dopĺňaní údajov (T14).** Keď sa niečo vráti do rozsahu a zároveň pribudne aspoň
+   toľko preskočených ciest, `metaDecision` vráti `STORE_SKIPPED`. Vrátené cesty počkajú na najbližší `RUN`
+   (príde s prvou novou fotkou s tvárou v rozsahu).
+4. **Osoba bez odtlačku so zámkom (O4).** Osoba, ktorej všetky viditeľné tváre sú bez odtlačku a ktorá má
+   aspoň jednu fotku v zámku, sa neukáže, kým nevznikne odtlačok alebo sa zámok nezruší (tabuľka R10a, riadok
+   2 pred riadkom 4). Osoba ukázaná „bez tvárí" by zvádzala na zmazanie a s ňou by odišli priradenia v zámku.
+5. **Hromadné premenovanie (P5).** Hromadné premenovanie súborov a priečinkov cesty tvárí nenasleduje
+   (`MOVE_GAPS`); dobehne ich bežný relinker podľa kľúča v rozsahu, v zámku platí bod 1.
+
+## Zistené mimo línie (nemení sa)
+- Záloha osôb (`PeopleBackup.create` aj automatická) vynecháva tváre na fotkách v zamknutých priečinkoch a hlási
+  ich počet. Mená osôb, ktoré sú len na zamknutých fotkách, sa do zálohy nedostanú. Je to otázka pre Lukáša
+  (rozhodnutia, oddiel 11). Žiadny krok to nemení; krok, ktorý na to narazí, to zapíše do `found_outside`.
+- `updateFaceIndexingSummary` počíta aj tváre v zámku – preverí krok 8.
+
 ## Texty
 Nové texty do `app/src/main/res/values/strings_tvare_zamok.xml`, predpona kľúčov `tz_`. Existujúce upravuj na
 mieste (`reembed_confirm` vo `values/strings.xml`). Presné znenie je v zmluve, oddiel 10; nemeň ho. Ak ho
@@ -97,7 +136,8 @@ mieste (`reembed_confirm` vo `values/strings.xml`). Presné znenie je v zmluve, 
 ## Čo vrátiť po každom kroku
 Štruktúrovaný výsledok podľa SPOLOCNE.md (vetva, posledný commit plné SHA a pushnutý, čo je hotové po bodoch,
 čo nie a prečo, príkaz → exit, `not_verified`, riziká, `changelog`). Navyše:
-- `known_gaps`: obsah `KNOWN_GAPS` (a od kroku 3 `MOVE_GAPS`) po kroku, a čo krok z nich vymazal;
+- `known_gaps`: obsah `KNOWN_GAPS` (a od kroku 3 `MOVE_GAPS`) po kroku, `KNOWN_GAPS_CAP` pred a po kroku, a čo
+  krok z nich vymazal;
 - `contract_deviations`: každé meno alebo podpis, ktorý sa od zmluvy líši, s dôvodom (prázdne = žiadne);
 - `found_outside`: čo si našiel k T3/T5 alebo inde mimo línie (len zapísať);
 - vety do zoznamu zmien píš pre používateľa, bez technických slov; krok bez viditeľnej zmeny vráti prázdne pole.

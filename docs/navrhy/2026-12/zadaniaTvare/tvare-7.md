@@ -10,19 +10,22 @@ nej sa neprepne. Po tomto kroku:
   chýbajúce súbory (R3). Nespoľahlivý rozsah = neprepínať;
 - `finalizeSwitch` sa nemení: v1 ide do zálohy, stĺpec na `NULL` (R3 bod 5);
 - po prepnutí úloha tvárí dobehne odtlačky tvárí, ktoré sa vrátili do rozsahu (R13, M5, M6);
-- priebeh v Nastaveniach má jeden menovateľ (všetky tváre) a čitateľ nikdy nad ním (N12, M7).
+- priebeh v Nastaveniach má jeden menovateľ (všetky tváre), čitateľ nikdy nad ním a číslo nezvýši zamknutie
+  priečinka o počet tvárí v ňom (N12, T13: `ScopeWork.shownDone`, nahrádza M7);
+- osoba celá v zámku ostane po prepnutí skrytá (T29, povinný test).
 **Krok sa nedelí.** Prepnutie s `outOfScope` bez dobehnutia sa nesmie dostať do `origin/tvare-zamok`.
 
 ## Podklady na prečítanie
 Cesty sú v <scratchpad>/.
 1. `zadania69/SPOLOCNE.md` a `zadaniaTvare/SPOLOCNE.md` (dodatok línie; pri rozdiele platí dodatok).
 2. `diag/tvare-zamok/rozhodnutia-veduceho.md`: oddiel 0 (Z1, Z2), R3 (vrátane „Strop … NEZAVÁDZAM"), R13,
-   oddiel 5 (testy prepnutia), oddiel 8 (M5, M6, M7), oddiel 9 (P1, odrážka „N3 v `tallyOf`") a oddiel 10
-   (O8, O9). Oddiely 8–10 majú prednosť.
+   oddiel 5 (testy prepnutia), oddiel 8 (M5, M6), oddiel 9 (P1, odrážka „N3 v `tallyOf`"), oddiel 10 (O9) a
+   oddiel 11 (T13, T16, T27, T28, T29, T30). Novší oddiel má prednosť; T13 nahrádza M7 aj O8.
 3. `zadaniaTvare/zmluva.md`: oddiel 2 („Krok 7"), 3.4–3.8 (bod 9 a 14 v 3.6; riadok kroku 7 v 3.7; posledný
    riadok 3.8), 8 a 11.
 4. `zadaniaTvare/mapa-mena.md`, oddiely 4 a 5.
-5. `zadaniaTvare/tvare-4.md`, body 1, 2 a 4 (`RESCOPE_EVERY`, `REPAIR_SAMPLE`, `repairUnembedded`).
+5. `zadaniaTvare/tvare-4.md`, body 1, 2, 4 a 6 (`shownDone`, `rescoped`, `RESCOPE_EVERY`, `REPAIR_SAMPLE`,
+   kontrola 3.6 bod 17); `tvare-1.md` (`unreadableScope`, `PeopleIndexScopeTest`).
 Skratky: `K/` = `app/src/main/kotlin/org/fossify/gallery/`, `T/` = `app/src/test/kotlin/org/fossify/gallery/`.
 
 ## Východiskový stav
@@ -96,9 +99,11 @@ dostanú to isté číslo z `FaceReembedV2`.
    - `readyToSwitch(t)`: `!scopeReliable` → `false`; `transientMissing > 0` → `false`;
      `done + missing + failedExhausted + outOfScope < total` → `false`; `total > 0 && missing > total ·
      MAX_MISSING_FRACTION` → `false`; inak `true`. Na `outOfScope` strop NIE JE (R3).
-   - `progressOf(faces, entries, allows?): Pair<Int, Int>` – menovateľ `faces.size`; čitateľ = tváre zo `faces`
-     s riadkom `DONE` + (pri `allows != null`) tváre mimo rozsahu bez `DONE`; `allows == null` → len `DONE`.
-     Riadky staging bez tváre sa nerátajú. `coerceAtMost(menovateľ)`.
+   - `data class V2Progress(val done: Int, val inScope: Int, val total: Int) { val shown: Int get() =
+     ScopeWork.shownDone(done, total, inScope) }` a `progressOf(faces, entries, allows?): V2Progress` (T13,
+     zmluva 8): `total` = `faces.size`; `inScope` = tváre v rozsahu; `done` = tváre v rozsahu s riadkom `DONE`;
+     `allows == null` → `V2Progress(DONE všetkých tvárí, total, total)`. Riadky staging bez tváre sa nerátajú.
+     Zobrazené číslo je VŽDY `shown` (nikdy nad `total`, na začiatku 0, pri všetkých v rozsahu hotových `total`).
    - `catchUpNeeded(state: Int?, tries, detectedAt, switchedAt)` (M5): `MISSING` → áno; `FAILED` a
      `tries < MAX_TRIES` → áno (aj `tries = 0` zo `backupV1`); `state == null` a `detectedAt < switchedAt` →
      áno; inak nie (`DONE`, vyčerpané, novšia tvár bez riadku).
@@ -112,10 +117,10 @@ dostanú to isté číslo z `FaceReembedV2`.
    - `private fun processPhoto(dao, path, candidates, models, accept: (FaceEntity) -> Boolean, sink: V2Sink)`.
      Tváre = `current.filter { it.id in candidates && accept(it) }`. Inak správanie ako dnes (`MISSING` /
      `FAILED` pri chýbajúcom alebo nedekódovateľnom súbore, zhoda s detekciou, inak uložený rámček).
-   - **`V2Sink` po dávkach s v1 (odchýlka od zmluvy):**
+   - `V2Sink` po dávkach s v1 (T27, zmluva 8):
      `private interface V2Sink { fun done(items: List<Triple<Long, ByteArray, ByteArray?>>);
-     fun failed(items: List<Pair<Long, ByteArray?>>, state: Int) }`. Zmluvné `done(id, v2)` stráca v1, ktorú
-     prepočet zálohuje do staging; po dávkach ostáva jedna transakcia staging na fotku ako dnes.
+     fun failed(items: List<Pair<Long, ByteArray?>>, state: Int) }`. V1 sa zálohuje do staging; po dávkach
+     ostáva jedna transakcia staging na fotku ako dnes.
    - sink prepočtu = `staging.putDone(items)` a `staging.putFailed(items, state)` – bez zmeny správania.
    - sink dobehnutia (bod 7): `done` = v jednej transakcii faces.db `updateEmbedding(id, v2, PIPELINE_VERSION)`
      pre každú položku, AŽ POTOM `staging.putDone(items)`; `failed` = `staging.putFailed(items, state)`.
@@ -127,23 +132,25 @@ dostanú to isté číslo z `FaceReembedV2`.
    - `val scope = IndexScope(context)`; `!scope.reliable` → `return false` (nič sa nezapíše).
    - `val todo = ScopeWork.v2Todo(dao.getFaceRefs(), { it.mediaFullPath }, { needsAttempt(…) }, scope::allows)`.
      `getFaceRefs` sa v tele `runRound` inde nevolá (statický test). Prázdne → `return false`.
-   - priebeh: `val (shown, total) = progressNow(dao, staging, scope::allows)` (bod 6); `progressTotal = total`,
-     `progressDone = shown`.
-   - slučka po dávkach `todo.entries.chunked(RefreshFaces.RESCOPE_EVERY)` (nad zmluvu, ako N10 v kroku 4): pre
-     každú dávku `val live = IndexScope(context)`; `!live.reliable` → `return false`. Pre cestu: `!isRunning` →
-     `return false`; `!live.allows(path)` → nič sa nezapíše, pokus sa nezaráta, `progressDone =
-     min(progressTotal, progressDone + list.size)` a ďalej; inak ako dnes (`pause`, `processPhoto(…, accept =
-     { true }, sink = prepočet)`, `attempts++`, `progressDone = min(progressTotal, progressDone + ok)`).
+   - priebeh (T13): `val p = progressNow(dao, staging, scope::allows)` (bod 6); `progressTotal = p.total`,
+     `progressDone = p.shown`; počas slučky `doneIn = p.done + ok` (súčet úspešných) a
+     `progressDone = ScopeWork.shownDone(doneIn, p.total, p.inScope)`.
+   - slučka cez `ScopeWork.rescoped(todo.entries.toList(), { it.key }, RefreshFaces.RESCOPE_EVERY, { IndexScope(
+     context).let { s -> if (s.reliable) s::allows else null } }, onUnreadable = { … })` (T16, zmluva 2). Pri
+     `onUnreadable` → `return false`. Pre cestu: `!isRunning` → `return false`; inak ako dnes (`pause`,
+     `processPhoto(…, accept = { true }, sink = prepočet)`, `attempts++`). Cesta, ktorú nová inštancia rozsahu
+     nepustí, sa preskočí bez zápisu a bez pokusu.
    - Tvár mimo rozsahu nedostane riadok staging ani pokus. Riadok, ktorý mala spred zámku, ostáva.
 
-6. **Jeden menovateľ priebehu** (N12, M7):
-   - `private fun progressNow(dao, staging, allows: ((String) -> Boolean)?): Pair<Int, Int> =
+6. **Jeden menovateľ priebehu** (N12, T13):
+   - `private fun progressNow(dao, staging, allows: ((String) -> Boolean)?): EmbedVersionRules.V2Progress =
      EmbedVersionRules.progressOf(dao.getFaceRefs(), staging.entries(), allows)`.
    - `progress(context)` mimo behu: `val scope = IndexScope(context)`;
-     `progressNow(dao, staging, if (scope.reliable) scope::allows else null)`; pri chybe `[0, 0]` ako dnes.
-     `doneCount()` a `getFaceCount()` tu už nie sú. Počas behu `[progressDone, progressTotal]` ako dnes.
-   - `progressDone` nikdy nad `progressTotal` (všade `min`). Počet tvárí mimo rozsahu sa nikde neukazuje ani
-     nezapisuje.
+     `progressNow(dao, staging, if (scope.reliable) scope::allows else null).let { intArrayOf(it.shown, it.total) }`
+     (tvar návratu ako dnes); pri chybe `[0, 0]` ako dnes. `doneCount()` a `getFaceCount()` tu už nie sú. Počas
+     behu `[progressDone, progressTotal]` ako dnes. `SettingsActivity.updateFaceV2Summary` aj
+     `pollFaceV2Summary` tak dostanú to isté pravidlo.
+   - Počet tvárí mimo rozsahu sa nikde neukazuje ani nezapisuje; ukazuje sa len `shown`.
 
 7. **`catchUp` – dobehnutie R13** (`internal fun catchUp(context, dao, models, active)`; `WORK` →
    `ScopeWork.v2CatchUp` [`getPathsWithUnembeddedFaces`]; `RELIABLE`):
@@ -160,19 +167,20 @@ dostanú to isté číslo z `FaceReembedV2`.
      needs = { p -> tváre(p).any(::wanted) && File(p).isFile }, referenced = { p -> tváre(p).any { wanted(it) &&
      it.id in referenced } }, budget)`. Stat je až po `allows` (Z1) a za dotazom DB; chýbajúci súbor rozpočet
      nemíňa.
-   - slučka po dávkach `chunked(RefreshFaces.RESCOPE_EVERY)`, pre dávku `val live = IndexScope(context)`;
-     `!live.reliable` → `return`. Pre cestu: `!active()` → `return`; tesne pred `processPhoto` znova
-     `live.allows(p)` a `File(p).exists()`, inak sa pokus NEZAPÍŠE; `ServerYield.SHARED.pause(
-     IndexingService.TASK_FACES, active) { models.close() }`; `processPhoto(dao, p, ids, models, accept =
-     { it.embedding == null }, sink = dobehnutie)`, `ids` = `wanted` tváre cesty.
+   - slučka cez `ScopeWork.rescoped(výber, { it }, RefreshFaces.RESCOPE_EVERY, { IndexScope(context).let { s ->
+     if (s.reliable) s::allows else null } }, onUnreadable = { … })` (T16); pri `onUnreadable` → `return`. Pre
+     cestu: `!active()` → `return`; tesne pred `processPhoto` `File(p).exists()`, inak sa pokus NEZAPÍŠE;
+     `ServerYield.SHARED.pause(IndexingService.TASK_FACES, active) { models.close() }`;
+     `processPhoto(dao, p, ids, models, accept = { it.embedding == null }, sink = dobehnutie)`, `ids` = `wanted` tváre cesty.
    - chyba jednej fotky (okrem `HeavyGate.Stopped`, ten sa prepustí):
      `staging.putFailed(ids.map { it to null }, STATE_FAILED)` a ďalej (pokus sa zaráta, `MAX_TRIES` ohraničí
-     aj fotku, ktorá vždy padne – nad zmluvu). Celé telo v `try` ako `maybeRepairUnembedded`; `Stopped`
+     aj fotku, ktorá vždy padne – T28). Celé telo v `try` ako `maybeRepairUnembedded`; `Stopped`
      prepustiť, ostatné potichu.
    - priebeh sa neukazuje, oznámenie nevzniká. Žiadny nový kľúč prefs, žiadna nová úloha ani spúšťač.
    - **`FaceIndexer.index`**: `if (active()) FaceReembedV2.catchUp(appCtx, dao, models, active)` hneď PRED
      `if (active()) maybeRepairUnembedded(…)`, s tými istými `models` a `active`. Iný volajúci nie je
-     (`TASK_ENTRIES`). Denná oprava (`repairUnembedded`, N14) sa nemení.
+     (`TASK_ENTRIES`). Denná oprava (`repairUnembedded`, N14) sa nemení. `catchUp` beží pri každom behu úlohy
+     tvárí bez intervalu (T28).
 
 8. **`migrate` so sčítaním podľa rozsahu** (R3, N3; `WORK` → `EmbedVersionRules.tallyOf` [`getFaceRefs`];
    `RELIABLE`):
@@ -182,7 +190,7 @@ dostanú to isté číslo z `FaceReembedV2`.
    - prvé sčítanie: `EmbedVersionRules.tallyOf(dao.getFaceRefs(), entries, scope::allows, exists, mounted,
      twinOutOfScope = { asked.add(it); false })`. `exists` = `File(it).exists()`, `mounted` = dnešné
      `volumeMounted` s cache.
-   - druhé sčítanie len keď `!readyToSwitch(prvé) && prvé.missing > 0` (zámena `missing` → `outOfScope`
+   - druhé sčítanie (T28) len keď `!readyToSwitch(prvé) && prvé.missing > 0` (zámena `missing` → `outOfScope`
      výsledok len zlepší): `val twins = outOfScopeTwins(context, scope, asked)` a `tallyOf(…, { it in twins })`.
    - **`private fun outOfScopeTwins(context, scope: IndexScope, missing: Set<String>): Set<String>`** (N3, P1):
      veľkosť starej cesty z `FamilyDatabase.getInstance(context).contentKeyDao().get(path)?.size` (bez riadku
@@ -195,14 +203,16 @@ dostanú to isté číslo z `FaceReembedV2`.
    `IndexScope`, `outOfScope` ani `reliable`.
 
 10. **Statický test** (`FaceScopeInventory.kt`, `FaceScopeStaticTest.kt`, `FaceScopeAnalyzerTest.kt`):
-    - `KNOWN_GAPS` bez `FaceReembedV2.run`, `.migrate`, `.runRound`. Po kroku 7 v ňom nesmie ostať medzera
-      s krokom 2–7; čo ostane (zapísané obmedzenia z kroku 1), vypíš doslova.
+    - `KNOWN_GAPS` bez `FaceReembedV2.run`, `.migrate`, `.runRound`; `KNOWN_GAPS_CAP` zníž o 3. Po kroku 7
+      v ňom nesmie ostať medzera s `krok N:`; čo ostane (len `mimo línie:`, T30), vypíš doslova.
     - `WORK`: `migrate` → `EmbedVersionRules.tallyOf` [`getFaceRefs`], `runRound` → `ScopeWork.v2Todo`
       [`getFaceRefs`], `catchUp` → `ScopeWork.v2CatchUp` [`getPathsWithUnembeddedFaces`]. `RELIABLE` +
       `FaceReembedV2.catchUp`. `ENTRIES["FaceReembedV2.catchUp"]` = `GATED`. `TASK_ENTRIES` podľa 3.8.
+    - 3.6 bod 17 (T16) pre `FaceReembedV2.runRound` a `FaceReembedV2.catchUp` (funkcia analyzátora z kroku 4):
+      `ScopeWork.rescoped(` s `RESCOPE_EVERY`, `IndexScope(` v argumentoch, `processPhoto(` až za ním.
     - 3.6 bod 14: v `K/` nie je `deleteDatabase(` s `faces_v2`, `DELETE FROM staged` ani `DROP TABLE staged`.
-    - navrhnuté nad zmluvu: telá `runRound` a `progress` volajú `progressNow(`; `progress` neobsahuje
-      `doneCount(` ani `getFaceCount(` (N12).
+    - kontrola kroku (N12, T13): telá `runRound` a `progress` volajú `progressNow(`; `progress` neobsahuje
+      `doneCount(` ani `getFaceCount(`; telo `progress` obsahuje `.shown`.
     - samotesty: umelý `finalizeSwitch` s `outOfScope` → hlásenie (R3 bod 5); umelý `runRound` s
       `dao.getFaceRefs()` mimo argumentov `v2Todo` → hlásenie; umelý kód s `deleteDatabase("faces_v2.db")` →
       hlásenie; správne verzie → nič.
@@ -212,7 +222,9 @@ dostanú to isté číslo z `FaceReembedV2`.
 - `finalizeSwitch`, `FaceEmbedVersion` (stavy, `switchedAt`, `markSwitch*`), `needsAttempt`, `MAX_TRIES`,
   `MAX_MISSING_FRACTION`, `volumeRoot`, `MAX_ROUNDS`, `MAX_DECODE`, zhoda s detekciou v `processPhoto`.
 - `FaceV2Staging`: schéma, `DB_NAME`, `upsert`, `backupV1`; `faces_v2.db` sa nemaže ani nečistí.
-- `FaceDao` (dotazy aj podpisy), Room entity, verzie, `app/schemas`, `app/detekt-baseline.xml`.
+- `FaceDao` (dotazy aj podpisy; krok 5 pridal `getPathsNewNeedingMeta`), Room entity, verzie, `app/schemas`,
+  `app/detekt-baseline.xml`.
+- `PersonGrouper`, `PeopleIndex`, `FaceVisibility` (R10a z kroku 1; tu len test T29).
 - `RefreshFaces.repairUnembedded`, `FaceIndexer.maybeRepairUnembedded`, `RelinkData.queryImagesWithSize`,
   `loadReferencedIds`.
 - `IndexingService` (`autoTasks`, `runFaceV2`, texty priebehu) a `SettingsActivity` (časť v2). Texty
@@ -240,9 +252,11 @@ testoch skladaj z `helpers/VisibilityRules` ako v kroku 4 (zamknutý `/s/A`, vyl
   `outOfScope` → `true`; 149 `done` + 151 `missing` → `false`; 100 `missing` + 200 `outOfScope` → `true`;
   `scopeReliable = false` pri inak úplnom súčte → `false`; `transient = 1` → `false`; súčet o 1 menší →
   `false`. Starý pozičný `Tally(5 argumentov)` sa správa ako dnes.
-- `progressOf` (M7, N12): 5 tvárí (2 `DONE` v rozsahu, 1 `DONE` mimo, 2 bez riadku mimo) + riadok `DONE`
-  zmazanej tváre → `(5, 5)`; `allows == null` → `(3, 5)`; čitateľ ≤ menovateľ aj pri 10 riadkoch `DONE` bez
-  tvárí.
+- `progressOf` (T13, N12): 6 tvárí – 2 `DONE` v rozsahu, 1 bez riadku v rozsahu, 1 `DONE` mimo, 2 bez riadku
+  mimo – + riadok `DONE` zmazanej tváre → `V2Progress(done = 2, inScope = 3, total = 6)`, `shown == 4`;
+  `allows == null` → `V2Progress(3, 6, 6)`, `shown == 3`; `shown ≤ total` aj pri 10 riadkoch `DONE` bez tvárí.
+  T13: 100 tvárí v rozsahu, 40 `DONE` → `shown == 40`; zamknú sa 20 tvárí bez `DONE` → `shown == 50`, NIE 60
+  (doslovné M7 by pripočítalo K = 20). Test zlyhá, keď `progressOf` pripočíta mimo rozsahu k hotovým.
 - `catchUpNeeded` (M5): `MISSING` → áno; `FAILED` s `tries` 0, 2 → áno, 3 → nie; `DONE` → nie; bez riadku
   `detectedAt < switchedAt` → áno, `==` aj `>` → nie.
 
@@ -253,10 +267,20 @@ testoch skladaj z `helpers/VisibilityRules` ako v kroku 4 (zamknutý `/s/A`, vyl
   má v2, 30 má `embedding = NULL` a v staging riadok `FAILED`, `tries = 0` so zálohou v1; `face_assignments`
   nezmenené (mená ostali); modely sa nenačítali (`todo` je prázdne). Dnešný kód sa neprepne → test zlyhá.
   Variant 300 z 300 v zámku → tiež `true`.
-- R3 bod 1: to isté s nespoľahlivým rozsahom (obal kontextu z `T/ui/ScopeReliableTest.kt`, krok 1) →
-  `onDone(false)`, žiadna zmena faces.db ani staging, stav v2 ostáva „čaká".
-- N12: `progress(app)` mimo behu pred zámkom a po ňom má rovnaký menovateľ; čitateľ ≤ menovateľ; riadok `DONE`
-  zmazanej tváre sa neráta (dnešný `doneCount` ho ráta → test zlyhá).
+- R3 bod 1, POVINNE (T20): to isté s `unreadableScope(app)` (krok 1, `T/ui/ScopeTestContexts.kt`; hádže len
+  pre súbor nastavení `Visibility`) → `onDone(false)`, žiadna zmena faces.db ani staging, stav v2 ostáva
+  „čaká". Ak `run` spadne pred rozsahom, oprav obal; inak napíš presný dôvod ako nesplnený bod.
+- T29, POVINNE: po prepnutí z príbehu R3 (30 tvárí v zámku má `embedding = NULL`) – osoba „Ján" s priradenými
+  len tými tvárami v zámku. `PeopleIndex.invalidate()`, `PeopleIndex.get(app)` →
+  `FaceVisibility(app).filterPersons(s.persons)` → Ján v zozname NIE JE. Po `removeFolderProtection`,
+  `invalidate()` a novej `FaceVisibility` → Ján JE (riadok 4, `photosMissing == false`). Ten istý scenár ako
+  `PeopleIndexScopeTest` z kroku 1; test musí zlyhať, keď sa `PersonGrouper.visiblePerson` rozbije.
+- N12, T13: `progress(app)` mimo behu pred zámkom a po ňom má rovnaký menovateľ; čitateľ ≤ menovateľ; zamknutie
+  priečinka s K tvárami bez `DONE` nezvýši čitateľa o K; riadok `DONE` zmazanej tváre sa neráta (dnešný
+  `doneCount` ho ráta → test zlyhá).
+- T16 „test pre každý beh" pre `runRound` a `catchUp` = čistý test `rescoped` (krok 4) + kontrola 3.6 bod 17.
+  Beh so skutočným spracovaním potrebuje modely (neoverené v Robolectric); ak modely idú, pridaj vzor z kroku 5,
+  inak napíš presný dôvod ako nesplnený bod.
 - R13 brány, bez modelov: po prepnutí (`switchedAt` nastavené) tvár v zámku s riadkom `FAILED`, `tries = 0` →
   `catchUp` nechá `tries == 0` (tvár mimo rozsahu nespotrebuje pokus); zmazaný súbor v rozsahu → tiež bez
   zmeny; bez súboru `faces_v2.db` → `catchUp` skončí a `FaceV2Staging.exists(app)` ostane `false`.
@@ -292,25 +316,22 @@ origin`; ak sa `origin/rel-0.69` pohol, neprebázuj, napíš to.
 ## Čo vrátiť
 Podľa dodatku (`zadaniaTvare/SPOLOCNE.md`, posledný oddiel) a navyše:
 - `known_gaps` po kroku (celý obsah) a čo krok vymazal;
-- `contract_deviations`: `V2Sink` po dávkach s v1 (bod 4); `processPhoto` bez parametra `staging` a s
-  návratom `List` alebo `Set` podľa toho, čo ostalo; obnova rozsahu po dávkach v `runRound` a `catchUp`
-  (body 5, 7); zápis zlyhania pri výnimke v `catchUp` (bod 7); dve sčítania a `outOfScopeTwins` so statom
-  dĺžky (bod 8); `progressNow` a nové statické kontroly (body 6, 10); čistý typ namiesto `FaceV2Staging.Entry`,
-  ak bol treba;
+- `contract_deviations`: návrat `processPhoto` (`List` alebo `Set`); čistý typ namiesto `FaceV2Staging.Entry`,
+  ak bol treba; každé iné meno mimo zmluvy (`V2Sink`, `V2Progress`, `rescoped`, `putFailed` pri výnimke a dve
+  sčítania už v zmluve sú);
 - `not_verified`: dobehnutie odtlačku z uloženého rámčeka a zhoda s detekciou (potrebuje modely); správanie na
   telefóne (prepnutie so zamknutým priečinkom, zrušenie zámku, dobehnutie pri najbližšom behu úlohy tvárí);
   presnosť dvojčaťa podľa MediaStore; časti Robolectric, ktoré nešli;
 - riziká:
-  - cena `catchUp` pri KAŽDOM behu úlohy tvárí: dotaz na 5 000 ciest, `getFacesForPath` a stat pre každú
-    povolenú cestu, aj keď nie je čo dobehnúť. Zmeraj na veľkej knižnici; obmedzenie (napr. interval) by bol
-    nový kľúč prefs – rozhodne vedúci;
+  - cena `catchUp` pri KAŽDOM behu úlohy tvárí (T28: bez intervalu, obmedzenie až podľa merania): dotaz na
+    5 000 ciest, `getFacesForPath` a stat pre každú povolenú cestu, aj keď nie je čo dobehnúť. Zmeraj na veľkej
+    knižnici a napíš číslo;
   - 300 fotiek na batérii za beh (M6) predĺži beh úlohy tvárí;
-  - M7: zamknutie priečinka s nespracovanými tvárami zvýši čitateľa o ich počet. Kto vidí číslo pred a po
-    zamknutí, vyčíta ho. Krok 4 to rieši pomerným `ScopeWork.shownDone`; tu platí M7 doslova;
   - dvojča N3 len podľa mena a veľkosti: náhodná zhoda prepne skôr (len počítanie, mená ani záznamy sa nemenia;
     tvár ostane bez odtlačku do dobehnutia alebo dennej opravy);
   - súbeh `catchUp` s `RefreshFaces` („Prepracovať tváre"): `updateEmbedding` na zmazané id nič nezapíše,
     riadok staging ostane navyše (neškodí);
   - tváre v zámku po prepnutí vypadnú z rozpoznávania až do odomknutia a dobehnutia (R3 + R13, zámer);
 - `changelog` (jedna veta): Prechod na nové odtlačky tvárí už nečaká na fotky v zamknutých a vylúčených
-  priečinkoch; ich odtlačky sa doplnia samy po zrušení zámku.
+  priečinkoch; ich odtlačky sa doplnia samy po zrušení zámku. Známe obmedzenia línie (dodatok SPOLOCNE) do
+  zoznamu zmien neprepisuj; prenesie ich vedúci.
