@@ -17,6 +17,8 @@ class DeletePolicyTest {
 
     private val bin = Folder("recycle_bin", virtual = Virtual.RECYCLE_BIN)
     private val favorites = Folder("favorites", virtual = Virtual.FAVORITES)
+    private val videos = Folder(SMART_ALBUM_VIDEOS, virtual = Virtual.SMART_ALBUM)
+    private val gifs = Folder(SMART_ALBUM_GIFS, virtual = Virtual.SMART_ALBUM)
     private val leto = Folder("/s/Leto")
     private val zima = Folder("/s/Zima")
     private val locked = Folder("/s/Tajne", locked = true)
@@ -285,6 +287,47 @@ class DeletePolicyTest {
         assertEquals(Action.EMPTY_BIN, DeletePolicy.planFolders(listOf(bin)).single)
         assertEquals(Action.CLEAR_FAVORITES, DeletePolicy.planFolders(listOf(favorites)).single)
         assertEquals(listOf("/s/Tajne"), DeletePolicy.planFolders(listOf(locked)).paths)
+    }
+
+    // ---------- automatické albumy (Videá, GIFy, RAW): nie sú priečinky, nikdy sa nemažú ----------
+
+    @Test
+    fun smartAlbumAlone_isNothingWithOwnMessage() {
+        for (selection in listOf(listOf(videos), listOf(videos, gifs))) {
+            for (useBin in listOf(true, false)) {
+                val d = DeletePolicy.forFolders(selection, useRecycleBin = useBin, deleteEmptyFolders = true)
+                assertEquals("$selection", Action.NOTHING, d.action)
+                assertTrue(d.folderPaths.isEmpty())
+                assertEquals(listOf(Sentence(Text.NOTHING_SMART_ALBUMS)), d.sentences)
+            }
+        }
+        // jediný automatický album nemá vlastnú akciu ako Kôš alebo Obľúbené
+        val plan = DeletePolicy.planFolders(listOf(videos))
+        assertEquals(null, plan.single)
+        assertTrue(plan.paths.isEmpty())
+    }
+
+    @Test
+    fun smartAlbumWithReal_deletesOnlyRealWithoutVirtualSentence() {
+        val d = DeletePolicy.forFolders(listOf(videos, leto), useRecycleBin = true, deleteEmptyFolders = false)
+        assertEquals(Action.TO_BIN, d.action)
+        assertEquals(listOf("/s/Leto"), d.folderPaths)
+        assertEquals(listOf(Sentence(Text.FOLDER_TO_BIN, Fill.FOLDER_NAME)), d.sentences)
+
+        val many = DeletePolicy.forFolders(listOf(leto, gifs, zima), useRecycleBin = false, deleteEmptyFolders = false)
+        assertEquals(Action.PERMANENT, many.action)
+        assertEquals(listOf("/s/Leto", "/s/Zima"), many.folderPaths)
+        assertFalse(many.sentences.any { it.text == Text.VIRTUAL_SKIPPED })
+    }
+
+    @Test
+    fun smartAlbumWithBinOrFavorites_keepsTheirMessages() {
+        assertEquals(listOf(Text.NOTHING_VIRTUAL), texts(listOf(videos, bin)))
+        assertEquals(listOf(Text.NOTHING_VIRTUAL), texts(listOf(favorites, gifs)))
+        assertEquals(listOf(Text.NOTHING_LOCKED), texts(listOf(videos, locked, locked2)))
+        assertEquals(listOf(Text.NOTHING_VIRTUAL_AND_LOCKED), texts(listOf(videos, bin, locked, locked2)))
+        // so skutočným priečinkom: veta o Koši a Obľúbených ostáva, automatický album sa nespomína
+        assertEquals(listOf(Text.FOLDER_TO_BIN, Text.VIRTUAL_SKIPPED), texts(listOf(videos, bin, leto)))
     }
 
     @Test

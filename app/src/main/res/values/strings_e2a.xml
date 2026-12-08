@@ -33,6 +33,8 @@
     <!-- výber, z ktorého po vynechaní nič neostalo (krátka hláška, žiadne potvrdenie) -->
     <string name="e2a_delete_nothing_virtual">Kôš a Obľúbené sa hromadne nemažú. Vyber ich jednotlivo.</string>
     <string name="e2a_delete_nothing_locked">Zamknuté priečinky sa hromadne nemažú. Vyber ich jednotlivo.</string>
+    <!-- vo výbere boli len automatické albumy (Videá, GIFy, RAW) – nie sú to priečinky -->
+    <string name="e2a_delete_nothing_smart_albums">Automatické albumy sa nedajú zmazať. Fotky zmaž priamo v albume.</string>
     <string name="e2a_delete_nothing_virtual_locked">Kôš, Obľúbené a zamknuté priečinky sa hromadne nemažú. Vyber ich jednotlivo.</string>
 
     <!-- tlačidlá potvrdenia -->
@@ -71,4 +73,14 @@
 
     <!-- Nastavenia: Server pre PC – viditeľný riadok len keď server beží a má adresu -->
     <string name="e2a_pc_server_copy">Kopírovať adresu</string>
+
+    <!-- nadpis filtra hovorí, čo filtruje; položka ponuky, ktorá dialóg otvára, má rovnaký text -->
+    <string name="e2a_filter_docs">Druh dokumentu</string>
+    <string name="e2a_filter_special">Druh fotky</string>
+    <string name="e2a_filter_map">Čo ukázať na mape</string>
+
+    <!-- Miesta: titulok ostáva „Miesta“, stav ukazuje text na spodku mapy -->
+    <string name="e2a_map_status_results">Len výsledky hľadania</string>
+    <string name="e2a_map_status_filter">Zapnutý filter</string>
+    <string name="e2a_map_status_results_filter">Len výsledky hľadania, zapnutý filter</string>
 </resources>

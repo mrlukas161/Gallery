@@ -23,7 +23,10 @@ import org.fossify.gallery.extensions.mediaDB
 import org.fossify.gallery.helpers.DIRECTORY
 import org.fossify.gallery.helpers.PATH
 import org.fossify.gallery.helpers.RECYCLE_BIN
+import org.fossify.gallery.helpers.SMART_ALBUM_VIDEOS
 import org.fossify.gallery.helpers.TYPE_IMAGES
+import org.fossify.gallery.helpers.TYPE_VIDEOS
+import org.fossify.gallery.models.Directory
 import org.fossify.gallery.models.Medium
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -35,11 +38,13 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowToast
 import java.io.File
 
 // Mazanie (OD-12): „Zmazať" v albume, v prehliadači a pri priečinku vždy ukáže jedno potvrdenie a pred potvrdením
 // sa nič nezmaže – aj so starým nastavením „Stále preskočiť potvrdenie vymazania súborov". N1: Kôš vybraný spolu
-// s bežným priečinkom sa po potvrdení nevysype. Vo výstupe sú riadky „DYM mazanie …".
+// s bežným priečinkom sa po potvrdení nevysype. Automatický album sa nikdy nemaže a nepýta sa ani potvrdenie, ani
+// heslo. Vo výstupe sú riadky „DYM mazanie …".
 @RunWith(RobolectricTestRunner::class)
 class DeleteSmokeTest {
 
@@ -60,6 +65,7 @@ class DeleteSmokeTest {
     @After
     fun tearDown() {
         app.config.skipDeleteConfirmation = false
+        app.config.isDeletePasswordProtectionOn = false
         SmokeEnv.tearDown()
     }
 
@@ -144,6 +150,32 @@ class DeleteSmokeTest {
             assertTrue("fotky priečinka nešli do Koša: $deleted", photoInBin)
         }
         SmokeEnv.assertNoBackgroundCrash("Kôš + priečinok")
+    }
+
+    // automatický album (dlaždica Videá; v mriežke sa ukáže, len keď ho appka pridá) nie je priečinok:
+    // „Zmazať" nad ním samotným → žiadne potvrdenie ani heslo, len krátka hláška; nič sa nezmaže
+    @Test
+    fun automatickyAlbum_zmazatBezPotvrdeniaAjBezHesla() {
+        app.config.addIncludedFolder(fixtures.dir.absolutePath)
+        app.config.isDeletePasswordProtectionOn = true
+        onFolders { _, grid, adapter ->
+            val smart = Directory(
+                null, SMART_ALBUM_VIDEOS, fixtures.photo.absolutePath, "Videá", 1, 0L, 0L, 0L, 0, TYPE_VIDEOS, "",
+            )
+            adapter.updateDirs(ArrayList(adapter.dirs + smart))
+            SmokeEnv.settle()
+            ShadowToast.reset()
+            longPress(grid, positionOf(adapter, SMART_ALBUM_VIDEOS))
+            adapter.actionItemPressed(R.id.cab_delete)
+            SmokeEnv.settle()
+            val shown = shownDialogs().map { texts(it) }
+            val toast = ShadowToast.getTextOfLatestToast()?.toString()
+            println("DYM mazanie automatický album: dialógy $shown, hláška „$toast“")
+            assertEquals("automatický album nesmie ukázať potvrdenie ani heslo", emptyList<List<String>>(), shown)
+            assertEquals(app.getString(R.string.e2a_delete_nothing_smart_albums), toast)
+        }
+        assertNothingDeleted("automatický album")
+        SmokeEnv.assertNoBackgroundCrash("mazanie automatického albumu")
     }
 
     private fun onFolders(block: (MainActivity, RecyclerView, DirectoryAdapter) -> Unit) {

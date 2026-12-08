@@ -52,9 +52,9 @@
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/sfera_c_close"
+                android:contentDescription="@string/back"
                 android:padding="12dp"
-                android:src="@drawable/ic_sfera_close" />
+                android:src="@drawable/ic_arrow_left_vector" />
 
             <TextView
                 android:id="@+id/sphere_counter"

@@ -34,6 +34,7 @@ import org.fossify.gallery.databinding.ActivityComparatorBinding
 import org.fossify.gallery.helpers.CompareGroups
 import org.fossify.gallery.helpers.PathTransfer
 import org.fossify.gallery.helpers.PhotoScore
+import org.fossify.gallery.helpers.UNDO_BAR_MS
 import java.util.concurrent.Executors
 
 // Porovnanie fotiek jednej skupiny (séria / duplikáty). Aktivita len spája menšie triedy: stav a značky
@@ -525,7 +526,7 @@ class ComparatorActivity : SimpleActivity() {
         if (enough) afterChange() else updateBars()
         chrome.undo(getString(R.string.pa_moved_to_bin, gone.size, bytes.formatSize()))
         handler.removeCallbacks(undoTimeout)
-        handler.postDelayed(undoTimeout, UNDO_MS)
+        handler.postDelayed(undoTimeout, UNDO_BAR_MS)
     }
 
     private fun afterChange() {
@@ -608,7 +609,6 @@ class ComparatorActivity : SimpleActivity() {
     }
 
     private companion object {
-        const val UNDO_MS = 8000L
         const val GRID_MIN = 4
         const val GRID_SMALL = 2
         const val GRID_LARGE = 3

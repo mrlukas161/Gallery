@@ -67,7 +67,7 @@
     <string name="pa_reason_higher_res">vyššie rozlíšenie (%1$s Mpx)</string>
     <string name="pa_reason_lower_res">nižšie rozlíšenie (%1$s Mpx)</string>
     <!-- %1$s = priečinok („Fotoaparát“) -->
-    <string name="pa_reason_original_folder">originál z priečinka %1$s</string>
+    <string name="pa_reason_original_folder">originál z priečinka „%1$s“</string>
     <string name="pa_reason_older">starší súbor – pravdepodobne originál</string>
     <string name="pa_score_legend" formatted="false">Skóre = ostrosť (55 %) + expozícia (15 %) + otvorené oči (25 %) + úsmev (5 %). Za chýbajúcu tvár sa body strhávajú. Pri skoro rovnakom skóre vyhrá vyššie rozlíšenie, potom originál z Fotoaparátu, potom starší súbor.</string>
     <string name="pa_faces_skipped">Tváre sa tentoraz nehodnotili – model tvárí nebol voľný (beží spracovanie knižnice) alebo sa nenačítal.</string>

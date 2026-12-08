@@ -650,7 +650,8 @@ class DirectoryAdapter(
     }
 
     // heslo na mazanie (ak je zapnuté) → VŽDY potvrdenie podľa DeletePolicy → akcia (OD-12, D4, A6, A33);
-    // keď z výberu nič neostane (Kôš, Obľúbené, zamknuté pri hromadnom mazaní), len krátka hláška
+    // keď z výberu nič neostane (Kôš, Obľúbené, zamknuté pri hromadnom mazaní, automatický album),
+    // len krátka hláška
     private fun askConfirmDelete() {
         val decision = DeletePolicy.forFolders(
             selection = getSelectedItems().map { it.toDeleteFolder() },
@@ -679,6 +680,7 @@ class DirectoryAdapter(
         virtual = when {
             isRecycleBin() -> DeletePolicy.Virtual.RECYCLE_BIN
             areFavorites() -> DeletePolicy.Virtual.FAVORITES
+            isSmartAlbum() -> DeletePolicy.Virtual.SMART_ALBUM
             else -> null
         },
         locked = config.isFolderProtected(path),

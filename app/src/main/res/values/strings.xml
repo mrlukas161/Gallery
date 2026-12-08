@@ -95,7 +95,7 @@
     <string name="indexing_ocr">Text (OCR)</string>
     <string name="indexing_qr">QR kódy</string>
     <string name="indexing_phash">Podobné a duplikáty</string>
-    <string name="indexing_clip">Hľadanie predmetov (CLIP)</string>
+    <string name="indexing_clip">Hľadanie predmetov</string>
     <!-- Prehľad spracovania knižnice -->
     <string name="index_overview_title">Spracovanie knižnice (tváre, text, poloha…)</string>
     <string name="index_overview_summary">Spracovaných %1$d %% fotiek — ťuknutím sa dokončí zvyšok (beží na pozadí)</string>
@@ -110,11 +110,11 @@
     <string name="compare_mode_duplicates">Duplikáty</string>
     <string name="tab_bursts">Série</string>
     <string name="tab_duplicates">Duplikáty</string>
-    <!-- Hľadanie predmetov (CLIP) -->
-    <string name="clip_title">Hľadanie predmetov (CLIP, beta)</string>
+    <!-- Hľadanie predmetov (model CLIP; slovo „CLIP“ používateľ nevidí) -->
+    <string name="clip_title">Hľadanie predmetov (beta)</string>
     <string name="clip_tap_download">Ťuknutím stiahneš model (~600 MB, Wi-Fi) a spracuješ fotky — potom môžeš hľadať predmety</string>
     <string name="clip_tap_index">Model je stiahnutý — ťuknutím spracuješ fotky</string>
-    <string name="clip_running">Sťahujem model / spracúvam fotky pre CLIP…</string>
+    <string name="clip_running">Sťahujem model / spracúvam fotky pre hľadanie predmetov…</string>
     <string name="clip_result">Spracované fotky: %1$d — predmety hľadaj cez lupu</string>
     <!-- Hľadanie priamo po slovensky (AI model) -->
     <string name="clip_ml_title">Hľadanie po slovensky (AI model)</string>
@@ -133,7 +133,7 @@
     <string name="galeria_plus_section">Galéria+ (inteligentné funkcie)</string>
     <string name="index_overview_error">Chyba: %1$s — ťuknutím skúsiš znova</string>
     <string name="adv_tools_title">Pokročilé nástroje</string>
-    <string name="adv_tools_show">Jednotlivé funkcie skryté — ťuknutím zobrazíš (tváre, OCR, QR, duplikáty, CLIP…)</string>
+    <string name="adv_tools_show">Jednotlivé funkcie skryté — ťuknutím zobrazíš (tváre, OCR, QR, duplikáty, hľadanie predmetov…)</string>
     <string name="adv_tools_hide">Ťuknutím skryješ jednotlivé funkcie</string>
     <string name="changelog_title">Čo je nové (história zmien)</string>
     <string name="changelog_summary">Prehľad zmien medzi verziami</string>
@@ -141,7 +141,7 @@
     <string name="perf_max">Naplno — všetky funkcie bežia naraz (rýchlejšie, zohreje telefón)</string>
     <string name="perf_charger">Naplno len pri nabíjaní</string>
     <string name="perf_limited">Obmedzený — po jednej funkcii (šetrne)</string>
-    <string name="not_this_person_confirm">Odstrániť túto fotku od osoby %1$s? (už sa nebude navrhovať)</string>
+    <string name="not_this_person_confirm">Odstrániť túto fotku od osoby „%1$s“? (už sa nebude navrhovať)</string>
     <string name="info_title">Info (poloha a osoby)</string>
     <string name="info_show_on_map">Zobraziť na mape</string>
     <string name="info_no_location">📍 Bez GPS polohy (alebo poloha ešte nebola spracovaná)</string>
@@ -241,8 +241,7 @@
     <string name="search_time_to">Do dátumu</string>
     <string name="search_time_from_x">Od: %1$s</string>
     <string name="search_time_to_x">Do: %1$s</string>
-    <string name="map_action">Mapa</string>
-    <string name="map_selection">Mapa (výber)</string>
+    <string name="map_action">Zobraziť na mape</string>
     <!-- Komparátor podobných/burst -->
     <string name="compare_title">Podobné a duplikáty</string>
     <string name="compare_none">Žiadne série (podobné fotky z toho istého priečinka do ~3 s)</string>
@@ -569,7 +568,7 @@
     <string name="faq_18_text">Our apps have no ads whatsoever. If you see them during video playback, you must be using some other apps video player. Try finding your default video player in the device settings, then do a \"Clear defaults\" on it. The next time you invoke some video intent you will see an app picker prompt, where you can select what app you want to use.</string>
     <!-- Spodná navigačná lišta -->
     <string name="startup_error_title">Nová navigácia sa nespustila</string>
-    <string name="startup_error_message">Galéria beží ďalej v režime priečinkov. Pošli mi prosím túto chybu:\n\n%1$s</string>
+    <string name="startup_error_message">Galéria+ beží ďalej v režime priečinkov. Pošli mi túto chybu:\n\n%1$s</string>
     <string name="start_page_title">Obrazovka po spustení</string>
     <string name="intro_title">Vitaj v Galérii+</string>
     <string name="intro_message">Appka vie prehľadať tvoju knižnicu a nájsť v nej ľudí, text na dokladoch, miesta, duplikáty aj predmety na fotkách. Všetko prebieha priamo v telefóne.\n\nSpracovanie beží na pozadí — najlepšie pri nabíjaní a na Wi-Fi (raz sa stiahne model na hľadanie predmetov).\n\nSpustiť teraz?</string>

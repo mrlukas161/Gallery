@@ -88,5 +88,6 @@ object DeleteConfirmation {
         Text.NOTHING_VIRTUAL to R.string.e2a_delete_nothing_virtual,
         Text.NOTHING_LOCKED to R.string.e2a_delete_nothing_locked,
         Text.NOTHING_VIRTUAL_AND_LOCKED to R.string.e2a_delete_nothing_virtual_locked,
+        Text.NOTHING_SMART_ALBUMS to R.string.e2a_delete_nothing_smart_albums,
     )
 }

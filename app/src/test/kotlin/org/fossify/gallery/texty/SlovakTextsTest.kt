@@ -7,7 +7,13 @@ import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
-/** Slovenské texty appky: tykanie, slovník projektu a prekrytia textov knižnice commons. */
+/**
+ * Slovenské texty appky: tykanie, slovník projektu a prekrytia textov knižnice commons.
+ *
+ * Kontroluje sa EFEKTÍVNY slovenský text vlastných zdrojov appky (to, čo telefón v slovenčine naozaj ukáže):
+ * všetky súbory `values-sk/`, `values/strings_…xml` a z `values/strings.xml` kľúče, ktoré vo `values-sk/`
+ * prekrytie nemajú (kľúče s prekrytím majú vo `values/strings.xml` anglický text upstreamu – tie sa preskočia).
+ */
 class SlovakTextsTest {
     private class Entry(val file: String, val name: String, val kind: String, val texts: Map<String, String>)
 
@@ -36,7 +42,14 @@ class SlovakTextsTest {
         }
     }
 
-    private fun all() = slovakFiles.flatMap { load(it) }
+    // values/strings.xml: len kľúče bez slovenského prekrytia (tie sú slovenské texty Galérie+)
+    private val defaultStrings: List<Entry> by lazy {
+        val overridden = res.resolve("values-sk").listFiles { f -> f.extension == "xml" }.orEmpty()
+            .flatMap { load(it) }.map { it.name }.toSet()
+        load(res.resolve("values/strings.xml")).filter { it.name !in overridden }
+    }
+
+    private fun all() = slovakFiles.flatMap { load(it) } + defaultStrings
 
     private fun formatArgs(s: String): Set<String> = FORMAT.findAll(s.replace("%%", "")).mapIndexed { i, m ->
         (m.groupValues[1].ifEmpty { (i + 1).toString() }) + m.groupValues[2]
@@ -55,6 +68,23 @@ class SlovakTextsTest {
             e.texts.values.mapNotNull { t -> FORBIDDEN.find(t)?.let { "${e.file}: ${e.name} („${it.value}“)" } }
         }
         assertEquals(emptyList<String>(), found)
+    }
+
+    // „Fossify“ len v textoch obrazovky O aplikácii a prispôsobenia farieb z knižnice commons (A9: pravdivý údaj
+    // o pôvode appky); inde sa appka volá Galéria+
+    @Test fun fossifyOnlyOnAboutScreen() {
+        assertTrue(defaultStrings.any { it.name == "startup_error_message" })
+        val found = all().filter { it.name !in FOSSIFY_ABOUT }.flatMap { e ->
+            e.texts.values.filter { "Fossify" in it }.map { "${e.file}: ${e.name}" }
+        }
+        assertEquals(emptyList<String>(), found)
+    }
+
+    // meno funkcie „Prepojený telefón“ (sloveso „prepojiť“ v tlačidlách a otázkach ostáva)
+    @Test fun pairedPhoneIsNamedConsistently() {
+        val byName = all().filter { it.kind == "string" }.associate { it.name to it.texts.getValue("") }
+        assertEquals("Prepojený telefón", byName["family_pair_title"])
+        assertEquals("Prepojený telefón", byName["family_send_channel"])
     }
 
     @Test fun commonsOverridesAreConsistent() {
@@ -108,7 +138,17 @@ class SlovakTextsTest {
         // žiadne výnimky: všetky slovenské texty appky tykajú
         val FORMAL_EXCEPTIONS = emptySet<String>()
 
-        val FORBIDDEN = Regex("odpadkov|[Aa]dresár|O aplikácií")
+        // slovník (E2a): Miesta, Prepojený telefón, Hľadať, Server pre PC, hľadanie predmetov, Galéria+
+        val FORBIDDEN = Regex(
+            "odpadkov|[Aa]dresár|O aplikácií|Mapa \\(výber\\)|„Prepojiť telefón“|→ Prepojiť telefón|" +
+                "Rodinné prepojenie|Vyhľadať priečinky|Vyhľadávanie|PC server|CLIP|Galéria beží"
+        )
+
+        // texty knižnice commons pre O aplikácii, Prispievateľov a prispôsobenie farieb (A9)
+        val FOSSIFY_ABOUT = setOf(
+            "contributors_label", "donate_new", "donate_short", "faq_2_text_commons", "features_locked",
+            "global_theme_success", "shared_theme_note", "update_thank_you",
+        )
 
         val NAMED = mapOf(
             "move_to_recycle_bin_confirmation" to "Naozaj chceš presunúť %s do Koša?",
@@ -138,6 +178,23 @@ class SlovakTextsTest {
             "e2a_index_already_running" to "Spracovanie už beží. Spustí sa len to, čo ešte nebeží.",
             "e2a_index_detail_process_all" to "Spracovať všetko",
             "e2a_pc_server_copy" to "Kopírovať adresu",
+            // krok 3 E2a: jedna vec, jedno meno
+            "select_all" to "Vybrať všetko",
+            "loading" to "Načítavam…",
+            "search" to "Hľadať",
+            "search_folders" to "Hľadať priečinky",
+            "switch_to_file_search" to "Hľadať v celej knižnici",
+            "search_all_files" to "Na karte Priečinky hľadať v celej knižnici (inak pole filtruje priečinky)",
+            "map_title" to "Miesta",
+            "map_action" to "Zobraziť na mape",
+            "e2a_filter_docs" to "Druh dokumentu",
+            "e2a_filter_special" to "Druh fotky",
+            "e2a_filter_map" to "Čo ukázať na mape",
+            "kamera_server_start" to "Spustiť Server pre PC",
+            "app_launcher_name" to "Galéria+",
+            "delete_empty_folders" to "Vymazať prázdne priečinky po vymazaní ich obsahu",
+            "deleting_folder" to "Vymazáva sa priečinok „%s“",
+            "e2a_delete_nothing_smart_albums" to "Automatické albumy sa nedajú zmazať. Fotky zmaž priamo v albume.",
             "sort_by" to "Zoradiť",
             "create_new_folder" to "Vytvoriť nový priečinok",
             "about" to "O aplikácii",

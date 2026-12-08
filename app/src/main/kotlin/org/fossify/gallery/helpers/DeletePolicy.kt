@@ -8,7 +8,9 @@ package org.fossify.gallery.helpers
  * - potvrdenie je VŽDY (aj po hesle na mazanie a aj pri starom nastavení „Stále preskočiť potvrdenie");
  * - „Vysypať Kôš" a „Zrušiť Obľúbené" vznikajú len pri mazaní JEDNÉHO vybraného virtuálneho priečinka
  *   na Priečinkoch; pri výbere viacerých priečinkov sa Kôš aj Obľúbené vynechajú, takže vysypanie Koša
- *   a presun fotiek do Koša sa v jednej akcii nikdy nestretnú (N1).
+ *   a presun fotiek do Koša sa v jednej akcii nikdy nestretnú (N1);
+ * - automatický album (Videá, GIFy, RAW) nie je priečinok: nikdy sa nemaže a nikdy sa preň neukáže
+ *   potvrdenie, ani keď je vybraný sám (vynechá sa ako Kôš a Obľúbené, ale bez zmienky vo vetách pre ne).
  *
  * Výsledok ([Decision]) nesie akciu a opis textu potvrdenia: zoznam viet ([Sentence]) – kľúč textu a čo
  * doň dosadiť. Texty k kľúčom priraďuje `dialogs/DeleteConfirmation`.
@@ -20,7 +22,8 @@ object DeletePolicy {
     /** Odkiaľ sa mažú súbory: album priečinka (aj Obľúbené a Kôš), prehliadač, Hľadanie, mriežka fotiek. */
     enum class FileScreen { ALBUM, VIEWER, SEARCH, PHOTO_GRID }
 
-    enum class Virtual { RECYCLE_BIN, FAVORITES }
+    /** Virtuálne dlaždice Priečinkov: Kôš, Obľúbené a automatický album (`Directory.isSmartAlbum()`). */
+    enum class Virtual { RECYCLE_BIN, FAVORITES, SMART_ALBUM }
 
     /** Kľúče viet potvrdenia a krátkej hlášky pri [Action.NOTHING]. */
     enum class Text {
@@ -28,7 +31,7 @@ object DeletePolicy {
         FOLDER_TO_BIN, FOLDERS_TO_BIN, FOLDER_PERMANENT, FOLDERS_PERMANENT,
         LOCKED_SKIPPED, SUBFOLDERS_STAY, EMPTY_FOLDER, EMPTY_FOLDERS, VIRTUAL_SKIPPED,
         EMPTY_BIN, CLEAR_FAVORITES,
-        NOTHING_VIRTUAL, NOTHING_LOCKED, NOTHING_VIRTUAL_AND_LOCKED,
+        NOTHING_VIRTUAL, NOTHING_LOCKED, NOTHING_VIRTUAL_AND_LOCKED, NOTHING_SMART_ALBUMS,
     }
 
     /**
@@ -55,7 +58,8 @@ object DeletePolicy {
     }
 
     /**
-     * Jeden vybraný priečinok na Priečinkoch. [virtual] = virtuálny Kôš alebo Obľúbené (null = skutočný priečinok),
+     * Jeden vybraný priečinok na Priečinkoch. [virtual] = virtuálny Kôš, Obľúbené alebo automatický album
+     * (null = skutočný priečinok),
      * [locked] = `config.isFolderProtected(path)` (presná zhoda cesty), [hasSubfolders] = [hasSubfolders].
      */
     data class Folder(
@@ -128,10 +132,10 @@ object DeletePolicy {
      * jediný skutočný sa nevynecháva (appka si po potvrdení vypýta PIN).
      */
     fun planFolders(selection: List<Folder>): FolderPlan {
-        val only = selection.singleOrNull()
-        if (only?.virtual != null) {
-            val action = if (only.virtual == Virtual.RECYCLE_BIN) Action.EMPTY_BIN else Action.CLEAR_FAVORITES
-            return FolderPlan(action, emptyList(), emptyList(), 0)
+        when (selection.singleOrNull()?.virtual) {
+            Virtual.RECYCLE_BIN -> return FolderPlan(Action.EMPTY_BIN, emptyList(), emptyList(), 0)
+            Virtual.FAVORITES -> return FolderPlan(Action.CLEAR_FAVORITES, emptyList(), emptyList(), 0)
+            else -> Unit // automatický album nemá vlastnú akciu: vynechá sa ako pri hromadnom mazaní
         }
         val real = selection.filter { it.virtual == null }
         val kept = if (real.size > 1) real.filter { !it.locked } else real
@@ -176,14 +180,19 @@ object DeletePolicy {
             Sentence(Text.LOCKED_SKIPPED).takeIf { plan.skippedLocked > 0 },
             Sentence(Text.SUBFOLDERS_STAY).takeIf { hasSubfolders },
             Sentence(if (count == 1) Text.EMPTY_FOLDER else Text.EMPTY_FOLDERS).takeIf { deleteEmptyFolders },
-            Sentence(Text.VIRTUAL_SKIPPED).takeIf { plan.skippedVirtual.isNotEmpty() },
+            Sentence(Text.VIRTUAL_SKIPPED).takeIf { binOrFavoritesSkipped(plan) },
         )
     }
 
-    // po vynechaní nič neostalo: práve tri podoby hlášky podľa toho, čo vo výbere bolo
+    // veta a hlášky o vynechaných virtuálnych priečinkoch hovoria len o Koši a Obľúbených
+    private fun binOrFavoritesSkipped(plan: FolderPlan): Boolean = plan.skippedVirtual.any { it != Virtual.SMART_ALBUM }
+
+    // po vynechaní nič neostalo: tri podoby hlášky pre Kôš, Obľúbené a zamknuté; vlastná, keď sa vynechali
+    // len automatické albumy
     private fun nothingText(plan: FolderPlan): Text = when {
-        plan.skippedVirtual.isNotEmpty() && plan.skippedLocked > 0 -> Text.NOTHING_VIRTUAL_AND_LOCKED
-        plan.skippedVirtual.isNotEmpty() -> Text.NOTHING_VIRTUAL
-        else -> Text.NOTHING_LOCKED
+        binOrFavoritesSkipped(plan) && plan.skippedLocked > 0 -> Text.NOTHING_VIRTUAL_AND_LOCKED
+        binOrFavoritesSkipped(plan) -> Text.NOTHING_VIRTUAL
+        plan.skippedLocked > 0 -> Text.NOTHING_LOCKED
+        else -> Text.NOTHING_SMART_ALBUMS
     }
 }

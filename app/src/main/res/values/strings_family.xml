@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Stringy rodinného prepojenia (F2: párovanie a prenos) -->
 <resources>
-    <!-- Nastavenia → „Prepojiť telefón“; %s = názvy prepojených telefónov -->
-    <string name="family_pair_title">Prepojiť telefón</string>
+    <!-- Nastavenia → „Prepojený telefón“; %s = názvy prepojených telefónov -->
+    <string name="family_pair_title">Prepojený telefón</string>
     <string name="family_settings_none">Prepoj Galériu+ s telefónom v rodine cez Wi-Fi a QR kód</string>
     <string name="family_settings_paired">Prepojené: %s</string>
 
@@ -28,7 +28,7 @@
     <string name="family_pair_confirm_button">Prepojiť</string>
     <string name="family_pairing">Prepájam…</string>
     <string name="family_paired_with">Prepojené s telefónom „%s“</string>
-    <string name="family_pair_unreachable">Druhý telefón sa nedá nájsť. Skontroluj, či je na rovnakej Wi-Fi a má otvorené „Prepojiť telefón“.</string>
+    <string name="family_pair_unreachable">Druhý telefón sa nedá nájsť. Skontroluj, či je na rovnakej Wi-Fi a má otvorené „Prepojený telefón“.</string>
     <string name="family_pair_rejected">Kód je neplatný alebo už vypršal. Na druhom telefóne vytvor nový.</string>
     <string name="family_pair_error">Prepojenie sa nepodarilo uložiť</string>
 
@@ -58,17 +58,17 @@
     <string name="f068_syncing">Synchronizujem…</string>
     <string name="f068_synced">Synchronizované</string>
     <!-- %s = názov druhého telefónu -->
-    <string name="f068_sync_unreachable">Telefón „%s“ teraz nie je dostupný. Na druhom telefóne otvor Nastavenia → Prepojiť telefón (oba telefóny musia byť na rovnakej Wi-Fi) a skús to znova. Keď sa oba nabíjajú na rovnakej Wi-Fi, zosynchronizujú sa aj samy.</string>
+    <string name="f068_sync_unreachable">Telefón „%s“ teraz nie je dostupný. Na druhom telefóne otvor Nastavenia → Prepojený telefón (oba telefóny musia byť na rovnakej Wi-Fi) a skús to znova. Keď sa oba nabíjajú na rovnakej Wi-Fi, zosynchronizujú sa aj samy.</string>
     <string name="f068_sync_incompatible">Telefón „%s“ má inú verziu Galérie+. Aktualizuj appku na oboch telefónoch.</string>
     <!-- %1$d = hotové osoby, %2$d = všetky osoby -->
     <string name="f068_snapshot_progress">Pripravujem Ľudí pre prepojený telefón… %1$d / %2$d</string>
     <string name="f068_send_failed_title">Fotky sa nepodarilo poslať</string>
     <!-- %1$d = počet fotiek, %2$s = názov telefónu -->
     <plurals name="f068_send_failed">
-        <item quantity="one">%1$d fotku sa nepodarilo poslať do telefónu „%2$s“. Skús to znova v Nastaveniach → Prepojiť telefón.</item>
-        <item quantity="few">%1$d fotky sa nepodarilo poslať do telefónu „%2$s“. Skús to znova v Nastaveniach → Prepojiť telefón.</item>
-        <item quantity="many">%1$d fotky sa nepodarilo poslať do telefónu „%2$s“. Skús to znova v Nastaveniach → Prepojiť telefón.</item>
-        <item quantity="other">%1$d fotiek sa nepodarilo poslať do telefónu „%2$s“. Skús to znova v Nastaveniach → Prepojiť telefón.</item>
+        <item quantity="one">%1$d fotku sa nepodarilo poslať do telefónu „%2$s“. Skús to znova v Nastaveniach → Prepojený telefón.</item>
+        <item quantity="few">%1$d fotky sa nepodarilo poslať do telefónu „%2$s“. Skús to znova v Nastaveniach → Prepojený telefón.</item>
+        <item quantity="many">%1$d fotky sa nepodarilo poslať do telefónu „%2$s“. Skús to znova v Nastaveniach → Prepojený telefón.</item>
+        <item quantity="other">%1$d fotiek sa nepodarilo poslať do telefónu „%2$s“. Skús to znova v Nastaveniach → Prepojený telefón.</item>
     </plurals>
     <!-- %d = počet fotiek zaradených znova -->
     <plurals name="f068_retry_queued">
