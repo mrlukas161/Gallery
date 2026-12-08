@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Línia E2a: jedno potvrdenie mazania podľa DeletePolicy (Kôš + potvrdenie, natrvalo len v Koši a pri vypnutom Koši) -->
+<resources>
+    <!-- súbory (album, prehliadač, Hľadanie, mriežka fotiek); %s = „meno“ (veľkosť) alebo „N položiek (veľkosť)“ -->
+    <string name="e2a_delete_files_to_bin">Naozaj chceš presunúť %s do Koša?</string>
+    <string name="e2a_delete_files_permanent_in_bin">Naozaj chceš natrvalo vymazať %s z Koša?</string>
+    <string name="e2a_delete_files_permanent_bin_off">Naozaj chceš natrvalo vymazať %s? Kôš je vypnutý, súbory sa už nebudú dať vrátiť.</string>
+
+    <!-- priečinky: presúvajú sa len fotky a videá PRIAMO v priečinku (podľa Filtra médií) -->
+    <string name="e2a_delete_folder_to_bin">Fotky a videá priamo v priečinku „%s“ pôjdu do Koša.</string>
+    <plurals name="e2a_delete_folders_to_bin">
+        <item quantity="one">Fotky a videá priamo v %d priečinku pôjdu do Koša.</item>
+        <item quantity="few">Fotky a videá priamo v %d priečinkoch pôjdu do Koša.</item>
+        <item quantity="many">Fotky a videá priamo v %d priečinkoch pôjdu do Koša.</item>
+        <item quantity="other">Fotky a videá priamo v %d priečinkoch pôjdu do Koša.</item>
+    </plurals>
+    <string name="e2a_delete_folder_permanent">Fotky a videá priamo v priečinku „%s“ sa vymažú natrvalo.</string>
+    <plurals name="e2a_delete_folders_permanent">
+        <item quantity="one">Fotky a videá priamo v %d priečinku sa vymažú natrvalo.</item>
+        <item quantity="few">Fotky a videá priamo v %d priečinkoch sa vymažú natrvalo.</item>
+        <item quantity="many">Fotky a videá priamo v %d priečinkoch sa vymažú natrvalo.</item>
+        <item quantity="other">Fotky a videá priamo v %d priečinkoch sa vymažú natrvalo.</item>
+    </plurals>
+    <string name="e2a_delete_locked_skipped">Zamknuté priečinky sa vynechajú.</string>
+    <string name="e2a_delete_subfolders_stay">Podpriečinky ostanú.</string>
+    <string name="e2a_delete_empty_folder">Prázdny priečinok sa potom vymaže.</string>
+    <string name="e2a_delete_empty_folders">Prázdne priečinky sa potom vymažú.</string>
+    <string name="e2a_delete_virtual_skipped">Kôš a Obľúbené sa pri hromadnom mazaní vynechajú.</string>
+
+    <!-- jediný vybraný virtuálny priečinok Obľúbené: ruší označenia v celej databáze, preto bez počtu -->
+    <string name="e2a_clear_favorites_confirmation">Zrušiť označenie Obľúbené pri všetkých fotkách a videách? Súbory ostanú na mieste.</string>
+
+    <!-- výber, z ktorého po vynechaní nič neostalo (krátka hláška, žiadne potvrdenie) -->
+    <string name="e2a_delete_nothing_virtual">Kôš a Obľúbené sa hromadne nemažú. Vyber ich jednotlivo.</string>
+    <string name="e2a_delete_nothing_locked">Zamknuté priečinky sa hromadne nemažú. Vyber ich jednotlivo.</string>
+    <string name="e2a_delete_nothing_virtual_locked">Kôš, Obľúbené a zamknuté priečinky sa hromadne nemažú. Vyber ich jednotlivo.</string>
+
+    <!-- tlačidlá potvrdenia -->
+    <string name="e2a_delete_button_bin">Do Koša</string>
+    <string name="e2a_delete_button_permanent">Vymazať natrvalo</string>
+</resources>

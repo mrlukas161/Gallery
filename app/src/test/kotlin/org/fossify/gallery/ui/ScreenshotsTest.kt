@@ -20,9 +20,10 @@ import org.fossify.gallery.activities.PeopleActivity
 import org.fossify.gallery.activities.SearchActivity
 import org.fossify.gallery.activities.SettingsActivity
 import org.fossify.gallery.activities.ViewPagerActivity
-import org.fossify.gallery.dialogs.DeleteWithRememberDialog
+import org.fossify.gallery.dialogs.DeleteConfirmation
 import org.fossify.gallery.family.PairingActivity
 import org.fossify.gallery.helpers.DIRECTORY
+import org.fossify.gallery.helpers.DeletePolicy
 import org.fossify.gallery.helpers.PATH
 import org.fossify.gallery.pccamera.PcCameraActivity
 import org.fossify.gallery.sphere.SphereCaptureActivity
@@ -148,10 +149,12 @@ class ScreenshotsTest(private val theme: String) {
         val viewer = Intent(app, ViewPagerActivity::class.java).putExtra(PATH, fixtures.photo.absolutePath)
         shoot(viewer) { activity ->
             save(activity, "19-prehliadac")
-            // rovnaký dialóg a text ako ViewPagerActivity.askConfirmDelete (presun do Koša)
-            val what = "\"${fixtures.photo.name}\" (${fixtures.photo.length() / BYTES_PER_KB} KB)"
-            val message = activity.getString(org.fossify.commons.R.string.move_to_recycle_bin_confirmation, what)
-            DeleteWithRememberDialog(activity, message, showSkipRecycleBinOption = true) { _, _ -> }
+            // rovnaký dialóg a text ako ViewPagerActivity.askConfirmDelete (presun do Koša podľa DeletePolicy)
+            val what = "„${fixtures.photo.name}“ (${fixtures.photo.length() / BYTES_PER_KB} KB)"
+            val decision = DeletePolicy.forFiles(
+                DeletePolicy.FileScreen.VIEWER, 1, useRecycleBin = true, inRecycleBin = false,
+            )
+            DeleteConfirmation.show(activity, decision, what) {}
             settle()
             save(activity, "20-potvrdenie-mazania")
         }

@@ -309,11 +309,9 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     override fun onStop() {
         super.onStop()
 
-        if (config.temporarilyShowHidden || config.tempSkipDeleteConfirmation) {
+        if (config.temporarilyShowHidden) {
             mTempShowHiddenHandler.postDelayed({
                 config.temporarilyShowHidden = false
-                config.tempSkipDeleteConfirmation = false
-                config.tempSkipRecycleBin = false
             }, SHOW_TEMP_HIDDEN_DURATION)
         } else {
             mTempShowHiddenHandler.removeCallbacksAndMessages(null)
@@ -324,8 +322,6 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         super.onDestroy()
         if (config.showAll && !isChangingConfigurations) {
             config.temporarilyShowHidden = false
-            config.tempSkipDeleteConfirmation = false
-            config.tempSkipRecycleBin = false
             unregisterFileUpdateListener()
             GalleryDatabase.destroyInstance()
         }
@@ -1215,6 +1211,17 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
     override fun refreshItems() {
         getMedia()
+    }
+
+    // album skutočného priečinka (nie Zobraziť všetko, Obľúbené, Kôš ani smart album), z ktorého sa maže všetko
+    override fun deletesWholeFolder(paths: Collection<String>): Boolean {
+        val virtualAlbum = mPath == FAVORITES || mPath == RECYCLE_BIN || isSmartAlbumPath(mPath)
+        if (mShowAll || virtualAlbum) {
+            return false
+        }
+        val selected = paths.toHashSet()
+        val album = mMedia.mapNotNull { (it as? Medium)?.path }
+        return album.isNotEmpty() && album.all { it in selected }
     }
 
     override fun selectedPaths(paths: ArrayList<String>) {

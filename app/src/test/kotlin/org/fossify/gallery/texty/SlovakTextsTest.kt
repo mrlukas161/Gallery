@@ -75,6 +75,14 @@ class SlovakTextsTest {
         for ((name, text) in NAMED) assertEquals(name, text, byName[name])
     }
 
+    // trvalé mazanie priečinkov má slovo „natrvalo“ v každom tvare (OD-12)
+    @Test fun permanentFolderPluralsSayPermanently() {
+        val plurals = all().filter { it.kind == "plurals" }.associate { it.name to it.texts }
+        val permanent = plurals.getValue("e2a_delete_folders_permanent")
+        assertTrue(permanent.values.all { it.contains("natrvalo") })
+        assertTrue(plurals.getValue("e2a_delete_folders_to_bin").values.all { it.endsWith("pôjdu do Koša.") })
+    }
+
     // názvy v úvodzovkách musia byť presné texty menu a nastavení (show_hidden_items, temporarily_show_hidden)
     @Test fun hintsQuoteRealLabels() {
         val byName = all().filter { it.kind == "string" }.associate { it.name to it.texts.getValue("") }
@@ -108,6 +116,24 @@ class SlovakTextsTest {
             "deletion_confirmation" to "Naozaj chceš vymazať %s?",
             "are_you_sure_delete" to "Naozaj chceš vymazať túto položku?",
             "proceed_with_deletion" to "Naozaj chceš pokračovať vo vymazaní?",
+            // potvrdenie mazania podľa DeletePolicy (E2a): natrvalo vždy so slovom „natrvalo“
+            "e2a_delete_files_to_bin" to "Naozaj chceš presunúť %s do Koša?",
+            "e2a_delete_files_permanent_in_bin" to "Naozaj chceš natrvalo vymazať %s z Koša?",
+            "e2a_delete_files_permanent_bin_off" to
+                "Naozaj chceš natrvalo vymazať %s? Kôš je vypnutý, súbory sa už nebudú dať vrátiť.",
+            "e2a_delete_folder_to_bin" to "Fotky a videá priamo v priečinku „%s“ pôjdu do Koša.",
+            "e2a_delete_folder_permanent" to "Fotky a videá priamo v priečinku „%s“ sa vymažú natrvalo.",
+            "e2a_delete_locked_skipped" to "Zamknuté priečinky sa vynechajú.",
+            "e2a_delete_subfolders_stay" to "Podpriečinky ostanú.",
+            "e2a_delete_empty_folder" to "Prázdny priečinok sa potom vymaže.",
+            "e2a_delete_virtual_skipped" to "Kôš a Obľúbené sa pri hromadnom mazaní vynechajú.",
+            "e2a_clear_favorites_confirmation" to
+                "Zrušiť označenie Obľúbené pri všetkých fotkách a videách? Súbory ostanú na mieste.",
+            "empty_recycle_bin_confirmation" to "Naozaj chceš vysypať Kôš? Súbory sa stratia natrvalo.",
+            "e2a_delete_nothing_virtual" to "Kôš a Obľúbené sa hromadne nemažú. Vyber ich jednotlivo.",
+            "e2a_delete_nothing_locked" to "Zamknuté priečinky sa hromadne nemažú. Vyber ich jednotlivo.",
+            "e2a_delete_nothing_virtual_locked" to
+                "Kôš, Obľúbené a zamknuté priečinky sa hromadne nemažú. Vyber ich jednotlivo.",
             "sort_by" to "Zoradiť",
             "create_new_folder" to "Vytvoriť nový priečinok",
             "about" to "O aplikácii",

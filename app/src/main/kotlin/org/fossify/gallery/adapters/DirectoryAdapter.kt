@@ -68,7 +68,7 @@ import org.fossify.gallery.activities.MediaActivity
 import org.fossify.gallery.databinding.DirectoryItemGridRoundedCornersBinding
 import org.fossify.gallery.databinding.DirectoryItemGridSquareBinding
 import org.fossify.gallery.databinding.DirectoryItemListBinding
-import org.fossify.gallery.dialogs.ConfirmDeleteFolderDialog
+import org.fossify.gallery.dialogs.DeleteConfirmation
 import org.fossify.gallery.dialogs.ExcludeFolderDialog
 import org.fossify.gallery.dialogs.PickMediumDialog
 import org.fossify.gallery.extensions.addNoMedia
@@ -87,6 +87,7 @@ import org.fossify.gallery.extensions.removeNoMedia
 import org.fossify.gallery.extensions.showRecycleBinEmptyingDialog
 import org.fossify.gallery.extensions.tryCopyMoveFilesTo
 import org.fossify.gallery.helpers.DIRECTORY
+import org.fossify.gallery.helpers.DeletePolicy
 import org.fossify.gallery.helpers.FOLDER_MEDIA_CNT_BRACKETS
 import org.fossify.gallery.helpers.FOLDER_MEDIA_CNT_LINE
 import org.fossify.gallery.helpers.FOLDER_STYLE_ROUNDED_CORNERS
@@ -648,90 +649,81 @@ class DirectoryAdapter(
         }
     }
 
+    // heslo na mazanie (ak je zapnuté) → VŽDY potvrdenie podľa DeletePolicy → akcia (OD-12, D4, A6, A33);
+    // keď z výberu nič neostane (Kôš, Obľúbené, zamknuté pri hromadnom mazaní), len krátka hláška
     private fun askConfirmDelete() {
-        when {
-            config.isDeletePasswordProtectionOn -> activity.handleDeletePasswordProtection {
-                deleteFolders()
+        val decision = DeletePolicy.forFolders(
+            selection = getSelectedItems().map { it.toDeleteFolder() },
+            useRecycleBin = config.useRecycleBin,
+            deleteEmptyFolders = config.deleteEmptyFolders,
+        )
+        if (decision.action == DeletePolicy.Action.NOTHING) {
+            DeleteConfirmation.show(activity, decision) {}
+        } else if (config.isDeletePasswordProtectionOn) {
+            activity.handleDeletePasswordProtection {
+                confirmDeleteFolders(decision)
             }
-
-            config.skipDeleteConfirmation -> deleteFolders()
-            else -> {
-                val itemsCnt = selectedKeys.size
-                if (itemsCnt == 1 && getSelectedItems().first().isRecycleBin()) {
-                    ConfirmationDialog(
-                        activity,
-                        "",
-                        org.fossify.commons.R.string.empty_recycle_bin_confirmation,
-                        org.fossify.commons.R.string.yes,
-                        org.fossify.commons.R.string.no
-                    ) {
-                        deleteFolders()
-                    }
-                    return
-                }
-
-                val items = if (itemsCnt == 1) {
-                    val folder = getSelectedPaths().first().getFilenameFromPath()
-                    "„$folder“"
-                } else {
-                    resources.getQuantityString(org.fossify.commons.R.plurals.delete_items, itemsCnt, itemsCnt)
-                }
-
-                val fileDirItem = getFirstSelectedItem() ?: return
-                val baseString = if (!config.useRecycleBin || config.tempSkipRecycleBin || (isOneItemSelected() && fileDirItem.areFavorites())) {
-                    org.fossify.commons.R.string.deletion_confirmation
-                } else {
-                    org.fossify.commons.R.string.move_to_recycle_bin_confirmation
-                }
-
-                val question = String.format(resources.getString(baseString), items)
-                val warning = resources.getQuantityString(org.fossify.commons.R.plurals.delete_warning, itemsCnt, itemsCnt)
-                ConfirmDeleteFolderDialog(activity, question, warning) {
-                    deleteFolders()
-                }
-            }
+        } else {
+            confirmDeleteFolders(decision)
         }
     }
 
-    private fun deleteFolders() {
-        if (selectedKeys.isEmpty()) {
-            return
+    private fun confirmDeleteFolders(decision: DeletePolicy.Decision) {
+        DeleteConfirmation.show(activity, decision) {
+            deleteFolders(decision)
         }
+    }
 
-        val SAFPath = getFirstSelectedItemPath() ?: return
-        val selectedDirs = getSelectedItems()
-        activity.handleSAFDialog(SAFPath) {
+    private fun Directory.toDeleteFolder() = DeletePolicy.Folder(
+        path = path,
+        virtual = when {
+            isRecycleBin() -> DeletePolicy.Virtual.RECYCLE_BIN
+            areFavorites() -> DeletePolicy.Virtual.FAVORITES
+            else -> null
+        },
+        locked = config.isFolderProtected(path),
+        hasSubfolders = DeletePolicy.hasSubfolders(
+            config.groupDirectSubfolders, subfoldersCount, containsMediaFilesDirectly,
+        ),
+    )
+
+    // N1: vysypanie Koša a zrušenie Obľúbených len pri JEDNOM vybranom virtuálnom priečinku, nikdy spolu
+    // s presunom fotiek skutočných priečinkov do Koša
+    private fun deleteFolders(decision: DeletePolicy.Decision) {
+        when (decision.action) {
+            DeletePolicy.Action.EMPTY_BIN -> {
+                tryEmptyRecycleBin(false)
+                finishActMode()
+            }
+
+            DeletePolicy.Action.CLEAR_FAVORITES -> {
+                ensureBackgroundThread {
+                    activity.mediaDB.clearFavorites()
+                    activity.favoritesDB.clearFavorites()
+                    listener?.refreshItems()
+                }
+                finishActMode()
+            }
+
+            DeletePolicy.Action.TO_BIN, DeletePolicy.Action.PERMANENT -> deleteRealFolders(decision.folderPaths)
+            DeletePolicy.Action.NOTHING -> Unit
+        }
+    }
+
+    private fun deleteRealFolders(paths: List<String>) {
+        val safPath = paths.firstOrNull() ?: return
+        activity.handleSAFDialog(safPath) {
             if (!it) {
                 return@handleSAFDialog
             }
 
-            activity.handleSAFDialogSdk30(SAFPath) {
+            activity.handleSAFDialogSdk30(safPath) {
                 if (!it) {
                     return@handleSAFDialogSdk30
                 }
 
-                var foldersToDelete = ArrayList<File>(selectedKeys.size)
-                selectedDirs.forEach {
-                    if (it.areFavorites() || it.isRecycleBin()) {
-                        if (it.isRecycleBin()) {
-                            tryEmptyRecycleBin(false)
-                        } else {
-                            ensureBackgroundThread {
-                                activity.mediaDB.clearFavorites()
-                                activity.favoritesDB.clearFavorites()
-                                listener?.refreshItems()
-                            }
-                        }
-
-                        if (selectedKeys.size == 1) {
-                            finishActMode()
-                        }
-                    } else {
-                        foldersToDelete.add(File(it.path))
-                    }
-                }
-
-                handleLockedFolderOpeningForFolders(foldersToDelete.map { it.absolutePath }) {
+                // zamknutý priečinok: jediný si vypýta PIN, pri viacerých ich DeletePolicy už vynechala
+                handleLockedFolderOpeningForFolders(paths) {
                     listener?.deleteFolders(it.map { File(it) }.toMutableList() as ArrayList<File>)
                 }
             }

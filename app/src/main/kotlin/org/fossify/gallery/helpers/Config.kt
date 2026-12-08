@@ -94,13 +94,18 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean(SHOW_HIDDEN_MEDIA, false)
         set(showHiddenFolders) = prefs.edit().putBoolean(SHOW_HIDDEN_MEDIA, showHiddenFolders).apply()
 
+    // dočasné prepínače len v pamäti procesu (A10), uložené hodnoty TEMPORARILY_SHOW_* sa už nečítajú
     var temporarilyShowHidden: Boolean
-        get() = prefs.getBoolean(TEMPORARILY_SHOW_HIDDEN, false)
-        set(temporarilyShowHidden) = prefs.edit().putBoolean(TEMPORARILY_SHOW_HIDDEN, temporarilyShowHidden).apply()
+        get() = TemporaryToggles.showHidden
+        set(temporarilyShowHidden) {
+            TemporaryToggles.showHidden = temporarilyShowHidden
+        }
 
     var temporarilyShowExcluded: Boolean
-        get() = prefs.getBoolean(TEMPORARILY_SHOW_EXCLUDED, false)
-        set(temporarilyShowExcluded) = prefs.edit().putBoolean(TEMPORARILY_SHOW_EXCLUDED, temporarilyShowExcluded).apply()
+        get() = TemporaryToggles.showExcluded
+        set(temporarilyShowExcluded) {
+            TemporaryToggles.showExcluded = temporarilyShowExcluded
+        }
 
     var isThirdPartyIntent: Boolean
         get() = prefs.getBoolean(IS_THIRD_PARTY_INTENT, false)
@@ -415,13 +420,21 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getString(LAST_FILEPICKER_PATH, "")!!
         set(lastFilepickerPath) = prefs.edit().putString(LAST_FILEPICKER_PATH, lastFilepickerPath).apply()
 
+    // OD-12: „Nepýtať sa už v tomto spustení" a „Vynechať Kôš" zanikli – vždy false, nič sa neukladá
+    // (MainActivity ich ešte nuluje a číta; kľúče TEMP_SKIP_* ostávajú v Constants)
+    @Suppress("UNUSED_PARAMETER")
     var tempSkipDeleteConfirmation: Boolean
-        get() = prefs.getBoolean(TEMP_SKIP_DELETE_CONFIRMATION, false)
-        set(tempSkipDeleteConfirmation) = prefs.edit().putBoolean(TEMP_SKIP_DELETE_CONFIRMATION, tempSkipDeleteConfirmation).apply()
+        get() = false
+        set(tempSkipDeleteConfirmation) {
+            // zámerne nič: potvrdenie mazania je vždy
+        }
 
+    @Suppress("UNUSED_PARAMETER")
     var tempSkipRecycleBin: Boolean
-        get() = prefs.getBoolean(TEMP_SKIP_RECYCLE_BIN, false)
-        set(tempSkipRecycleBin) = prefs.edit().putBoolean(TEMP_SKIP_RECYCLE_BIN, tempSkipRecycleBin).apply()
+        get() = false
+        set(tempSkipRecycleBin) {
+            // zámerne nič: o Koši rozhoduje len useRecycleBin
+        }
 
     var wereFavoritesPinned: Boolean
         get() = prefs.getBoolean(WERE_FAVORITES_PINNED, false)
