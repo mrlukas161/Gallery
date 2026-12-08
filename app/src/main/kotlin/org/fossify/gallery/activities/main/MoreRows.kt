@@ -18,7 +18,7 @@ object MoreRows {
     /** Sekcia karty v poradí zhora; [title] = nadpis (null = bez nadpisu: riadok Nastavenia navrchu, A40). */
     enum class Section(val title: Int?) {
         TOP(null),
-        PROCESSING(R.string.e1a_more_processing),
+        PROCESSING(R.string.e1a_more_section_library),
         CLEANUP(R.string.e1a_more_section_cleanup),
         CONNECTIONS(R.string.e1a_more_section_connections),
         PHOTOGRAPHY(R.string.e1a_more_section_photography),

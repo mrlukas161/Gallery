@@ -32,8 +32,9 @@
     <string name="e1a_more_settings">Nastavenia</string>
     <string name="e1a_more_settings_sub">Vzhľad, správanie appky a spracovanie knižnice</string>
     <string name="e1a_more_processing">Spracovanie knižnice</string>
+    <string name="e1a_more_section_library">Knižnica</string>
     <string name="e1a_more_processing_detail">Rozpis podľa úloh</string>
-    <string name="e1a_more_processing_detail_sub">Koľko je hotové pri tvárach, texte, polohe a ďalších úlohách</string>
+    <string name="e1a_more_processing_detail_sub">Čo je hotové pri jednotlivých úlohách</string>
     <string name="e1a_more_processing_stop">Zastaviť spracovanie</string>
     <string name="e1a_more_processing_stop_sub">Zastaví všetko, čo práve beží</string>
     <string name="e1a_more_processing_stop_confirm">Zastaviť spracovanie knižnice? Čo je už spracované, ostane uložené. Zvyšok sa spracuje pri ďalšom spustení.</string>

@@ -94,23 +94,17 @@ class ScreenshotsTest(private val theme: String) {
         LibraryFixtures().install()
         shoot(Intent(app, MainActivity::class.java)) { activity ->
             settleLibrary()
-            val pages = listOf(
-                R.id.nav_photos to "01-hlavna-fotky",
-                R.id.nav_folders to "02-hlavna-priecinky",
-                R.id.nav_search to "03-hlavna-hladat",
-                R.id.nav_more to "04-hlavna-viac-1-vrch",
-            )
-            for ((id, name) in pages) {
-                activity.findViewById<View>(id).performClick()
-                settleLibrary()
-                save(activity, name)
-            }
+            // Priečinky sa fotia až PO ponuke ⋮ (05): pri prvom zobrazení má dlaždica čierny náhľad, po ponuke nie
+            page(activity, R.id.nav_photos, "01-hlavna-fotky")
+            menu(activity, R.id.nav_folders, "05-hlavna-menu-priecinky")
+            page(activity, R.id.nav_folders, "02-hlavna-priecinky")
+            page(activity, R.id.nav_search, "03-hlavna-hladat")
+            page(activity, R.id.nav_more, "04-hlavna-viac-1-vrch")
             val more = activity.findViewById<NestedScrollView>(R.id.page_more)
             more.fullScroll(View.FOCUS_DOWN)
             settle()
             save(activity, "04-hlavna-viac-2-koniec")
             menu(activity, R.id.nav_photos, "05-hlavna-menu-fotky")
-            menu(activity, R.id.nav_folders, "05-hlavna-menu-priecinky")
         }
     }
 
@@ -209,6 +203,12 @@ class ScreenshotsTest(private val theme: String) {
     }
 
     private fun save(activity: Activity, name: String) = ScreenCapture.save(activity, "$name-$theme")
+
+    private fun page(activity: Activity, tab: Int, name: String) {
+        activity.findViewById<View>(tab).performClick()
+        settleLibrary()
+        save(activity, name)
+    }
 
     private fun menu(activity: Activity, tab: Int, name: String) {
         activity.findViewById<View>(tab).performClick()

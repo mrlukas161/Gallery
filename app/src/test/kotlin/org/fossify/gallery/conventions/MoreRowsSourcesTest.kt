@@ -48,6 +48,28 @@ class MoreRowsSourcesTest {
         SourceTree.failIfAny("Viac: názov riadku v rozložení iný ako v tabuľke", violations)
     }
 
+    // nadpis sekcie a názov riadku nesmú byť ten istý text (dodatok V1: dvakrát „Spracovanie knižnice" pod sebou)
+    @Test
+    fun nadpisSekcieSaNerovnaNazvuRiadku() {
+        val titles = more.filter { it.attrs["android:id"]?.endsWith("_title") == true }
+            .associate { it.attrs["android:text"] to it.attrs["android:id"] }
+        val violations = more.filter { it.attrs["style"] == SECTION_STYLE }.mapNotNull { section ->
+            val text = section.attrs["android:text"]
+            titles[text]?.let { "${section.attrs["android:id"]} ($text) = názov riadku $it" }
+        }
+        SourceTree.failIfAny("Viac: nadpis sekcie má rovnaký text ako názov riadku", violations)
+    }
+
+    // popisy riadkov (id končí na _summary) majú mať miesto na dva riadky, nie orezanie na jeden (dodatok V2)
+    @Test
+    fun popisyRiadkovSaNeorezavajuNaJedenRiadok() {
+        val summaries = more.filter { it.attrs["android:id"]?.endsWith("_summary") == true }
+        assertEquals(Item.entries.size, summaries.size)
+        val violations = summaries.filter { it.attrs["android:maxLines"] == "1" }
+            .map { "${it.attrs["android:id"]} (riadok ${it.line}): maxLines=1" }
+        SourceTree.failIfAny("Viac: popis riadku orezaný na jeden riadok", violations)
+    }
+
     // meno textu podľa id: appka aj commons (nonTransitiveRClass – každý modul má vlastné R)
     private fun stringName(id: Int): String =
         listOf(org.fossify.gallery.R.string::class.java, org.fossify.commons.R.string::class.java)

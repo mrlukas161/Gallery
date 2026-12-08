@@ -50,7 +50,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_settings_sub" />
             </LinearLayout>
         </LinearLayout>
@@ -60,7 +60,7 @@
             style="@style/SettingsSectionLabelStyle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/e1a_more_processing" />
+            android:text="@string/e1a_more_section_library" />
 
         <!-- Spracovanie knižnice: živý stav (text dopĺňa kód); ťuk mimo behu = IndexStartFlow, inak rozpis -->
         <LinearLayout
@@ -140,7 +140,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_processing_detail_sub" />
             </LinearLayout>
         </LinearLayout>
@@ -182,7 +182,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_processing_stop_sub" />
             </LinearLayout>
         </LinearLayout>
@@ -280,7 +280,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_opens_in_settings" />
             </LinearLayout>
         </LinearLayout>
@@ -322,7 +322,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_pc_camera_sub" />
             </LinearLayout>
         </LinearLayout>
@@ -343,7 +343,7 @@
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:importantForAccessibility="no"
-                android:src="@drawable/ic_phone_vector" />
+                android:src="@drawable/ic_linked_phone_vector" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -364,7 +364,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_pairing_sub" />
             </LinearLayout>
         </LinearLayout>
@@ -406,7 +406,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_battery_sub" />
             </LinearLayout>
         </LinearLayout>
@@ -455,7 +455,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_sphere_sub" />
             </LinearLayout>
         </LinearLayout>
@@ -504,7 +504,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_opens_in_settings" />
             </LinearLayout>
         </LinearLayout>
@@ -545,7 +545,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_opens_in_settings" />
             </LinearLayout>
         </LinearLayout>
@@ -586,7 +586,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_opens_in_settings" />
             </LinearLayout>
         </LinearLayout>
@@ -627,7 +627,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_opens_in_settings" />
             </LinearLayout>
         </LinearLayout>
@@ -668,7 +668,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_opens_in_settings" />
             </LinearLayout>
         </LinearLayout>
@@ -709,7 +709,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_opens_in_settings" />
             </LinearLayout>
         </LinearLayout>
@@ -800,7 +800,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_whats_new_sub" />
             </LinearLayout>
         </LinearLayout>
@@ -842,7 +842,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_about_sub" />
             </LinearLayout>
         </LinearLayout>
@@ -884,7 +884,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:text="@string/e1a_more_fossify_apps_sub" />
             </LinearLayout>
         </LinearLayout>
