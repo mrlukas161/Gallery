@@ -6,6 +6,7 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Environment
+import android.os.Looper
 import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns
 import org.robolectric.Robolectric
@@ -13,6 +14,8 @@ import java.awt.Color
 import java.awt.image.BufferedImage
 import java.io.File
 import java.util.Calendar
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
 
 /**
@@ -112,6 +115,7 @@ class LibraryFixtures(private val withMemory: Boolean = true) {
  * Náhrada MediaStore v Robolectricu: na každý dopyt `content://media/…` vráti riadky [items] so stĺpcami, ktoré si
  * dopyt vypýtal (neznámy stĺpec = null). Výber (`selection`) ani zoradenie nerieši – appka si zoradí a odfiltruje
  * sama (PhotosGrid, Memories, MediaFetcher). `…/images/…` vráti len fotky, `…/video/…` len videá.
+ * Kým je zatvorená [gate], dopyty z vlákien na pozadí čakajú – test tak vidí obrazovku PRED dobehnutím výpočtu.
  */
 class FakeMediaStore : ContentProvider() {
 
@@ -123,6 +127,7 @@ class FakeMediaStore : ContentProvider() {
         uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?,
         sortOrder: String?,
     ): Cursor {
+        gate?.let { if (Looper.myLooper() != Looper.getMainLooper()) it.await(GATE_TIMEOUT_S, TimeUnit.SECONDS) }
         val columns = projection ?: ALL_COLUMNS
         val cursor = MatrixCursor(columns)
         val segments = uri.pathSegments
@@ -151,6 +156,12 @@ class FakeMediaStore : ContentProvider() {
     companion object {
         @Volatile
         var items: List<Item> = emptyList()
+
+        /** Zatvorená brána (CountDownLatch(1)) podrží dopyty z pozadia; test ju vždy otvorí (countDown) a zruší. */
+        @Volatile
+        var gate: CountDownLatch? = null
+
+        private const val GATE_TIMEOUT_S = 30L
 
         private const val MILLIS_PER_SECOND = 1000L
         private const val VIDEO_DURATION_MS = 4000L

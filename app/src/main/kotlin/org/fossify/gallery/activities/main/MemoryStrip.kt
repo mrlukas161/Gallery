@@ -58,6 +58,12 @@ class MemoryStrip(
         }
     }
 
+    /** Zmena viditeľnosti: spomienka zo starého stavu preč hneď; ukáže sa až nový výsledok. */
+    fun clear() {
+        state.memoryList = null
+        show(null)
+    }
+
     fun updateColors(textColor: Int) {
         page.photosMemoryIcon.applyColorFilter(textColor)
     }

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.helpers.ensureBackgroundThread
@@ -23,6 +24,7 @@ import org.fossify.gallery.helpers.SKIP_AUTHENTICATION
  * s výberom viacerých, potiahnutím nadol a štipnutím) a nad ňou pevný pás Spomienky ([MemoryStrip]).
  * Rešpektuje vylúčené, skryté (.nomedia) aj heslom zamknuté priečinky — tie sa v mriežke vôbec neobjavia.
  */
+@Suppress("TooManyFunctions") // životný cyklus karty (MainTabPage) + načítanie, zobrazenie a otvorenie fotky
 class PhotosTab(
     private val activity: SimpleActivity,
     private val page: PageRecentBinding,
@@ -64,6 +66,21 @@ class PhotosTab(
             photos.invalidate()
         }
         onShown(first = false)
+    }
+
+    // Zmena viditeľnosti: starý zoznam preč hneď (adaptér aj state.recentPaths – ten istý objekt číta prehliadač),
+    // bez prázdneho stavu a vety o strope; nový zoznam ukáže až showPhotos. Spomienka sa skryje tiež.
+    override fun onVisibilityLost() {
+        val adapter = page.recentGrid.adapter as? PhotoPathsAdapter
+        if (adapter != null) {
+            // prázdny zoznam ukončí aj výber viacerých
+            adapter.updateItems(ArrayList())
+        } else {
+            state.recentPaths.clear()
+        }
+        page.recentPlaceholder.beGone()
+        cap.clear()
+        memoryStrip.clear()
     }
 
     override fun onReselected() {

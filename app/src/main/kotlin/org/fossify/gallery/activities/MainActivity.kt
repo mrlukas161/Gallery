@@ -441,6 +441,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         mPages = pages
         // karta sa obnovuje len na hlavnom vlákne, aj keby udalosť prišla z vlákna na pozadí
         mState.onInvalidated = { runOnUiThread { refreshShownTab() } }
+        // zmena viditeľnosti: starý obsah zmizne hneď na všetkých kartách (aj mimo obrazovky)
+        mState.onVisibilityLost = { runOnUiThread { mPages.values.forEach { it.onVisibilityLost() } } }
 
         // po otočení tá istá karta, inak úvodná karta podľa Nastavení (predvolene Priečinky)
         val restored = MainTab.fromKey(savedInstanceState?.getString(STATE_TAB))
@@ -478,7 +480,16 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             refreshMenuItems()
         }
         updateSearchHint()
+        syncVisibility()
         mPages[tab]?.onShown(first = mShownTabs.add(tab))
+    }
+
+    // Zamknutie, vylúčenie, zahrnutie či skrytie priečinka mimo hlavnej obrazovky (Nastavenia, album, skrytie na
+    // Priečinkoch) nikto neohlási: podpis viditeľnosti sa porovná pri návrate a pri prepnutí karty. Vypnuté
+    // zobrazenie skrytých sa porovná tu tiež, nech starý obsah zmizne skôr, než susednú kartu vidno pri potiahnutí.
+    private fun syncVisibility() {
+        mState.syncVisibility(Visibility.signature(this))
+        mState.syncShowHidden(config.shouldShowHidden)
     }
 
     // udalosť držiaka stavu (zmena knižnice alebo viditeľnosti): karta na obrazovke sa obnoví hneď,
@@ -782,6 +793,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
         // nápoveda poľa podľa karty — po návrate z Nastavení so zmeneným nastavením sa onShown nevolá
         updateSearchHint()
+
+        // zmena viditeľnosti počas neprítomnosti (aktivita ešte nie je RESUMED – prepočet spustí onResume karty)
+        syncVisibility()
 
         // karta na obrazovke premietne zmeny počas neprítomnosti (nové fotky, skryté, stav spracovania);
         // pri výbere pre inú appku je jedinou kartou Priečinky

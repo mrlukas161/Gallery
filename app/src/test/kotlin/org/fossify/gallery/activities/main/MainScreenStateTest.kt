@@ -138,6 +138,88 @@ class MainScreenStateTest {
         assertFalse(state.photos.needsRefresh(NOW + 6, false))
     }
 
+    // brana069 krok 2 bod 1: podpis viditeľnosti (vylúčené, zahrnuté, zamknuté, .nomedia) pri návrate a prepnutí karty
+    @Test
+    fun podpisViditelnostiPrvyLenUlozi() {
+        var refreshed = 0
+        var lost = 0
+        val state = stamped().apply {
+            onInvalidated = { refreshed++ }
+            onVisibilityLost = { lost++ }
+        }
+        state.syncVisibility("A")
+        state.caches().forEach { assertFalse(it.invalidated) }
+        state.syncVisibility("A")
+        state.caches().forEach { assertFalse("rovnaký podpis zneplatnil cache", it.invalidated) }
+        assertEquals(0, refreshed)
+        assertEquals(0, lost)
+    }
+
+    @Test
+    fun inyPodpisZneplatniVsetkoAStaryObsahZmizne() {
+        var refreshed = 0
+        var lost = 0
+        val state = stamped().apply {
+            onInvalidated = { refreshed++ }
+            onVisibilityLost = { lost++ }
+        }
+        state.syncVisibility("A")
+        state.syncVisibility("B") // napr. v Nastaveniach pribudol vylúčený priečinok
+        state.caches().forEach { assertTrue(it.needsRefresh(NOW + 1, false)) }
+        assertEquals(1, refreshed)
+        assertEquals("starý obsah nezmizol", 1, lost)
+        // nový výpočet zneplatnenie zruší; ten istý podpis už nič nespraví
+        state.caches().forEach { it.stamp(NOW + 2, false) }
+        state.syncVisibility("B")
+        state.caches().forEach { assertFalse(it.invalidated) }
+        assertEquals(1, lost)
+    }
+
+    // podpis sa nedal zistiť (null) = neviem → vždy ako zmena (aj opakovane)
+    @Test
+    fun podpisNullJeVzdyZmena() {
+        var lost = 0
+        val state = stamped().apply { onVisibilityLost = { lost++ } }
+        state.syncVisibility("A")
+        state.syncVisibility(null)
+        state.caches().forEach { assertTrue(it.invalidated) }
+        state.caches().forEach { it.stamp(NOW + 1, false) }
+        state.syncVisibility(null)
+        state.caches().forEach { assertTrue("druhé null nezneplatnilo", it.invalidated) }
+        state.caches().forEach { it.stamp(NOW + 2, false) }
+        state.syncVisibility("A")
+        state.caches().forEach { assertTrue("podpis po null nezneplatnil", it.invalidated) }
+        assertEquals(3, lost)
+    }
+
+    // brana069 krok 2 bod 2: zmena viditeľnosti odstráni starý obsah hneď, zmena knižnice nie (žiadne bliknutie)
+    @Test
+    fun stratuViditelnostiOhlasiLenZmenaViditelnosti() {
+        var lost = 0
+        val state = stamped().apply { onVisibilityLost = { lost++ } }
+        state.libraryChanged()
+        assertEquals("zmena knižnice odstránila starý zoznam", 0, lost)
+        state.photos.invalidate() // vek cache, potiahnutie nadol
+        assertEquals(0, lost)
+        state.visibilityChanged()
+        assertEquals(1, lost)
+    }
+
+    @Test
+    fun vypnutieSkrytychStaryObsahOdstraniZapnutieNie() {
+        var lost = 0
+        val state = MainScreenState().apply { onVisibilityLost = { lost++ } }
+        state.syncShowHidden(false)
+        state.syncShowHidden(true) // zapnutie nič neskrýva
+        assertEquals(0, lost)
+        state.syncShowHidden(true)
+        assertEquals(0, lost)
+        state.syncShowHidden(false) // vypnutie: skryté fotky musia zmiznúť hneď
+        assertEquals(1, lost)
+        state.syncShowHidden(false)
+        assertEquals("opakované vypnuté nie je nová zmena", 1, lost)
+    }
+
     private companion object {
         const val NOW = 1_700_000_000_000L
     }

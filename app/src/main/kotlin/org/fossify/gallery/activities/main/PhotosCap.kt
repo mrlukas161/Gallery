@@ -2,6 +2,7 @@ package org.fossify.gallery.activities.main
 
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
+import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.PageRecentBinding
@@ -35,6 +36,12 @@ class PhotosCap(
             onCapReached()
         }
         page.recentGrid.post { update() }
+    }
+
+    /** Zoznam Fotiek je preč (zmena viditeľnosti): veta sa skryje, kým nepríde nový výsledok. */
+    fun clear() {
+        state.photosCapReached = false
+        page.recentCap.beGone()
     }
 
     fun update() {
