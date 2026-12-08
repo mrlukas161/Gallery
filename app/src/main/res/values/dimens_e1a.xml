@@ -5,4 +5,6 @@
     <dimen name="e1a_recent_cap_height">56dp</dimen>
     <!-- ikona na kartách Hľadať a v riadkoch Viac -->
     <dimen name="e1a_card_icon_size">28dp</dimen>
+    <!-- ikona čipu v riadku Zbierky na Priečinkoch -->
+    <dimen name="e1a_chip_icon_size">18dp</dimen>
 </resources>

@@ -69,9 +69,24 @@ class NavigationMapStaticTest {
     // riadok auditu → koľko riadkov tabuľky ho musí mať: r. 1 = pole na každej karte (Priečinky pri zapnutom
     // nastavení), r. 10/17/18 = riadok Viac aj ⋮ núdzového režimu, r. 25 = s indexom aj pred výpočtom, r. 38 =
     // Obľúbené aj Kôš v mriežke. Podľa dodatku e1a-1 zanikli r. 24, 31, 35, 52 a 53 (nahrádza ich iný vstup).
+    // Od E1a kroku 2 vedú r. 16, 28, 32, 50 a 51 z čipov Zbierok; A25 = čip Sféry.
     private val expectedRows: List<Pair<String, Int>> =
         listOf(2, 3, 4, 16, 19, 26, 27, 28, 29, 30, 32, 37, 43, 47, 48, 49, 50, 51).map { "r. $it" to 1 } +
-            listOf("r. 1" to 4, "r. 10" to 2, "r. 17" to 2, "r. 18" to 2, "r. 25" to 2, "r. 38" to 2, "X23" to 1)
+            listOf("r. 1" to 4, "r. 10" to 2, "r. 17" to 2, "r. 18" to 2, "r. 25" to 2, "r. 38" to 2, "X23" to 1) +
+            listOf("A25" to 1)
+
+    // po E1a kroku 2 nesmie byť žiadny vstup „dočasne“ bez miesta a Kôš, Dokumenty, Obľúbené a Špeciálne fotky
+    // vedú z riadku Zbierky (dodatok e1a-1, stĺpec „Po kroku 2 / 3“)
+    @Test
+    fun zbierkyVeduZCipov() {
+        val temporary = NavigationMap.rows.filter { "dočasne" in it.note || "dočasne" in it.label }
+            .map { "${it.audit} ${it.label}" }
+        assertTrue("dočasné vstupy: $temporary", temporary.isEmpty())
+        val fromChips = listOf("r. 16", "r. 28", "r. 32", "r. 50", "r. 51", "A25").filter { audit ->
+            NavigationMap.rows.none { it.audit == audit && it.trigger.screen == NavigationMap.Screen.COLLECTIONS_ROW }
+        }
+        assertTrue("nevedú z čipov Zbierok: $fromChips", fromChips.isEmpty())
+    }
 
     private fun problems(trigger: Trigger): List<String> {
         val code = MapSources.text(trigger.screen.handlerFile)

@@ -6,7 +6,8 @@ import org.fossify.gallery.R
 /**
  * Položky ⋮ a ikony hornej lišty podľa karty (e1a-1 bod 4). Ktoré skupiny položiek karta ponúka, určuje čistá
  * funkcia [groups] (unit test); podmienky jednotlivých položiek (napr. „Dočasne zobraziť skryté" len keď skryté
- * nie sú zobrazené) sú tie isté ako pred kartami a dosadí ich [apply].
+ * nie sú zobrazené) sú tie isté ako pred kartami a dosadí ich [apply]. „Otvoriť Kôš" v ⋮ už nie je – Kôš je
+ * priečinok v mriežke alebo čip v riadku Zbierky (E1a krok 2, A25).
  */
 object MainMenuRules {
 
@@ -29,9 +30,6 @@ object MainMenuRules {
         /** Odobrať predvolený priečinok */
         DEFAULT_FOLDER,
 
-        /** Otvoriť Kôš */
-        RECYCLE_BIN,
-
         /** Ďalšie aplikácie Fossify */
         MORE_APPS,
 
@@ -46,14 +44,13 @@ object MainMenuRules {
         val temporarilyShowExcluded: Boolean,
         val gridView: Boolean,
         val hasDefaultFolder: Boolean,
-        val recycleBinInMenu: Boolean,
         val moreApps: Boolean,
     )
 
     private val PHOTOS = setOf(Group.CAMERA, Group.SHOW_ALL, Group.TEMP_HIDDEN, Group.MORE_APPS)
     private val FOLDERS = setOf(
         Group.CAMERA, Group.SHOW_ALL, Group.FOLDER_TOOLS, Group.TEMP_HIDDEN, Group.TEMP_EXCLUDED,
-        Group.DEFAULT_FOLDER, Group.RECYCLE_BIN, Group.MORE_APPS,
+        Group.DEFAULT_FOLDER, Group.MORE_APPS,
     )
     private val OTHER = setOf(Group.MORE_APPS)
 
@@ -84,7 +81,6 @@ object MainMenuRules {
         listOf(R.id.sort, R.id.filter, R.id.change_view_type, R.id.create_new_folder).forEach { set(menu, it, tools) }
         set(menu, R.id.column_count, tools && conditions.gridView)
         set(menu, R.id.set_as_default_folder, Group.DEFAULT_FOLDER in groups && conditions.hasDefaultFolder)
-        set(menu, R.id.open_recycle_bin, Group.RECYCLE_BIN in groups && conditions.recycleBinInMenu)
         set(menu, R.id.more_apps_from_us, Group.MORE_APPS in groups && conditions.moreApps)
     }
 

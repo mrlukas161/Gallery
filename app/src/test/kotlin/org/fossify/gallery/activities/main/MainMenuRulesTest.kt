@@ -29,9 +29,9 @@ class MainMenuRulesTest {
     }
 
     @Test
-    fun vylucenePredvolenyAKosLenNaPriecinkoch() {
+    fun vylucenePredvolenyANastrojePriecinkovLenNaPriecinkoch() {
         MainTab.entries.filter { it != MainTab.FOLDERS }.forEach { tab ->
-            listOf(Group.TEMP_EXCLUDED, Group.DEFAULT_FOLDER, Group.RECYCLE_BIN, Group.FOLDER_TOOLS).forEach {
+            listOf(Group.TEMP_EXCLUDED, Group.DEFAULT_FOLDER, Group.FOLDER_TOOLS).forEach {
                 assertFalse("$tab: $it", it in groups(tab))
             }
         }

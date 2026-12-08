@@ -251,6 +251,19 @@ object FunctionMap {
             note = "viditeľné len pri nastavenom predvolenom priečinku"),
     )
 
+    // gestá hlavnej obrazovky bez novej obrazovky
+    private val gestures = listOf(
+        Row("r. 22", Screen.MAIN, "Potiahnutie na riadku Zbierky kartu neprepne (A2)",
+            Trigger.Static(
+                why = "gesto overuje dymový test CollectionsSmokeTest (ťahom cez Robolectric); tu len kľúčové miesto",
+                file = "views/CollectionsScrollView.kt",
+                needles = listOf("MotionEvent.ACTION_DOWN", "parent?.requestDisallowInterceptTouchEvent(true)"),
+                inFunction = "dispatchTouchEvent",
+            ),
+            emptyList(),
+            note = "mimo riadku potiahnutie medzi kartami funguje ďalej"),
+    )
+
     private val settingsIndexing = listOf(
         Row("S1a", Screen.SETTINGS, "Spracovanie knižnice – chýba len model", Trigger.Click(INDEX_OVERVIEW),
             listOf(Effect.Indexing(IndexingService.TASK_CLIP)),
@@ -356,5 +369,5 @@ object FunctionMap {
             listOf(Effect.Screen(Intent.ACTION_GET_CONTENT))),
     )
 
-    val rows: List<Row> = processing + mainMenu + settingsIndexing + settingsTools
+    val rows: List<Row> = processing + mainMenu + gestures + settingsIndexing + settingsTools
 }

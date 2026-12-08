@@ -17,6 +17,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.viewpager.widget.ViewPager
+import org.fossify.gallery.activities.main.CollectionsRow
+import org.fossify.gallery.activities.main.CollectionsRules
 import org.fossify.gallery.activities.main.FoldersTab
 import org.fossify.gallery.activities.main.MainMenuRules
 import org.fossify.gallery.activities.main.MainScreenRules
@@ -134,7 +136,6 @@ import org.fossify.gallery.extensions.launchSettings
 import org.fossify.gallery.extensions.mediaDB
 import org.fossify.gallery.extensions.movePathsInRecycleBin
 import org.fossify.gallery.extensions.movePinnedDirectoriesToFront
-import org.fossify.gallery.extensions.openRecycleBin
 import org.fossify.gallery.extensions.removeInvalidDBDirectories
 import org.fossify.gallery.extensions.storeDirectoryItems
 import org.fossify.gallery.extensions.tryDeleteFileDirItem
@@ -165,6 +166,7 @@ import org.fossify.gallery.helpers.TYPE_IMAGES
 import org.fossify.gallery.helpers.TYPE_RAWS
 import org.fossify.gallery.helpers.TYPE_SVGS
 import org.fossify.gallery.helpers.TYPE_VIDEOS
+import org.fossify.gallery.helpers.Visibility
 import org.fossify.gallery.helpers.getDefaultFileFilter
 import org.fossify.gallery.helpers.getPermissionToRequest
 import org.fossify.gallery.helpers.getPermissionsToRequest
@@ -231,8 +233,15 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     // štyri karty dole (Fotky · Priečinky · Hľadať · Viac) a ich zdieľaný stav (cache, brzdy, režimy)
     private val mState = MainScreenState()
     private val mFoldersTab by lazy {
-        FoldersTab(binding.directoriesHolder, binding.directoriesGrid, binding.mainMenu) { getRecyclerAdapter() }
+        FoldersTab(
+            binding.directoriesHolder, binding.directoriesGrid, binding.mainMenu,
+            { getRecyclerAdapter() },
+            mCollections,
+        )
     }
+
+    // riadok Zbierky nad mriežkou Priečinkov (E1a krok 2); Obľúbené a Sféry sa otvárajú ako ťuk na priečinok
+    private val mCollections by lazy { CollectionsRow(this, binding) { itemClicked(it) } }
     private var mPages: Map<MainTab, MainTabPage> = emptyMap()
     private var mShownTab: MainTab? = null
     private val mShownTabs = HashSet<MainTab>()
@@ -304,6 +313,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         setupOptionsMenu()
         refreshMenuItems()
         setupTabsNotice()
+        // riadok Zbierky je súčasť Priečinkov – funguje aj v núdzovom režime (Kôš už v ⋮ nie je)
+        mCollections.bind()
+        updateCollectionsRow()
 
         setupEdgeToEdge(padBottomImeAndSystem = paddedScrollViews())
         try {
@@ -419,8 +431,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         val pages = mapOf(
             MainTab.PHOTOS to PhotosTab(this, binding.pageRecent, mState) { applyPhotosCapPadding() },
             MainTab.FOLDERS to mFoldersTab,
-            // Obľúbené sú virtuálny priečinok — otvoria sa ako bežný album (A36)
-            MainTab.SEARCH to SearchTab(this, binding.pageSearch, mState) { itemClicked(FAVORITES) },
+            MainTab.SEARCH to SearchTab(this, binding.pageSearch, mState),
             MainTab.MORE to MoreTab(this, binding.pageMore, mState),
         )
         pages.values.forEach { it.bind() }
@@ -595,6 +606,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 page.updateColors(textColor, cardColor)
             }
 
+            mCollections.updateColors(textColor, cardColor)
             updateTextColors(binding.mainTabsNotice)
             binding.mainTabsNotice.setBackgroundColor(cardColor)
             binding.mainTabsNoticeOk.setTextColor(getProperPrimaryColor())
@@ -969,7 +981,6 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         temporarilyShowExcluded = config.temporarilyShowExcluded,
         gridView = config.viewTypeFolders == VIEW_TYPE_GRID,
         hasDefaultFolder = config.defaultFolder.isNotEmpty(),
-        recycleBinInMenu = config.useRecycleBin && !config.showRecycleBinAtFolders,
         moreApps = !resources.getBoolean(org.fossify.commons.R.bool.hide_google_relations),
     )
 
@@ -993,7 +1004,10 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             ) {
                 launchSearchActivity()
             }
+            // otvorený filter priečinkov skryje riadok Zbierky (pri otváraní Hľadania ostáva, nebliká)
+            updateCollectionsRow()
         }
+        binding.mainMenu.onSearchClosedListener = { updateCollectionsRow() }
 
         binding.mainMenu.onSearchTextChangedListener = { text ->
             setupAdapter(mDirsIgnoringSearch, text)
@@ -1017,7 +1031,6 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 R.id.temporarily_show_excluded -> tryToggleTemporarilyShowExcluded()
                 R.id.stop_showing_excluded -> tryToggleTemporarilyShowExcluded()
                 R.id.create_new_folder -> createNewFolder()
-                R.id.open_recycle_bin -> openRecycleBin()
                 R.id.column_count -> changeColumnCount()
                 R.id.set_as_default_folder -> setAsDefaultFolder()
                 R.id.more_apps_from_us -> launchMoreAppsFromUsIntent()
@@ -1353,8 +1366,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             setupListLayoutManager()
         }
 
+        // mriežka je pod riadkom Zbierky (skrytý riadok RelativeLayout preskočí a ostane pod odkazom nad ním)
         (binding.directoriesRefreshLayout.layoutParams as RelativeLayout.LayoutParams)
-            .addRule(RelativeLayout.BELOW, R.id.directories_switch_searching)
+            .addRule(RelativeLayout.BELOW, R.id.collections_row)
     }
 
     private fun setupGridLayoutManager() {
@@ -1922,6 +1936,29 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         }
 
         mDirs = dirs.clone() as ArrayList<Directory>
+        // čipy Obľúbené, Sféry a Kôš z plochého zoznamu tohto dokončeného behu (na pozadí – zámok číta nastavenia)
+        val collections = loadedCollections(dirs)
+        runOnUiThread { mCollections.showLoaded(collections) }
+    }
+
+    private fun loadedCollections(dirs: List<Directory>): CollectionsRules.Loaded = CollectionsRules.loaded(
+        folders = dirs.map { CollectionsRules.Folder(it.path, it.mediaCnt) },
+        spherePath = CollectionsRow.spherePath(),
+        isFileLocked = { path -> Visibility(this).isLocked(path) },
+    )
+
+    // riadok Zbierky: skrytý pri výbere pre inú appku, pri poli, ktoré naozaj filtruje priečinky, a v podpriečinku
+    private fun collectionsRowVisible(): Boolean {
+        val page = mPages[mShownTab ?: MainTab.FOLDERS] ?: mFoldersTab
+        val filtering = binding.mainMenu.isSearchOpen &&
+            page.searchMode(config.searchAllFilesByDefault, mIsThirdPartyIntent) == MainScreenRules.TopSearch.FILTER
+        return CollectionsRules.rowVisible(
+            mIsThirdPartyIntent, filtering, config.groupDirectSubfolders, mCurrentPathPrefix,
+        )
+    }
+
+    private fun updateCollectionsRow() {
+        mCollections.setRowVisible(collectionsRowVisible())
     }
 
     private fun setAsDefaultFolder() {
@@ -2000,6 +2037,11 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             allDirs = mDirs,
             currentPathPrefix = mCurrentPathPrefix
         ).clone() as ArrayList<Directory>
+
+        // riadok Zbierky pri každom zobrazení zoznamu – aj vstup do podpriečinka a Späť z neho (tie gotDirectories
+        // nevolajú); setupAdapter beží aj na pozadí
+        val collectionsVisible = collectionsRowVisible()
+        runOnUiThread { mCollections.setRowVisible(collectionsVisible) }
 
         if (currAdapter == null || forceRecreate) {
             mDirsIgnoringSearch = dirs

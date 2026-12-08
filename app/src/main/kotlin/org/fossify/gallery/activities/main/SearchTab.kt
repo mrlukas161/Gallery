@@ -13,18 +13,16 @@ import org.fossify.gallery.faces.FaceVisibility
 import org.fossify.gallery.helpers.Destinations
 
 /**
- * Karta Hľadať: z bývalého Preskúmať karty Ľudia a Miesta; do kroku 2 dočasne aj Dokumenty, Špeciálne fotky
- * a Obľúbené (A36: ťuk = virtuálny priečinok ako dlaždica bývalého Domova, [openFavorites]).
+ * Karta Hľadať: z bývalého Preskúmať karty Ľudia a Miesta. Dokumenty, Špeciálne fotky a Obľúbené sú od E1a
+ * kroku 2 čipy v riadku Zbierky na Priečinkoch.
  *
- * Číslo má len karta Ľudia a len cez FaceVisibility (pravidlo 2, A16) – Miesta a Dokumenty sa počítajú mimo
- * spoločného filtra viditeľnosti a počet Špeciálnych fotiek sa filtruje len v čase skenu (A31), preto sú bez
- * čísla. Počet sa počíta len v [onShown] s brzdou (nie v [bind], B9).
+ * Číslo má len karta Ľudia a len cez FaceVisibility (pravidlo 2, A16) – Miesta sa počítajú mimo spoločného
+ * filtra viditeľnosti, preto sú bez čísla. Počet sa počíta len v [onShown] s brzdou (nie v [bind], B9).
  */
 class SearchTab(
     private val activity: SimpleActivity,
     private val page: PageSearchBinding,
     private val state: MainScreenState,
-    private val openFavorites: () -> Unit,
 ) : MainTabPage {
     override val tab = MainTab.SEARCH
     override val root: View get() = page.root
@@ -32,9 +30,6 @@ class SearchTab(
     override fun bind() {
         page.searchPeople.setOnClickListener { activity.startActivity(Destinations.people(activity)) }
         page.searchPlaces.setOnClickListener { activity.startActivity(Destinations.places(activity)) }
-        page.searchDocs.setOnClickListener { activity.startActivity(Destinations.docs(activity)) }
-        page.searchSpecial.setOnClickListener { activity.startActivity(Destinations.special(activity)) }
-        page.searchFavorites.setOnClickListener { openFavorites() }
     }
 
     override fun onShown(first: Boolean) {
@@ -80,12 +75,8 @@ class SearchTab(
     }
 
     override fun updateColors(textColor: Int, cardColor: Int) {
-        listOf(page.searchPeople, page.searchPlaces, page.searchDocs, page.searchSpecial, page.searchFavorites)
-            .forEach { it.setCardBackgroundColor(cardColor) }
-        listOf(
-            page.searchPeopleIcon, page.searchPlacesIcon, page.searchDocsIcon, page.searchSpecialIcon,
-            page.searchFavoritesIcon,
-        ).forEach { it.applyColorFilter(textColor) }
+        listOf(page.searchPeople, page.searchPlaces).forEach { it.setCardBackgroundColor(cardColor) }
+        listOf(page.searchPeopleIcon, page.searchPlacesIcon).forEach { it.applyColorFilter(textColor) }
     }
 
     override fun paddedScrollViews(): List<ViewGroup> = listOf(page.root)

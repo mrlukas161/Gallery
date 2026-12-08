@@ -9,21 +9,26 @@ import org.fossify.gallery.adapters.DirectoryAdapter
 /**
  * Karta Priečinky – tenký obal nad dnešným kódom priečinkov v MainActivity (OD-1, kód sa nepresúva). Načítanie
  * priečinkov, predvolený priečinok a „Zobraziť obsah všetkých priečinkov" rieši MainActivity v onResume
- * (`tryLoadGallery`) na každej karte ako doteraz. Pri výbere pre inú appku je to jediná karta.
+ * (`tryLoadGallery`) na každej karte ako doteraz. Pri výbere pre inú appku je to jediná karta. Nad mriežkou je
+ * riadok Zbierky ([CollectionsRow], E1a krok 2).
  */
 class FoldersTab(
     override val root: View,
     private val grid: MyRecyclerView,
     private val searchMenu: MySearchMenu,
     private val adapter: () -> DirectoryAdapter?,
+    private val collections: CollectionsRow,
 ) : MainTabPage {
     override val tab = MainTab.FOLDERS
 
     // poslucháčov priečinkov nastavuje MainActivity (kód priečinkov ostáva tam)
     override fun bind() = Unit
 
-    // priečinky načítava MainActivity v onResume (tryLoadGallery) na každej karte
-    override fun onShown(first: Boolean) = Unit
+    // priečinky načítava MainActivity v onResume (tryLoadGallery) na každej karte; riadok Zbierky premietne
+    // posledný stav z dokončeného načítania (nič nové sa kvôli nemu nepočíta)
+    override fun onShown(first: Boolean) {
+        collections.refresh()
+    }
 
     // odchod z karty ukončí výber viacerých a zavrie otvorený filter priečinkov (B4a)
     override fun onHidden() {

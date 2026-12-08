@@ -12,6 +12,7 @@ import org.fossify.commons.views.MySearchMenu
 import org.fossify.gallery.R
 import org.fossify.gallery.activities.MainActivity
 import org.fossify.gallery.activities.MediaActivity
+import org.fossify.gallery.activities.main.CollectionsRow
 import org.fossify.gallery.activities.main.MainTab
 import org.fossify.gallery.activities.main.navId
 import org.fossify.gallery.extensions.config
@@ -76,6 +77,7 @@ class NavigationMapTest {
             println("DYM nav ${row.audit}: len statická kontrola (NavigationMapStaticTest) – ${trigger.why}")
             return null
         }
+        row.prepare(app, fixtures)
         val started = when (trigger) {
             is Trigger.MediaMenu -> fireInShowAll(trigger.id)
             else -> fireOnMain(trigger)
@@ -221,6 +223,7 @@ class NavigationMapTest {
             when (value) {
                 NavigationMap.FIXTURE_DIR -> fixtures.dir.absolutePath
                 NavigationMap.FIXTURE_PHOTO -> fixtures.photo.absolutePath
+                NavigationMap.FIXTURE_SPHERE_DIR -> CollectionsRow.spherePath()
                 else -> value
             }
         },
