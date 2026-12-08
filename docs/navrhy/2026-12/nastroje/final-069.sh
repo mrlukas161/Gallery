@@ -22,7 +22,7 @@ step unit :app:testFossDebugUnitTest --rerun; count testFossDebugUnitTest unit
 step ui :app:testFossDebugUnitTest -Pui --tests 'org.fossify.gallery.ui.*'; count testFossDebugUnitTest ui
 step ui-ostra :app:testFossReleaseUnitTest -Pui -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false --tests 'org.fossify.gallery.ui.*'; count testFossReleaseUnitTest ui-ostra
 step sphere :spherecore:test
-python3 - "$R/spherecore/build/test-results/test" >> "$OUT" 2>&1 <<'PY'
+python3 - "$R/app/spherecore/build/test-results/test" >> "$OUT" 2>&1 <<'PY'
 import glob, sys, xml.etree.ElementTree as ET
 t = f = 0
 for p in glob.glob(sys.argv[1] + "/*.xml"):
