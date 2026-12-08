@@ -5,7 +5,7 @@
     <string name="c4_search_failed">Hľadanie zlyhalo</string>
     <string name="c4_home_cleanup_failed">Prehľad sa nepodarilo spočítať</string>
     <string name="c4_home_status_failed">Stav spracovania sa nepodarilo načítať</string>
-    <string name="c4_recent_failed">Posledné fotky sa nepodarilo načítať</string>
+    <string name="c4_recent_failed">Fotky sa nepodarilo načítať</string>
     <string name="c4_photo_grid_empty">V tejto mriežke už nie sú žiadne fotky</string>
     <string name="c4_docs_load_failed">Dokumenty sa nepodarilo načítať</string>
     <string name="c4_special_scan_failed">Hľadanie špeciálnych fotiek zlyhalo</string>
