@@ -614,3 +614,11 @@ vedúci – nižšie je konečný stav. Znenia nových rozhodnutí A38–A41 sú
   0 nezapracovaných), dve nezávislé kontroly (6 medzier, z toho 2 vecné opravy overené v kóde: význam
   `subfoldersCount` a vynechávanie zamknutých len pri viacerých priečinkoch), doladenie, kontrola doladenia
   (1 medzera) a druhé doladenie. Vedúci potom prečítal všetkých osem súborov a doplnil tri body vyššie.
+
+### L (doplnok 8. 12., po kroku 1 línie E2a): automatické albumy
+
+Dlaždice automatických albumov (Videá, GIFy, RAW; predvolene vypnuté) sú virtuálne. Krok 1 ich poslal do pravidla
+mazania ako skutočný priečinok: potvrdenie o mazaní priečinka, po ktorom sa nič nestane. Rozhodnutie: automatický
+album sa nikdy nemaže a nikdy nemá potvrdenie; sám vybraný → krátka hláška „Automatické albumy sa nedajú zmazať.
+Fotky zmaž priamo v albume."; v zmiešanom výbere sa vynechá. Tri hlášky pre Kôš, Obľúbené a zamknuté sa nemenia.
+Zapísané ako bod 7 zadania `e2a-3.md`.

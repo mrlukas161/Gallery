@@ -10,3 +10,25 @@
 - Popisy tlačidiel potvrdenia („Do Koša", „Vymazať natrvalo", „Vysypať Kôš", Áno/Nie pri Obľúbených) zvolil
   programátor – pozrieť na snímkach.
 - Kto mal zapnuté „Stále preskočiť potvrdenie", uvidí potvrdenie znova (zámer OD-12) – patrí do zoznamu zmien.
+
+## Známe veci mimo 0.69.0 (do poznámky pre bránu, aby ich nehlásila ako regresiu)
+
+Tieto medzery existujú už v 0.67.4 aj 0.68.0 a majú vlastnú líniu. Brána ich má hlásiť len vtedy, keď ich 0.69.0
+**zhoršila** (nový povrch, ktorý ukáže viac ako doteraz).
+
+- **Zamknutý priečinok nechráni podpriečinky** v zdedených častiach (mriežka Priečinkov, otvorenie albumu a fotky,
+  widget, skratky, výber pre inú appku, výber priečinka z knižnice). Línia „zámok", rozhodnutia v
+  `diag/zamok-podpriecinky/rozhodnutia-veduceho.md`. Nové karty musia brať zoznamy cez `Visibility`.
+- **Päť úloh spracovania tvárí** číta aj zamknuté súbory (samostatná línia po „zámku").
+- **`skip_authentication` z cudzej appky** (krok 3 línie „zámok").
+- **Premenovanie** zamknutého priečinka alebo jeho nadradeného priečinka zámok stratí (krok 2 línie „zámok").
+
+## Zoznam vedúceho po 0.69.0 (doplnené 8. 12.)
+
+- Línia „zámok" (4 kroky) a po nej tváre. Zadania až nad stromom so zlúčenými E1a + E2a
+  (`workflows/zadania-zamok.js`, args `{tree, treeDesc, base}`).
+- Línia H2 (SigLIP 2): jadro na vetve `h2-siglip2` už teraz, UI (H2-8) po 0.69.0, súbory (H2-0) po súhlase Lukáša.
+- Línia „heslo-mazanie": texty `fingerprint_setup_successfully` a `protection_setup_successfully` radia
+  „preinštaluj appku". Doplniť, že mená osôb vráti záloha v `Documents/Galeria+/zalohy`, alebo radu zmeniť.
+- Otázky na Lukáša (nie sú blokujúce): má on alebo manželka zamknutý priečinok a pamätajú si zámok; chce cestu
+  „zabudnutý zámok" cez zámok obrazovky telefónu.
