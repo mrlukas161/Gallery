@@ -3,8 +3,13 @@
 # Použitie: persist.sh "správa commitu"
 T="$(cd "$(dirname "$0")" && pwd)"; SP="$(dirname "$T")"; P="$SP/plan-wt"; D="$P/docs/navrhy/2026-12"
 mkdir -p "$D/nastroje" "$D/zlucenie" "$D/vysledok" "$D/zadania" "$D/zadania69" "$D/overenie" "$D/audit-069"
+mkdir -p "$D/zadania69/kritika" "$D/siglip2"
 cp "$SP"/zadania/*.md "$SP"/zadania/*.json "$D/zadania/" 2>/dev/null
 cp "$SP"/zadania69/*.md "$D/zadania69/" 2>/dev/null
+cp "$SP"/zadania69/kritika/*.md "$D/zadania69/kritika/" 2>/dev/null
+# príprava SigLIP 2: správy prieskumu (<kľúč>/sprava.md → <kľúč>.md), návrh a oponentúra
+for f in "$SP"/diag/siglip2/*/sprava.md; do [ -f "$f" ] && cp "$f" "$D/siglip2/$(basename "$(dirname "$f")").md"; done
+cp "$SP"/diag/siglip2/*.md "$D/siglip2/" 2>/dev/null
 cp "$SP"/merge/*.md "$SP"/merge/*.txt "$SP"/merge/*.html "$D/zlucenie/" 2>/dev/null
 cp "$SP"/vysledok/galeria-068.html "$D/vysledok/" 2>/dev/null
 cp "$SP"/workflows/*.js "$SP"/workflows/*.json "$D/nastroje/" 2>/dev/null
@@ -14,7 +19,7 @@ for f in "$SP"/tools/gate-*.out "$SP"/tools/ci17-*-fin*.out; do
 done
 cp "$SP"/diag/ui-069/*.md "$D/audit-069/" 2>/dev/null
 # cesty tohto kontajnera nahradiť značkami (podklady sú vo verejnom repozitári a majú byť čitateľné aj inde)
-find "$D/nastroje" "$D/zlucenie" "$D/vysledok" "$D/zadania" "$D/zadania69" "$D/overenie" "$D/audit-069" -type f \
+find "$D/nastroje" "$D/zlucenie" "$D/vysledok" "$D/zadania" "$D/zadania69" "$D/overenie" "$D/audit-069" "$D/siglip2" -type f \
   \( -name '*.md' -o -name '*.json' -o -name '*.js' -o -name '*.sh' -o -name '*.py' -o -name '*.txt' -o -name '*.out' -o -name '*.html' \) -print0 |
   xargs -0 sed -i -E -e "s#$SP#<scratchpad>#g" \
     -e 's#/tmp/claude-0/-home-user-gallery/[0-9a-f-]{36}#<session-tmp>#g' \

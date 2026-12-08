@@ -1,0 +1,1 @@
+Postupne som prešiel e2a-1, e2a-2, e2a-3, e1a-1 (body 1–13, testy, dodatok), e1a-2, e1a-3 a e0-1 (tvrdenia o kóde). SPOLOCNE.md a oddiel rozhodnutí po audite (A1–A30, N1) som čítal celé. Z auditu som cielene čítal audit-3-plan (tabuľka tempSkip). Ostatné časti auditu som nečítal celé, tvrdenia som overoval priamo v kóde.
