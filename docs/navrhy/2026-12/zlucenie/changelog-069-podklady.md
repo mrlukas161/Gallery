@@ -64,7 +64,7 @@ zjednotia a anglické sa preložia.
 - „Vymazať cache“ sa pred vymazaním opýta.
 - Pri Serveri pre PC je riadok „Kopírovať adresu“, keď server beží.
 - V režime „Zobraziť obsah všetkých priečinkov“ má ⋮ albumu položku „Dočasne zobraziť vylúčené“.
-- Zjednotené názvy: Miesta, Prepojený telefón, Hľadať, Hľadať v celej knižnici, Server pre PC, hľadanie predmetov a Galéria+; filtre hovoria, čo filtrujú (Druh dokumentu, Druh fotky, Čo ukázať na mape).
+- Zjednotené názvy: Miesta, Prepojený telefón, Hľadať, Hľadať v knižnici (po A43; pôvodne „v celej knižnici“), Server pre PC, hľadanie predmetov a Galéria+; filtre hovoria, čo filtrujú (Druh dokumentu, Druh fotky, Čo ukázať na mape).
 - Mapa sa vždy volá Miesta; že ukazuje len výsledky hľadania alebo má zapnutý filter, povie text na jej spodku.
 - Sféra má šípku späť ako ostatné obrazovky.
 - Lišta „Späť“ po akcii v Podobných a duplikátoch ostane všade 10 sekúnd.

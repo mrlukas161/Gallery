@@ -64,7 +64,7 @@ Kód, ktorý tento krok mení alebo volá:
 2. **Čistá logika** – `K/faces/RelinkPlanner.kt` (zmluva 5.2 + O3):
    - `enum class MoveOrigin { RENAME, FOLDER_RENAME, MOVE }` a
      `data class MovedFile(val old: String, val new: String, val origin: MoveOrigin, val sizeBefore: Long? = null)`.
-     Pôvod páru je podľa O3 súčasťou vstupu (zmluva ho ešte nemá – odchýlka, pozri výsledok).
+     Pôvod páru je podľa O3 súčasťou vstupu (zmluva 5.2 po kontrole zadaní).
    - `data class MoveFacts(oldExists, newIsFile, newLength, oldHasFaces, keySize: Long?)` podľa zmluvy.
    - `fun acceptKnownMove(move: MovedFile, facts: MoveFacts): Boolean` – `true` len keď platí všetko:
      `old != new`, `!oldExists`, `newIsFile`, `oldHasFaces`, a veľkosť:

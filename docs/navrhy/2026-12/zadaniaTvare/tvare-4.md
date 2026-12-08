@@ -168,6 +168,13 @@ sa v nej nezmení ani po zamknutí. Preto obnova rozsahu = NOVÁ inštancia, nie
      Hlásenie po slovensky (súbor:riadok).
    - Ak nová súkromná funkcia z bodu 2 vstúpi do inventára (volá `refreshPhoto`), nemá vlastný záznam – súdi sa
      podľa volajúcich (zmluva 3.4). Nová nesúkromná funkcia s čítaním nesmie vzniknúť.
+   - `DONE_STEPS` doplň o `4` (zmluva 3.6 bod 17).
+   - Stráž poradia v `FaceIndexer.maybeRepairUnembedded` (nad zmluvu; `RELIABLE` stráži len to, že sa
+     `.reliable` číta): v tele bez komentárov je `!<id>.reliable) return` PRED prvým `KEY_REPAIR_AT` aj pred
+     `repairUnembedded(`. Samotest: verzia, ktorá `reliable` číta až po zápise času alebo bez `return` →
+     hlásenie; správna verzia → nič. Funkcia je súkromná a beží len z `FaceIndexer.index` s modelmi, preto ju
+     stráži statická kontrola a čistý `repairPick` (nespoľahlivý rozsah = `allows` vždy `false` → prázdna
+     práca), nie Robolectric.
 
 ## Čo NEMENIŤ
 - `IndexScope`, `Visibility`, `VisibilityRules` (rozsah = zamknuté a vylúčené, skryté patria do rozsahu – M9).
@@ -222,8 +229,15 @@ testoch skladaj z `helpers/VisibilityRules` (zamknutý `/s/A`, fotka v podprieč
   „chýba" (súbor existuje): ostane vo fronte, alebo z nej vypadne len po úspešnom spracovaní (falošný JPEG sa
   nedekóduje, takže ostane). Ak Robolectric pri `ensureIdsAboveReferences` alebo modeloch spadne, napíš to do
   `not_verified` a túto časť nechaj len ako čistý test `queueWork`.
-- Voliteľne, ak to obal kontextu z `T/ui/ScopeReliableTest.kt` dovolí: `RefreshFaces.run` s nečitateľnými
-  nastaveniami → `onError` s textom `tz_scope_unreadable`, `onDone` sa nezavolá. Inak `not_verified`.
+- POVINNE (R3 bod 1, oddiel 5 „nespoľahlivý rozsah → žiadny zápis hotovo"): `RefreshFaces.run(unreadableScope(
+  app), …)` (pomocník z kroku 1, `T/ui/ScopeTestContexts.kt`; hádže len pre súbor nastavení `Visibility`) →
+  `onError` s textom `tz_scope_unreadable` práve raz, `onDone` sa nezavolá, `RefreshFaces.isRunning == false`
+  po skončení, `faces` aj `indexed_photos` bez zmeny (vložená tvár ostane s tým istým rámčekom). Čakanie cez
+  `CountDownLatch` na `onError`. Ak `run` v Robolectric spadne skôr (napr. `FaceEmbedVersion.isPending`), oprav
+  obal, nie test; ak to nejde ani po úprave obalu, napíš presný dôvod do výsledku ako nesplnený bod (nie len do
+  `not_verified`) – vedúci rozhodne.
+- `repairPick` s `allows = { false }` → prázdny zoznam a `max` sa nevyčerpá (čistý test v `ScopeWorkTest`;
+  stráži nespoľahlivý rozsah dennej opravy spolu so statickou strážou poradia z bodu 6).
 
 Testy z rozhodnutí, oddiel 5, ktoré tento krok pokrýva: časť „otočenie fotky v zámku po PIN-e" (fronta drží
 cestu, po premenovaní ide za fotkou). Rámčeky a kľúč stráži krok 2. Ostatné scenáre patria krokom 2, 3, 5–7.

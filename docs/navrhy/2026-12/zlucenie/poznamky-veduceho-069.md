@@ -94,3 +94,24 @@ Snímky `diag/snimky/069/krok2/01…05` (411 × 915 dp, skúšobná kópia). Čo
   3. ⋮ na kartách Hľadať a Viac je po presune „Ďalšie aplikácie" prázdna – overiť na snímkach, či ikona zmizla.
   4. Pomoc s batériou na karte Viac zmizne až po návrate do appky (obnova pri ukázaní karty).
 - Tretie kolo zadaní SigLIP 2 beží (wf_60a16a1c-33c): 8 nálezov + R52–R60, potom nezávislá kontrola.
+
+## Stav 8. 12. 2026, 10:32 – E1a beh B hotový, kontrola „ok", beží dodatok 2
+
+- Beh B: krok 1 `104fda9b0` (karta Viac), krok 2 `e49655c7f` + `ee694565d` (A42, A43, snímky s naplnenou
+  knižnicou). 1 160 bežných testov; dymové 193 (48 preskočených) v skúšobnej kópii a 193 (47) v ostrej appke.
+- Nezávislá kontrola línie (Opus): verdikt **ok**, jediný nález P3 – odkaz z Viac na „Import tvárí z Picasy"
+  rozbalí „Pokročilé nástroje" a rozbalenie sa zapamätá (`adv_tools_open`). **Rozhodnutie vedúceho: ostáva
+  tak** (správa sa rovnako ako po ručnom ťuknutí, vráti sa jedným ťuknutím, nič sa nestratí). Skript po kontrole
+  spustil opravu aj pre tento P3; beh som zastavil a rozpracovanú zmenu v `SettingsActivity.kt` zahodil
+  (pracovná kópia čistá na `ee694565d`).
+- Dodatok 2 (`zadania69/e1a-4-dodatok.md`, beh `wf_900dc235-9a1`, programátor Sonnet + kontrola Opus):
+  V1 nadpis sekcie „Knižnica", V2 popisy riadkov na 2 riadky, V3 ikona Prepojeného telefónu, V4 snímky Priečinkov
+  (jediný pokus: odfotiť až po snímke s ponukou; inak nechať).
+- Návrh zoznamu zmien opravený podľa kódu a snímok: karta Hľadať = pole + Ľudia a Miesta (Dokumenty, Špeciálne
+  fotky a Obľúbené sú v Zbierkach na Priečinkoch); doplnené popisy lišty, „Zastaviť spracovanie", export nastavení.
+  Overené v kóde: `e1a_tabs_notice` (jednorazové vysvetlenie s „Čo je nové"), Späť → úvodná karta
+  (`MainActivity.onBackPressedCompat`), otočenie (`STATE_TAB`), „Fotoaparát pre PC" na Viac len s fotoaparátom
+  (`Show.CAMERA`).
+- Známe drobnosti pre stránku na vyskúšanie: karta Hľadať je pod dvoma kartami prázdna (0.69.1 môže pridať
+  nedávne hľadania); 4 celé riadky Fotiek vychádzajú na Xiaomi 15 presne na hranu (odhad líšt 40 + 24 dp);
+  náhľad videa a náhľady priečinkov sa v testovom prostredí nekreslia – treba pozrieť v telefóne.

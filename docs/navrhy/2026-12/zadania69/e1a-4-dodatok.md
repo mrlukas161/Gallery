@@ -52,9 +52,14 @@ ikona a test snímok. Platia spoločné pravidlá `SPOLOCNE.md`.
 - Dnes: `02-hlavna-priecinky-svetla.png` aj `-tmava.png` majú namiesto náhľadov priečinkov čierne plochy.
   Snímka `05-hlavna-menu-priecinky-*` (o chvíľu neskôr) náhľady má. Snímka sa teda robí skôr, než sa náhľady
   načítajú.
-- Zmena len v teste snímok (`ScreenshotsTest` a jeho pomocníci): pred snímkou karty Priečinky počkaj na náhľady
-  rovnakým spôsobom, akým to test robí tam, kde náhľady vidno (napr. karta Fotky alebo snímka s ponukou).
-  Produkčný kód kvôli snímke nemeň.
+- Zmena len v teste snímok (`ScreenshotsTest` a jeho pomocníci). Produkčný kód kvôli snímke nemeň.
+- Predošlý krok už skúšal dlhšie čakanie, `dispatchOnPreDraw`, 3× `requestLayout` a posun hodín – nepomohlo to.
+  Tieto pokusy NEOPAKUJ. Skús jedinú inú vec: snímku `02-hlavna-priecinky-*` urob až PO snímke
+  `05-hlavna-menu-priecinky-*` (ponuku ⋮ otvor, odfoť, zavri a až potom odfoť kartu Priečinky), lebo na snímke
+  s ponukou náhľady sú. Mená súborov snímok ostávajú rovnaké.
+- Rovnako skús snímku `18-priecinok-*` (bunky priečinka sú tiež čierne). Ak ani toto nepomôže, nechaj snímky
+  tak, napíš to do `not_done` a ďalej to neskúmaj – je to obmedzenie testu, nie appky (na karte Fotky a na
+  snímke s ponukou sa náhľady kreslia).
 - Ak sa ukáže, že náhľady nechýbajú len na snímke, ale karta Priečinky ich pri prvom zobrazení naozaj nenačíta
   (chyba appky, nie testu), NEOPRAVUJ to naslepo: napíš to do výsledku ako nález s dôkazom.
 

@@ -14,8 +14,8 @@ Cesty sú v <scratchpad>/.
 2. `diag/tvare-zamok/rozhodnutia-veduceho.md`: oddiel 0 (Z1, Z2), R5, oddiel 3 (N15), oddiel 5 (posledná odrážka
    „nový zámok nespustí celý prechod"), oddiel 9 (P7) a oddiel 10 (O1, O2, O5, O8). Oddiely 8–10 majú prednosť.
 3. `zadaniaTvare/zmluva.md`: oddiel 1, oddiel 2 (časti „Krok 2", „Krok 4", „Krok 5"), 3.4–3.7, 6.2 a 9.
-   **Pozor:** zmluva v 2 („Krok 5"), 6.2 a 9 ešte hovorí o počte (`Int`). O5 ju mení na text „počet:súčet".
-   Platí O5 a toto zadanie; odchýlky od zmluvy vráť v `contract_deviations` (zoznam v „Čo vrátiť").
+   Zmluva je od kontroly zadaní zosúladená s O5 (text „počet:súčet", `String`, pravidlo 6). Ostatné návrhy
+   tohto kroku sú v zmluve, oddiel 12; vráť ich v `contract_deviations` (zoznam v „Čo vrátiť").
 4. `diag/tvare-zamok/oponentura-uplnost.md`, N15; `diag/tvare-zamok/mapa-ulohy.md` – časť o `FaceMetaBackfill`.
 5. `zadaniaTvare/tvare-2.md`, bod 7 (`markPending`, `face_meta_mark_gen`, `passAtAfterRun`) a `tvare-4.md`,
    bod 1 (`ScopeWork.shownDone`).
@@ -142,6 +142,7 @@ Kontrola z kroku 2: telo `run` obsahuje `passAtAfterRun(` a neobsahuje `KEY_PASS
 
 5. **Statický test** (`T/conventions/FaceScopeInventory.kt`, `FaceScopeStaticTest.kt`):
    - Z `KNOWN_GAPS` vymaž `FaceMetaBackfill.run` a `FaceMetaBackfill.runAll`. Test ťa k tomu donúti („odstráň").
+     `DONE_STEPS` doplň o `5` (zmluva 3.6 bod 17).
    - `WORK`/`RELIABLE` podľa zmluvy 3.7 musia prejsť bez medzery; pribudne riadok `isPending` z bodu 4.
    - Kontrola z kroku 2 (`passAtAfterRun(`, nie `KEY_PASS_AT, startedAt`) ostáva. Pridaj: v tele `runAll` je
      `FaceTakenAt.batch(` až za prvým `ScopeWork.metaWork(` (poradie podľa posunu v texte bez komentárov) a v
@@ -204,8 +205,13 @@ testoch skladaj z `helpers/VisibilityRules` ako v kroku 4 (zamknutý `/s/A`, fot
   `lock2`; `face_meta_pass_at = 1000`; do prefs priamo `face_meta_skipped = skipPrint(listOf(<lock/b.jpg>))`.
   Teraz je preskočená len `lock2/c.jpg` (rovnaký počet 1, iný súčet) → `isPending == true`. Verzia, ktorá
   porovnáva len počet, vráti `false` → test zlyhá.
-- Nespoľahlivý rozsah: ak obal kontextu z `T/ui/ScopeReliableTest.kt` (krok 1) dovolí podstrčiť nečitateľné
-  nastavenia → `isPending == false` a `face_meta_skipped` sa nezapíše. Inak `not_verified`.
+- Nespoľahlivý rozsah, POVINNE (oddiel 5 „žiadny zápis hotovo v žiadnej úlohe"): s `unreadableScope(app)`
+  (krok 1, `T/ui/ScopeTestContexts.kt`; hádže len pre súbor nastavení `Visibility`) a údajmi príbehu N15:
+  (a) `isPending(obal) == false` a `face_meta_skipped` sa nezapíše; (b) `FaceMetaBackfill.run(obal, …)` skončí
+  `onDone(false)`, `face_meta_pass_at` ostane `1000`, `face_meta_skipped` sa nezapíše a tvár `lock/b.jpg` ostane
+  s `boxSpace = 0` (nič sa nedoplnilo). Čakanie cez `CountDownLatch`. Ak `run` v Robolectric spadne pred
+  rozsahom, oprav obal; ak to nejde, napíš presný dôvod do výsledku ako nesplnený bod (nie len do
+  `not_verified`) – vedúci rozhodne.
 - Ak Room v Robolectric nejde (`FacesDatabase.getInstance`), napíš to do `not_verified` a nechaj čisté testy.
 
 Testy z rozhodnutí, oddiel 5, ktoré tento krok pokrýva: „nový zámok nespustí celý prechod dopĺňania údajov
@@ -242,5 +248,11 @@ Podľa dodatku (`zadaniaTvare/SPOLOCNE.md`, posledný oddiel) a navyše:
   - premenovanie alebo presun vnútri zámku zmení súčet pri rovnakom počte → jeden celý prechod navyše (O5,
     vedome);
   - zmazanie zamknutej fotky s neúplnými údajmi zníži počet → jeden celý prechod navyše;
+  - čas detekcie v budúcnosti (hodiny telefónu išli dopredu a vrátili sa): `countNewNeedingMeta(passAt)` ráta
+    `detected_at > passAt`. Tvár mimo rozsahu s takým `detectedAt` sa nedoplní, ostane „nová" a `isPending`
+    vráti `RUN` pri každom štarte úloh, kým čas telefónu `detectedAt` nedobehne. Nič sa nečíta (prechod
+    preskočí cesty mimo rozsahu), stojí to len prechod cez cesty v rozsahu, ktoré ešte údaje nemajú. To isté
+    robí dnes nedoplniteľná tvár v rozsahu. Oprava (orezať `detected_at` na teraz) by menila dotaz `FaceDao`,
+    ktorý tento krok nemení. Do kódu nič nepridávaj, len do rizík;
 - `changelog` (jedna veta): Dopĺňanie údajov tvárí preskočí fotky v zamknutých a vylúčených priečinkoch;
   po zrušení zámku ich doplní samo pri najbližšom nabíjaní.
