@@ -1,0 +1,318 @@
+package org.fossify.gallery.ui
+
+import android.app.Activity
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import org.fossify.gallery.extensions.config
+import org.fossify.gallery.services.IndexingService
+import org.robolectric.Shadows.shadowOf
+import java.io.File
+
+/**
+ * Mapa vstupov BEZ novej obrazovky aplikácie: vstup → očakávaný účinok (spustená služba s úlohou, dialóg, prepínač
+ * v nastaveniach, schránka…). Dopĺňa [NavigationMap] (D8). Riadky: hlavná obrazovka (spracovanie knižnice a ⋮
+ * položky z audit 0.69 `audit-1-mapa.md` tab. 1) a spúšťače v Nastaveniach (tab. 3, S1–S30).
+ *
+ * Dymový test `FunctionMapTest` vyvolá každý riadok v novej obrazovke a overí účinok v režime, v ktorom beží
+ * (ostrá appka / skúšobná kópia, [Row.expectedInCopy]). Statický test `conventions.FunctionMapStaticTest` (beží vždy)
+ * overí, že id existuje a má obsluhu, a pri [Trigger.Static] a [Row.hiddenInTest] aj kľúčové miesta v kóde.
+ * Pri presune vstupu na iné miesto sa riadok PREPÍŠE (obrazovka, spúšťač); účinok sa mení len so správaním.
+ */
+object FunctionMap {
+
+    enum class Screen(val title: String, val handlerFile: String) {
+        MAIN("hlavná obrazovka", "activities/MainActivity.kt"),
+        SETTINGS("Nastavenia", "activities/SettingsActivity.kt"),
+    }
+
+    sealed interface Trigger {
+        /** Položka menu v hornej lište hlavnej obrazovky cez `performIdentifierAction`. */
+        data class Menu(val id: String) : Trigger
+
+        /** Ťuk na pohľad s týmto id. */
+        data class Click(val id: String) : Trigger
+
+        /** Podržanie pohľadu s týmto id. */
+        data class LongClick(val id: String) : Trigger
+
+        /** Bez ťuku: overí sa len stav pohľadu (napr. či sa riadok dá ťuknúť). */
+        data class Inspect(val id: String) : Trigger
+
+        /** Prvé spustenie appky (uvítanie ešte nevidené). */
+        data object FirstStart : Trigger
+
+        /**
+         * V Robolectricu sa nedá vyvolať ([why]); stráži ho statický test: [needles] v [file]
+         * (ak je [inFunction], tak v tele tejto funkcie).
+         */
+        data class Static(
+            val why: String,
+            val file: String,
+            val needles: List<String>,
+            val inFunction: String? = null,
+        ) : Trigger
+    }
+
+    sealed interface Effect {
+        /** Spustená služba spracovania knižnice s úlohou [task] (a príznakom mobilných dát, ak nie je null). */
+        data class Indexing(val task: String, val allowMetered: Boolean? = null) : Effect
+
+        /** Spracovanie knižnice sa NEspustilo. */
+        data object NoIndexing : Effect
+
+        /** Spustená iná služba (jednoduché meno triedy). */
+        data class Service(val simpleName: String) : Effect
+
+        /** Spustená systémová obrazovka (akcia intentu) alebo obrazovka appky (jednoduché meno triedy). */
+        data class Screen(val target: String) : Effect
+
+        /** Otvorený dialóg; ak je [text] (meno textu), dialóg ho musí obsahovať. */
+        data class Dialog(val text: String? = null) : Effect
+
+        /** Ukázaná hláška (Toast) s textom [text] (meno textu z appky alebo commons). */
+        data class Toast(val text: String) : Effect
+
+        /** Po ťuku je vidieť pohľad s id [id]. */
+        data class Visible(val id: String) : Effect
+
+        /** Pohľad sa (ne)dá ťuknúť. */
+        data class Clickable(val clickable: Boolean) : Effect
+
+        /** Stav po ťuku: [what] → [check]. */
+        class State(val what: String, val check: (Context) -> Boolean) : Effect {
+            override fun toString() = "State($what)"
+        }
+
+        /**
+         * Účinok beží na pozadí a v teste ho nevidno ([why]); dymový test overí len ťuk bez pádu a bez obrazovky,
+         * statický test [needles] v obsluhe.
+         */
+        data class Quiet(val why: String, val needles: List<String>) : Effect
+    }
+
+    class Row(
+        val audit: String,
+        val screen: Screen,
+        val label: String,
+        val trigger: Trigger,
+        val expected: List<Effect>,
+        val expectedInCopy: List<Effect> = expected,
+        /** Po ťuku potvrdiť otvorený dialóg kladným tlačidlom (ak sa ukázal) a až potom overiť účinok. */
+        val confirm: Boolean = false,
+        /** Riadok je v Nastaveniach pod „Pokročilé nástroje“ – pred ťukom ich test rozbalí. */
+        val advanced: Boolean = false,
+        /** Pred spustením obrazovky (dáta appky, systém). */
+        val prepare: (Application) -> Unit = {},
+        /** Po spustení obrazovky, tesne pred ťukom (stav aktivity, ktorý obrazovka nastavuje sama). */
+        val prepareActivity: (Activity) -> Unit = {},
+        /**
+         * Riadok sa v Robolectricu môže neukázať (dôvod); vtedy ho stráži statický test cez [hiddenNeedles].
+         * Keď je vidieť, overí sa ťukom ako ostatné.
+         */
+        val hiddenInTest: String? = null,
+        val hiddenNeedles: List<String> = emptyList(),
+        /** Súbor s obsluhou, ak nie je v [Screen.handlerFile]. */
+        val handlerFile: String = screen.handlerFile,
+        val note: String = "",
+    )
+
+    private const val FACES_PREFS = "galeria_faces"
+    private const val CACHE_PROBE = "function-map-probe.txt"
+    private const val INDEX_OVERVIEW = "settings_index_overview_holder"
+    private const val FACE_ACCURACY = "FaceAccuracy.compute(this)"
+
+    private fun prefs(context: Context) = context.getSharedPreferences(FACES_PREFS, Context.MODE_PRIVATE)
+
+    private fun prefFlag(key: String, value: Boolean) =
+        Effect.State("$key = $value") { c -> prefs(c).getBoolean(key, !value) == value }
+
+    /** Nastaví súkromné pole aktivity (stav, ktorý obrazovka inak počíta na pozadí). */
+    fun setField(activity: Activity, name: String, value: Any) {
+        activity.javaClass.getDeclaredField(name).apply { isAccessible = true }.set(activity, value)
+    }
+
+    private val processing = listOf(
+        Row("r. 33a", Screen.MAIN, "Riadok stavu spracovania (Domov)", Trigger.Click("home_status"),
+            listOf(Effect.Indexing(IndexingService.TASK_ALL, allowMetered = false)),
+            prepareActivity = { setField(it, "homeClipModelMissing", false) },
+            note = "bez potvrdenia; na mobilných dátach bez modelu sa CLIP vynechá (IS:244-250)"),
+        Row("r. 33b", Screen.MAIN, "Riadok stavu pri „spracované, chýba model“", Trigger.Click("home_status"),
+            listOf(Effect.Indexing(IndexingService.TASK_CLIP)),
+            confirm = true,
+            prepareActivity = { setField(it, "homeClipModelMissing", true) },
+            note = "SearchScreen.downloadClip: stiahne model a spracuje fotky; na mobilných dátach sa najprv pýta"),
+        Row("r. 25", Screen.MAIN, "Karta Na upratanie bez indexu podobných", Trigger.Click("home_cleanup"),
+            listOf(Effect.Indexing(IndexingService.TASK_PHASH)),
+            prepare = { prefs(it).edit().putInt("start_page", 0).commit() },
+            note = "poslucháč sa nastaví až po výpočte HomeStats (štart na Domove); s indexom → NavigationMap r. 25"),
+        Row("r. 54", Screen.MAIN, "Uvítanie → Spustiť spracovanie", Trigger.FirstStart,
+            listOf(Effect.Dialog("intro_message"), Effect.Indexing(IndexingService.TASK_ALL, allowMetered = false)),
+            expectedInCopy = listOf(Effect.Dialog("skuska_notice_message"), Effect.NoIndexing),
+            confirm = true,
+            note = "len ostrá appka; skúšobná kópia ukáže namiesto uvítania upozornenie a nič nespustí"),
+        Row("–", Screen.MAIN, "Zastaviť spracovanie",
+            Trigger.Static(
+                why = "na hlavnej obrazovke dnes nie je – len akcia „Zastaviť“ v notifikácii spracovania",
+                file = "services/IndexingService.kt",
+                needles = listOf(
+                    ".addAction(0, getString(R.string.nt_stop), stopIntent())",
+                    ".putExtra(EXTRA_TASK, TASK_STOP)",
+                    "intent?.getStringExtra(EXTRA_TASK) == TASK_STOP",
+                ),
+            ),
+            emptyList(),
+            note = "IS:837, 850-855; vo Viac pribudne cez IndexingService.start(ctx, TASK_STOP) (A18)"),
+        Row("r. 62", Screen.MAIN, "Automatické spracovanie pri štarte (startAutoOnce)",
+            Trigger.Static(
+                why = "musí ostať v MainActivity.onCreate, nie v karte (beží aj pri výbere pre inú appku)",
+                file = Screen.MAIN.handlerFile,
+                needles = listOf("IndexingService.startAutoOnce(this)"),
+                inFunction = "onCreate",
+            ),
+            emptyList()),
+        Row("X12", Screen.MAIN, "Pokračovanie po dennom limite a dosken (autoScanIfStale)",
+            Trigger.Static(
+                why = "musí ostať v MainActivity.onResume – ťuk na notifikáciu limitu otvorí appku a tá pokračuje",
+                file = Screen.MAIN.handlerFile,
+                needles = listOf("IndexingService.autoScanIfStale(this)"),
+                inFunction = "onResume",
+            ),
+            emptyList()),
+    )
+
+    private fun configFlag(what: String, check: (Context) -> Boolean) = Effect.State(what, check)
+
+    private val mainMenu = listOf(
+        Row("r. 5", Screen.MAIN, "⋮ Zoradiť", Trigger.Menu("sort"), listOf(Effect.Dialog())),
+        Row("r. 6", Screen.MAIN, "⋮ Filter médií", Trigger.Menu("filter"), listOf(Effect.Dialog())),
+        Row("r. 7", Screen.MAIN, "⋮ Zmeniť typ zobrazenia", Trigger.Menu("change_view_type"), listOf(Effect.Dialog())),
+        Row("r. 8", Screen.MAIN, "⋮ Počet stĺpcov", Trigger.Menu("column_count"), listOf(Effect.Dialog())),
+        Row("r. 9", Screen.MAIN, "⋮ Vytvoriť nový priečinok", Trigger.Menu("create_new_folder"),
+            listOf(Effect.Dialog())),
+        Row("r. 11", Screen.MAIN, "⋮ Dočasne zobraziť skryté", Trigger.Menu("temporarily_show_hidden"),
+            listOf(configFlag("temporarilyShowHidden = true") { it.config.temporarilyShowHidden }),
+            note = "bez hesla skrytých a s prístupom ku všetkým súborom hneď; inak heslo / GrantAllFilesDialog"),
+        Row("r. 12", Screen.MAIN, "⋮ Ukončiť zobrazovanie skrytých", Trigger.Menu("stop_showing_hidden"),
+            listOf(configFlag("temporarilyShowHidden = false") { !it.config.temporarilyShowHidden }),
+            prepareActivity = { it.config.temporarilyShowHidden = true }),
+        Row("r. 13", Screen.MAIN, "⋮ Dočasne zobraziť vylúčené", Trigger.Menu("temporarily_show_excluded"),
+            listOf(configFlag("temporarilyShowExcluded = true") { it.config.temporarilyShowExcluded })),
+        Row("r. 14", Screen.MAIN, "⋮ Ukončiť zobrazovanie vylúčených", Trigger.Menu("stop_showing_excluded"),
+            listOf(configFlag("temporarilyShowExcluded = false") { !it.config.temporarilyShowExcluded }),
+            prepareActivity = { it.config.temporarilyShowExcluded = true }),
+        Row("r. 15", Screen.MAIN, "⋮ „Nastaviť ako predvolený priečinok“ (ruší predvolený)",
+            Trigger.Menu("set_as_default_folder"),
+            listOf(configFlag("defaultFolder = \"\"") { it.config.defaultFolder.isEmpty() }),
+            prepareActivity = { it.config.defaultFolder = it.cacheDir.absolutePath },
+            note = "viditeľné len pri nastavenom predvolenom priečinku"),
+    )
+
+    private val settingsIndexing = listOf(
+        Row("S1a", Screen.SETTINGS, "Spracovanie knižnice – chýba len model", Trigger.Click(INDEX_OVERVIEW),
+            listOf(Effect.Indexing(IndexingService.TASK_CLIP)),
+            confirm = true,
+            prepareActivity = { setField(it, "overviewClipModelOnly", true) },
+            note = "SearchScreen.downloadClip (ako Domov r. 33b)"),
+        Row("S1b", Screen.SETTINGS, "Spracovanie knižnice – spustiť všetko", Trigger.Click(INDEX_OVERVIEW),
+            listOf(
+                Effect.Dialog("a3_clip_metered_title"),
+                Effect.Indexing(IndexingService.TASK_ALL, allowMetered = true),
+            ),
+            confirm = true,
+            prepareActivity = { setField(it, "overviewClipModelOnly", false) },
+            note = "bez modelu na mobilných dátach (Robolectric) najprv otázka; s modelom alebo na Wi-Fi rovno"),
+        Row("S2", Screen.SETTINGS, "Spracovanie knižnice – podržanie (rozpis)",
+            Trigger.LongClick(INDEX_OVERVIEW), listOf(Effect.Dialog())),
+        Row("S3", Screen.SETTINGS, "Pokročilé nástroje", Trigger.Click("settings_adv_toggle_holder"),
+            listOf(Effect.Visible("settings_face_indexing_holder"), prefFlag("adv_tools_open", true)),
+            prepare = { prefs(it).edit().putBoolean("adv_tools_open", false).commit() }),
+        Row("S4", Screen.SETTINGS, "Rozpoznávanie tvárí", Trigger.Click("settings_face_indexing_holder"),
+            listOf(Effect.Indexing(IndexingService.TASK_FACES)), advanced = true),
+        Row("S5", Screen.SETTINGS, "Odhad presnosti", Trigger.Click("settings_face_accuracy_holder"),
+            listOf(Effect.Quiet("prepočet beží na pozadí, výsledok je len v súhrne riadku", listOf(FACE_ACCURACY))),
+            advanced = true),
+        Row("S6", Screen.SETTINGS, "Import tvárí z Picasy", Trigger.Click("settings_picasa_import_holder"),
+            listOf(Effect.Screen(Intent.ACTION_OPEN_DOCUMENT)), advanced = true),
+        Row("S7", Screen.SETTINGS, "Prepracovať tváre", Trigger.Click("settings_reembed_holder"),
+            listOf(Effect.Dialog("reembed_confirm"), Effect.Indexing(IndexingService.TASK_REEMBED)),
+            confirm = true, advanced = true),
+        Row("S8", Screen.SETTINGS, "Nová verzia rozpoznávania tvárí", Trigger.Click("settings_face_v2_holder"),
+            listOf(Effect.Dialog()), advanced = true,
+            hiddenInTest = "riadok je len keď čaká prepracovanie tvárí alebo import Picasy (SA:1243)",
+            hiddenNeedles = listOf("settingsFaceV2Holder.setOnClickListener", "IndexingService.TASK_FACE_V2")),
+        Row("S9", Screen.SETTINGS, "Rozpoznávanie textu", Trigger.Click("settings_ocr_holder"),
+            listOf(Effect.Indexing(IndexingService.TASK_OCR)), advanced = true),
+        Row("S10", Screen.SETTINGS, "Rozpoznávanie textu automaticky", Trigger.Click("settings_auto_ocr_holder"),
+            listOf(prefFlag("auto_ocr", true), Effect.Indexing(IndexingService.TASK_OCR)), advanced = true,
+            prepare = { prefs(it).edit().putBoolean("auto_ocr", false).commit() },
+            note = "voľba; pri zapnutí rovno spustí rozpoznávanie textu"),
+        Row("S11", Screen.SETTINGS, "QR a čiarové kódy", Trigger.Click("settings_qr_holder"),
+            listOf(Effect.Indexing(IndexingService.TASK_QR)), advanced = true),
+        Row("S12", Screen.SETTINGS, "Podobné a duplikáty", Trigger.Click("settings_phash_holder"),
+            listOf(Effect.Indexing(IndexingService.TASK_PHASH)), advanced = true),
+        Row("S13", Screen.SETTINGS, "Hľadanie predmetov", Trigger.Click("settings_clip_holder"),
+            listOf(Effect.Dialog("a3_clip_metered_title"), Effect.Indexing(IndexingService.TASK_CLIP)),
+            confirm = true, advanced = true, note = "bez modelu na mobilných dátach najprv otázka"),
+        Row("S14", Screen.SETTINGS, "Hľadanie po slovensky (AI model)", Trigger.Click("settings_clip_ml_holder"),
+            listOf(prefFlag("clip_ml", true), Effect.Indexing(IndexingService.TASK_CLIP_ML)),
+            confirm = true, advanced = true, note = "bez modelu: stiahnuť a zapnúť; s modelom len prepína clip_ml"),
+        Row("S15", Screen.SETTINGS, "Automatické spracovanie", Trigger.Click("settings_auto_index_holder"),
+            listOf(prefFlag("auto_index", true), Effect.Indexing(IndexingService.TASK_AUTO)),
+            note = "voľba; zapnutie rozbehne automatický beh hneď (startAutoNow)"),
+    )
+
+    private val settingsTools = listOf(
+        Row("S16", Screen.SETTINGS, "Server pre PC – ťuk", Trigger.Click("settings_pc_server_holder"),
+            listOf(Effect.Service("HttpSyncService")),
+            note = "beží: zastaví; po štarte skopíruje odkaz, bez Wi-Fi návod na kábel"),
+        Row("S17", Screen.SETTINGS, "Server pre PC – podržanie", Trigger.LongClick("settings_pc_server_holder"),
+            listOf(Effect.Quiet("odkaz sa kopíruje len keď server beží (v teste nebeží)",
+                listOf("settingsPcServerHolder.setOnLongClickListener", "copyServerLink(silent = false)")))),
+        Row("S18", Screen.SETTINGS, "Fotoaparát pre PC", Trigger.Click("settings_pc_camera_holder"),
+            listOf(Effect.Screen("PcCameraActivity")),
+            prepare = { shadowOf(it.packageManager).setSystemFeature(PackageManager.FEATURE_CAMERA_ANY, true) },
+            note = "riadok len pri telefóne s kamerou"),
+        Row("S19", Screen.SETTINGS, "Beh bez obmedzení batérie", Trigger.Click("settings_pc_server_battery_holder"),
+            listOf(Effect.Screen(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)),
+            hiddenInTest = "riadok len pri obmedzení batérie",
+            hiddenNeedles = listOf("settingsPcServerBatteryHolder.setOnClickListener { openBatterySettings() }")),
+        Row("S20", Screen.SETTINGS, "Prepojený telefón", Trigger.Click("settings_family_pairing_holder"),
+            listOf(Effect.Screen("PairingActivity"))),
+        Row("S21", Screen.SETTINGS, "Zálohovať osoby", Trigger.Click("settings_people_backup_holder"),
+            listOf(Effect.Screen(Intent.ACTION_CREATE_DOCUMENT))),
+        Row("S22", Screen.SETTINGS, "Obnoviť osoby", Trigger.Click("settings_people_restore_holder"),
+            listOf(Effect.Screen(Intent.ACTION_OPEN_DOCUMENT))),
+        Row("S23", Screen.SETTINGS, "Automatická záloha osôb", Trigger.Click("settings_auto_backup_holder"),
+            listOf(Effect.Dialog()), note = "obsluha v safety/AutoBackupSettings.kt"),
+        Row("S24", Screen.SETTINGS, "Obnoviť zo zálohy", Trigger.Click("settings_auto_restore_holder"),
+            listOf(Effect.Screen(Intent.ACTION_OPEN_DOCUMENT)), note = "obsluha v safety/AutoBackupSettings.kt"),
+        Row("S25", Screen.SETTINGS, "Skontrolovať aktualizácie", Trigger.Inspect("settings_check_updates_holder"),
+            listOf(Effect.Clickable(true)),
+            expectedInCopy = listOf(Effect.Clickable(false)),
+            note = "ostrá appka: ťuk → AppUpdater (v teste bez siete); skúšobná kópia: nedá sa ťuknúť (SA:840-846)"),
+        Row("S26", Screen.SETTINGS, "Čo je nové", Trigger.Click("settings_changelog_holder"),
+            listOf(Effect.Screen("ChangelogActivity"))),
+        Row("S27", Screen.SETTINGS, "Vysypať Kôš (prázdny)", Trigger.Click("settings_empty_recycle_bin_holder"),
+            listOf(Effect.Toast("recycle_bin_empty")),
+            prepare = { it.config.useRecycleBin = true },
+            hiddenInTest = "riadok len pri zapnutom Koši",
+            hiddenNeedles = listOf("showRecycleBinEmptyingDialog"),
+            note = "s obsahom: potvrdenie vysypania → emptyTheRecycleBin"),
+        Row("S28", Screen.SETTINGS, "Vymazať cache", Trigger.Click("settings_clear_cache_holder"),
+            listOf(Effect.State("cache je prázdna") { !File(it.cacheDir, CACHE_PROBE).exists() }),
+            prepare = { File(it.cacheDir, CACHE_PROBE).writeText("x") },
+            note = "bez potvrdenia (potvrdenie pridá E2a)"),
+        Row("S29a", Screen.SETTINGS, "Exportovať obľúbené", Trigger.Click("settings_export_favorites_holder"),
+            listOf(Effect.Dialog())),
+        Row("S29b", Screen.SETTINGS, "Importovať obľúbené", Trigger.Click("settings_import_favorites_holder"),
+            listOf(Effect.Screen(Intent.ACTION_GET_CONTENT))),
+        Row("S30a", Screen.SETTINGS, "Exportovať nastavenia", Trigger.Click("settings_export_holder"),
+            listOf(Effect.Dialog())),
+        Row("S30b", Screen.SETTINGS, "Importovať nastavenia", Trigger.Click("settings_import_holder"),
+            listOf(Effect.Screen(Intent.ACTION_GET_CONTENT))),
+    )
+
+    val rows: List<Row> = processing + mainMenu + settingsIndexing + settingsTools
+}

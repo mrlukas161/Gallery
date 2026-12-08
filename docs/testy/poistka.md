@@ -23,6 +23,8 @@ Pri zlyhaní vypíšu `súbor:riadok`, čo je zle a ako to opraviť.
 | `MenuHandlersTest` | každé `android:id` v `res/menu/*.xml` má v `src/main/kotlin` aspoň jedno `R.id.<id>` | položka menu bez obsluhy = nefunkčná funkcia |
 | `DialogPatternTest` | v `src/main/kotlin` nie je `AlertDialog.Builder(` ani `DatePickerDialog(` | železné pravidlo 4 (len `getAlertDialogBuilder` + `setupDialogStuff`) |
 | `LayoutBindingIdsTest` | `findViewById(R.id.x)` (R appky) mieri na id, ktoré je v niektorom `res/layout*/*.xml` | ViewBinding to stráži pri kompilácii, `findViewById` nie |
+| `NavigationMapStaticTest` | každý vstup z `ui/NavigationMap` má id v `res/layout*`/`res/menu*` a obsluhu v kóde obrazovky (`R.id.x` alebo vlastnosť ViewBinding), statické riadky majú v kóde svoje kľúčové miesto, cieľová aktivita existuje, tabuľka pokrýva riadky auditu | pri prestavbe navigácie sa nesmie stratiť žiadny vstup (pravidlo 7) |
+| `FunctionMapStaticTest` | to isté pre `ui/FunctionMap`; navyše statické riadky (napr. `startAutoOnce` v tele `MainActivity.onCreate`, `autoScanIfStale` v `onResume`, akcia Zastaviť v notifikácii), skryté riadky a práca na pozadí majú v kóde kľúčové miesto; tabuľka pokrýva S1–S30 a všetky spustenia spracovania z hlavnej obrazovky | funkcia bez novej obrazovky (služba, dialóg, prepínač) sa pri presune stratí potichu |
 
 **Vstupy Gradle:** testy čítajú `src/main/res`, `src/main/kotlin`, `src/*/AndroidManifest.xml` a `APP_ID` priamo
 zo súborov, preto sú v `app/build.gradle.kts` (`testOptions.unitTests.all`) deklarované ako vstupy úlohy testov.
@@ -63,6 +65,9 @@ Pri prvom behu si Robolectric stiahne `android-all-instrumented` pre SDK 36 (~15
 | `MainMenuSmokeTest` | parametrizovaný cez položky `res/menu/menu_main.xml`: každá v čerstvých dátach cez `performIdentifierAction` – musí mať obsluhu a nič nezhodiť; zaznamená, čo spustila (aktivita/dialóg) |
 | `ModeSmokeTest` | vypíše `REŽIM: ostrá appka (…)` alebo `REŽIM: skúšobná kópia (…)`; každý ďalší test si cez `Assume` vyberie svoj režim: párovanie (ostrá appka obsah párovania, kópia len vysvetlenie a bez rodinného servera), prvé spustenie (ostrá appka uvítanie, kópia upozornenie), Nastavenia (ostrá appka „Skontrolovať aktualizácie" a automatickú kontrolu, kópia len verziu a prepínač ani pri hľadaní) |
 | `SettingsSmokeTest` | Nastavenia sa otvoria a `performClick` na každý **viditeľný** riadok `…_holder` s obsluhou nehodí výnimku (skryté sa len vypíšu – napr. „Použiť angličtinu" je od Androidu 13 skrytá a ukončí proces); dialógy sa zavrú bez potvrdenia, iné obrazovky a systémový výber súboru sa len zaznamenajú |
+| `NavigationMapTest` | `everyEntry_startsExpectedActivity`: každý riadok `NavigationMap` v novej MainActivity (ťuk, položka ⋮, obsluha dynamického riadku cez reflexiu, ⋮ „Zobraziť priečinky“ v MediaActivity) spustí očakávanú aktivitu s kľúčovými extras (aj `startActivityForResult`) |
+| `FunctionMapTest` | `everyFunction_hasExpectedEffect`: každý riadok `FunctionMap` v novej obrazovke (hlavná, Nastavenia) má očakávaný účinok – úloha `IndexingService` a `allow_metered`, dialóg s textom, systémový výber súboru, prepínač, hláška; po ťuku sa otvorený dialóg potvrdí, ak to riadok chce; očakávanie podľa režimu (ostrá appka / skúšobná kópia) |
+| `DestinationsTest` | `helpers/Destinations`: každý cieľ je tá istá aktivita bez extras a príznakov; Podobné bez záložky / so záložkou, osoba so všetkými extras |
 
 Prostredie (`SmokeEnv`): udelené oprávnenia (`READ_MEDIA_*`, `POST_NOTIFICATIONS`, „Prístup ku všetkým súborom"
 cez AppOps), vypnuté automatické spracovanie (`auto_index=false`), uvítanie videné, bez kontroly aktualizácií
@@ -86,6 +91,30 @@ android-gif-drawable) majú shadow statického inicializátora (`NativeLibrarySh
 chýbajúce EGL (OpenGL) na vlákne na pozadí sa ignoruje s výpisom (`SmokeEnv.robolectricArtifact`).
 Vo výstupe testu (`build/test-results/…xml`, riadky `DYM …`) je vidieť, čo ktorá aktivita / položka menu /
 riadok Nastavení spustili.
+
+### Mapy vstupov: `NavigationMap` a `FunctionMap`
+
+Dve tabuľky v `ui/` hovoria, čo všetko dnes appka vie spustiť z hlavnej obrazovky a z Nastavení. Riadky sú z auditu
+0.69 (`audit-1-mapa.md`: tab. 1 = vstupy hlavnej obrazovky „r. N“, X23 = návrat zo „Zobraziť všetko“, tab. 3 =
+spúšťače v Nastaveniach S1–S30). Strážia pravidlo 7 („nič sa nesmie stratiť“) pri prestavbe navigácie.
+
+- **`NavigationMap`** – vstupy, ktoré otvárajú inú obrazovku: kde je vstup (`Place`), čím sa vyvolá (`Trigger`:
+  položka menu, ťuk na id, obsluha dynamického riadku, ⋮ v MediaActivity, statický riadok) a čo sa má spustiť
+  (`Target`: trieda alebo akcia, extras, chýbajúce extras, `startActivityForResult`, stav po ťuku).
+- **`FunctionMap`** – vstupy bez novej obrazovky appky: spustenie a zastavenie spracovania, automatické akcie, ⋮
+  položky s dialógom alebo prepínačom a spúšťače v Nastaveniach. Účinok (`Effect`): úloha `IndexingService`,
+  iná služba, systémová obrazovka, dialóg (s textom), hláška, prepínač, viditeľnosť, „dá sa ťuknúť“, práca na pozadí.
+  Riadok, ktorého účinok závisí od režimu, má `expectedInCopy` (napr. uvítanie: ostrá appka spustí spracovanie,
+  kópia ukáže upozornenie a nič nespustí; „Skontrolovať aktualizácie“: v kópii sa nedá ťuknúť).
+- Čo sa v Robolectricu vyvolať nedá (karta Spomienka bez fotiek, „Na upratanie“ s indexom, Zastaviť, automatické
+  akcie, skryté riadky Nastavení), má `Trigger.Static` alebo `hiddenInTest` s dôvodom a kľúčovým miestom v kóde –
+  stráži ho statický test (vrstva A), ktorý beží vždy.
+
+**Pri zmene navigácie** (napr. štyri karty v E1a) sa riadky neodstraňujú, ale **prepíšu na nové miesto**: zmeň
+`place`/`screen`, `trigger` (nové id, iná obrazovka) a pri statických riadkoch súbor a hľadaný text. `target`
+a `expected` meň len vtedy, keď sa mení aj správanie (a zmena je v zadaní). Vstup, ktorý zámerne zaniká (napr. pole
+„Hľadať…“ na Domove), sa nahradí riadkom s náhradou (pole v hornej lište) – nikdy nie bez náhrady. Ak pribudne
+nový vstup, pridaj riadok. Statický test kontroluje aj pokrytie riadkov auditu, takže chýbajúci riadok zhodí bránu.
 
 ### Ako pridať aktivitu do `LaunchTable`
 

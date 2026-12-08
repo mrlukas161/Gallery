@@ -1588,7 +1588,7 @@ class SettingsActivity : SimpleActivity() {
 
     private fun setupChangelog() {
         binding.settingsChangelogHolder.setOnClickListener {
-            startActivity(android.content.Intent(this, ChangelogActivity::class.java))
+            startActivity(Destinations.App.changelog(this))
         }
     }
 
@@ -1728,7 +1728,7 @@ class SettingsActivity : SimpleActivity() {
         }
         // Fotoaparát pre PC: živý obraz a fotenie z webu (server sa dá spustiť aj z tej obrazovky)
         binding.settingsPcCameraHolder.beVisibleIf(org.fossify.gallery.pccamera.PcCameraSupport.hasCamera(this))
-        binding.settingsPcCameraHolder.setOnClickListener { org.fossify.gallery.pccamera.PcCameraActivity.start(this) }
+        binding.settingsPcCameraHolder.setOnClickListener { startActivity(Destinations.Tools.pcCamera(this)) }
     }
 
     // server-rychlost: pri aktívnej optimalizácii batérie systém pri zhasnutej obrazovke brzdí CPU aj sieť
@@ -1760,7 +1760,7 @@ class SettingsActivity : SimpleActivity() {
     // Rodinné prepojenie (F2): párovanie a prepojené telefóny na samostatnej obrazovke
     private fun setupFamilyPairing() {
         binding.settingsFamilyPairingHolder.setOnClickListener {
-            startActivity(Intent(this, org.fossify.gallery.family.PairingActivity::class.java))
+            startActivity(Destinations.Tools.pairing(this))
         }
         ensureBackgroundThread {
             val names = try {
