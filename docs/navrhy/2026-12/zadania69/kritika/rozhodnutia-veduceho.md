@@ -582,3 +582,35 @@ vedúci – nižšie je konečný stav. Znenia nových rozhodnutí A38–A41 sú
   Podmienky z bodu 12 ostávajú (len pri aktualizácii zo staršej verzie, nie pri výbere pre inú appku, raz).
   Dymový test: tlačidlo „Čo je nové" spustí ChangelogActivity a pás sa už neukáže.
 - **A16** – doplnok podľa oddielu J.
+
+## L. Odpovede na otázky redaktorov z druhého kola (vedúci ich do pracovných kópií zapísal sám)
+- **„Podpriečinky ostanú." pri viacerých priečinkoch (e2a-1 b. 4):** vetu ukáž, keď podľa údajov mriežky
+  (`subfoldersCount`) má podpriečinky ASPOŇ JEDEN zo skutočne mazaných priečinkov; inak ju vynechaj.
+- **Tlačidlo „Spracovať všetko" v rozpise (A34, e2a-2 b. 2):** je v rozpise VŽDY, neskrýva sa podľa toho, čo beží
+  (čo čaká vo fronte služby, zvonka nevidno a službu nemeníme). Keď spracovanie beží, dialóg `IndexStartFlow` druhu
+  „všetko" má navyše vetu „Spracovanie už beží. Spustí sa len to, čo ešte nebeží." (čistá časť dostane hotový
+  boolean „beží"; test oboch znení). Zapísané aj v riadku A34 v `rozhodnutia-ui.md`.
+- **Nápoveda poľa na Priečinkoch po zmene nastavenia (e1a-1 b. 5):** nápovedu počíta jedna čistá funkcia (karta,
+  `searchAllFilesByDefault`, výber pre inú appku; unit test). Nastavuje sa v `onShown` karty a obnovuje aj
+  v `MainActivity.onResume` pre kartu, ktorá je práve na obrazovke (po návrate z Nastavení sa `onShown` nevolá).
+- **`Config.shouldShowHidden` (e1a-1 b. 2):** vyhodnotí sa pri vzniku objektu `Config` (`K/helpers/Config.kt:91`),
+  `context.config` vracia zakaždým nový objekt – čítať vždy čerstvo cez `config.`, objekt `Config` si neukladať.
+- **Text riadku stavu vo Viac (e1a-3 b. 1):** od kroku 3 podržanie riadku rozpis otvára, preto riadok berie text
+  „Hotovo ✓ …" z toho istého kľúča ako Nastavenia (`index_overview_done`, s vetou „Podržaním zobrazíš rozpis.");
+  dočasný kľúč z kroku 1 bez tej vety sa zo `strings_e1a.xml` zmaže. V krokoch 1–2 ostáva text bez vety.
+- **Hláška, keď z hromadného výberu priečinkov neostane nič na mazanie (`NOTHING`, e2a-1 b. 4):** práve tri
+  podoby. Vo výbere boli len Kôš a Obľúbené → „Kôš a Obľúbené sa hromadne nemažú. Vyber ich jednotlivo."; len
+  skutočné priečinky a všetky sú zamknuté → „Zamknuté priečinky sa hromadne nemažú. Vyber ich jednotlivo."; Kôš
+  alebo Obľúbené a k tomu skutočné priečinky, ktoré sú všetky zamknuté → „Kôš, Obľúbené a zamknuté priečinky sa
+  hromadne nemažú. Vyber ich jednotlivo." (jedna veta pravidla, aj keď vo výbere bol len Kôš alebo len Obľúbené).
+  Pri `NOTHING` sa neukáže potvrdenie ani PIN.
+- **Čo dostane `MainActivity.deleteFolders` (e2a-1 b. 1, nález poslednej kontroly):** Kôš a Obľúbené sú preč vždy,
+  zamknuté priečinky len pri viacerých skutočných priečinkoch; jediný zamknutý priečinok tam príde po zadaní PIN
+  (`DA:741-751`). Správanie kódu sa nemení, opravený je len opis v zadaní.
+- **Riadok Zbierky a pole hore (e1a-2 b. 1):** „otvorené pole filtra" znamená, že pole naozaj filtruje priečinky
+  (vypnuté `searchAllFilesByDefault`). Keď ťuk na pole len otvára Hľadanie (zapnuté nastavenie, A38), riadok sa
+  neskrýva – inak by pred otvorením Hľadania blikol. Dymový test.
+- **Výsledok druhého kola:** dvaja redaktori (161 položiek: 89 zapracovaných, 49 mimo ich súborov, 23 už platilo,
+  0 nezapracovaných), dve nezávislé kontroly (6 medzier, z toho 2 vecné opravy overené v kóde: význam
+  `subfoldersCount` a vynechávanie zamknutých len pri viacerých priečinkoch), doladenie, kontrola doladenia
+  (1 medzera) a druhé doladenie. Vedúci potom prečítal všetkých osem súborov a doplnil tri body vyššie.
