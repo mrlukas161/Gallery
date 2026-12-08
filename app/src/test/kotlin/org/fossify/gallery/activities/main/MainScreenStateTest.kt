@@ -205,6 +205,47 @@ class MainScreenStateTest {
         assertEquals(1, lost)
     }
 
+    // kontrola línie brana069: akcia v mriežke Priečinkov (refreshItems) bez zmeny podpisu (premenovanie, zmazanie,
+    // obal, Kôš, Obľúbené) zneplatní všetko, ale starý obsah nechá do výsledku – Fotky neblikajú ani nestratia miesto
+    @Test
+    fun akciaNaPriecinkochBezZmenyPodpisuNechaStaryObsah() {
+        var refreshed = 0
+        var lost = 0
+        val state = stamped().apply {
+            onInvalidated = { refreshed++ }
+            onVisibilityLost = { lost++ }
+        }
+        state.syncVisibility("A")
+        state.contentChanged("A")
+        state.caches().forEach { assertTrue("akcia nezneplatnila cache", it.needsRefresh(NOW + 1, false)) }
+        assertEquals(1, refreshed)
+        assertEquals("premenovanie či obal odstránili starý zoznam", 0, lost)
+    }
+
+    // vylúčenie, zamknutie, odomknutie, odkrytie (zmena podpisu) alebo neznámy podpis: starý obsah zmizne hneď,
+    // karta sa obnoví raz (nie dvakrát)
+    @Test
+    fun akciaNaPriecinkochSoZmenouPodpisuStaryObsahOdstrani() {
+        for (next in listOf("B", null)) {
+            var refreshed = 0
+            var lost = 0
+            val state = stamped().apply {
+                onInvalidated = { refreshed++ }
+                onVisibilityLost = { lost++ }
+            }
+            state.syncVisibility("A")
+            state.contentChanged(next)
+            state.caches().forEach { assertTrue("podpis $next: cache ostala platná", it.invalidated) }
+            assertEquals("podpis $next: starý obsah nezmizol", 1, lost)
+            assertEquals("podpis $next: karta sa obnovila $refreshed×", 1, refreshed)
+            // ďalšia akcia s tým istým (známym) podpisom už starý obsah neodstráni
+            if (next != null) {
+                state.contentChanged(next)
+                assertEquals(1, lost)
+            }
+        }
+    }
+
     @Test
     fun vypnutieSkrytychStaryObsahOdstraniZapnutieNie() {
         var lost = 0

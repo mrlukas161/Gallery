@@ -8,6 +8,7 @@ import android.content.Intent
 import android.view.View
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.Lifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -138,6 +139,77 @@ class VisibilityChangeSmokeTest {
         SmokeEnv.assertNoBackgroundCrash("zmena knižnice")
     }
 
+    // Kontrola línie brana069: akcia na Priečinkoch, ktorá viditeľnosť nemení (tu zmena obalu cez DirectoryAdapter
+    // → storeCovers → refreshItems; rovnako premenovanie, zmazanie, kopírovanie, Kôš, Obľúbené), Fotky
+    // NEvyprázdni: starý zoznam, Spomienka aj miesto v mriežke ostanú do nového výsledku (žiadne bliknutie)
+    @Test
+    fun zmenaObaluNaPriecinkochFotkyDrziaZoznamAMiesto() {
+        val library = LibraryFixtures(withMemory = true).install()
+        onPhotos(library) { scenario ->
+            var before: List<String> = emptyList()
+            scenario.onActivity { activity ->
+                before = ArrayList(paths(activity))
+                assertTrue("predpoklad: Spomienka je vidno", memoryRow(activity).isShown)
+                recentGrid(activity).scrollToPosition(before.size - 1)
+                SmokeEnv.settle()
+                assertTrue("predpoklad: mriežka posunutá", firstVisible(activity) > 0)
+                tab(activity, MainTab.FOLDERS)
+                selectOnFolders(activity, listOf(library.folders[1])).actionItemPressed(R.id.cab_use_default)
+                SmokeEnv.settle()
+                assertTrue("obal: Fotky sa nezneplatnili", state(activity).photos.invalidated)
+                assertEquals("obal: Fotky vyprázdnené mimo obrazovky", before.size, paths(activity).size)
+                assertEquals("obal: Fotky vyprázdnené mimo obrazovky", before, paths(activity))
+                assertEquals("obal: recentPaths vyprázdnené", before, state(activity).recentPaths)
+                assertTrue("obal: Spomienka zahodená", state(activity).memoryList?.isNotEmpty() == true)
+                FakeMediaStore.gate = CountDownLatch(1)
+                tab(activity, MainTab.PHOTOS)
+                assertTrue("obal: Fotky sa po návrate nezačali načítavať", state(activity).photos.running)
+                println("DYM viditeľnosť zmena obalu: ${paths(activity).size} z ${before.size} ostalo")
+                assertEquals("obal: po návrate na Fotky prázdna mriežka", before.size, paths(activity).size)
+                assertEquals("obal: po návrate na Fotky prázdna mriežka", before, paths(activity))
+                assertTrue("obal: Spomienka zmizla", memoryRow(activity).isShown)
+                openGate()
+            }
+            SmokeEnv.settle()
+            scenario.onActivity { activity ->
+                assertEquals(before.toSet(), paths(activity).toSet())
+                println("DYM viditeľnosť zmena obalu: prvá viditeľná ${firstVisible(activity)}")
+                assertTrue("obal: mriežka Fotiek začína znova navrchu", firstVisible(activity) > 0)
+                assertTrue("obal: Spomienka po výpočte", memoryRow(activity).isShown)
+            }
+        }
+        SmokeEnv.assertNoBackgroundCrash("zmena obalu na Priečinkoch")
+    }
+
+    // Vylúčenie dvoch priečinkov na Priečinkoch (DirectoryAdapter.tryExcludeFolder → refreshItems) mení podpis
+    // viditeľnosti: fotky vylúčených priečinkov zmiznú z Fotiek HNEĎ – ešte na karte Priečinky a pred výsledkom
+    @Test
+    fun vylucenieNaPriecinkochFotkyHnedBezPriecinkov() {
+        val library = LibraryFixtures(withMemory = true).install()
+        val excluded = library.folders.subList(1, 3) // Screenshots, WhatsApp Images
+        onPhotos(library) { scenario ->
+            scenario.onActivity { activity ->
+                tab(activity, MainTab.FOLDERS)
+                val adapter = selectOnFolders(activity, excluded)
+                FakeMediaStore.gate = CountDownLatch(1)
+                adapter.actionItemPressed(R.id.cab_exclude)
+                assertEquals(excluded.map { it.absolutePath }.toSet(), app.config.excludedFolders)
+                excluded.forEach { assertGone(activity, it, "vylúčenie na Priečinkoch, hneď") }
+                assertNull("vylúčenie na Priečinkoch: stará Spomienka", state(activity).memoryList)
+                tab(activity, MainTab.PHOTOS)
+                excluded.forEach { assertGone(activity, it, "vylúčenie na Priečinkoch, po prepnutí") }
+                openGate()
+            }
+            SmokeEnv.settle()
+            scenario.onActivity { activity ->
+                val expected = library.items.map { it.path }
+                    .filter { path -> excluded.none { inFolder(listOf(path), it).isNotEmpty() } }
+                assertEquals("vylúčenie na Priečinkoch: po výpočte", expected.toSet(), paths(activity).toSet())
+            }
+        }
+        SmokeEnv.assertNoBackgroundCrash("vylúčenie na Priečinkoch")
+    }
+
     private fun onPhotos(library: LibraryFixtures, block: (ActivityScenario<MainActivity>) -> Unit) {
         ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java)).use { scenario ->
             SmokeEnv.settle()
@@ -187,15 +259,7 @@ class VisibilityChangeSmokeTest {
     }
 
     private fun hideOnFolders(activity: MainActivity, folder: File) {
-        val grid = activity.findViewById<RecyclerView>(R.id.directories_grid)
-        val adapter = grid.adapter as? DirectoryAdapter ?: error("mriežka priečinkov nemá adaptér")
-        val position = adapter.dirs.indexOfFirst { it.path == folder.absolutePath }
-        assertTrue("${folder.name} nie je v Priečinkoch: ${adapter.dirs.map { it.path }}", position >= 0)
-        grid.scrollToPosition(position)
-        SmokeEnv.settle()
-        val item = grid.findViewHolderForAdapterPosition(position)?.itemView ?: error("priečinok nie je vykreslený")
-        item.performLongClick()
-        SmokeEnv.settle()
+        val adapter = selectOnFolders(activity, listOf(folder))
         adapter.actionItemPressed(R.id.cab_hide)
         SmokeEnv.settle()
         // prvé skrytie sa pýta s vysvetlením (.nomedia)
@@ -203,6 +267,22 @@ class VisibilityChangeSmokeTest {
             (it as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
         }
         SmokeEnv.settle()
+    }
+
+    // Priečinky: dlhé podržanie prvého priečinka, ďalšie ťukom (výber viacerých); vráti adaptér mriežky
+    private fun selectOnFolders(activity: MainActivity, folders: List<File>): DirectoryAdapter {
+        val grid = activity.findViewById<RecyclerView>(R.id.directories_grid)
+        val adapter = grid.adapter as? DirectoryAdapter ?: error("mriežka priečinkov nemá adaptér")
+        folders.forEachIndexed { index, folder ->
+            val position = adapter.dirs.indexOfFirst { it.path == folder.absolutePath }
+            assertTrue("${folder.name} nie je v Priečinkoch: ${adapter.dirs.map { it.path }}", position >= 0)
+            grid.scrollToPosition(position)
+            SmokeEnv.settle()
+            val item = grid.findViewHolderForAdapterPosition(position)?.itemView ?: error("priečinok nie je vykreslený")
+            if (index == 0) item.performLongClick() else item.performClick()
+            SmokeEnv.settle()
+        }
+        return adapter
     }
 
     private fun tab(activity: Activity, tab: MainTab) {
@@ -218,6 +298,11 @@ class VisibilityChangeSmokeTest {
             ?: error("mriežka Fotiek nemá adaptér")
 
     private fun memoryRow(activity: Activity): View = activity.findViewById(R.id.photos_memory_row)
+
+    private fun recentGrid(activity: Activity): RecyclerView = activity.findViewById(R.id.recent_grid)
+
+    private fun firstVisible(activity: Activity): Int =
+        (recentGrid(activity).layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()
 
     private fun openGate() {
         FakeMediaStore.gate?.countDown()

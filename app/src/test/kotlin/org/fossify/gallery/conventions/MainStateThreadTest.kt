@@ -15,7 +15,8 @@ class MainStateThreadTest {
         val body = refreshBody(MapSources.text("activities/MainActivity.kt"))
         assertTrue("MainActivity nemá refreshItems", body.isNotEmpty())
         assertEquals("refreshItems: stav mimo runOnUiThread", emptyList<String>(), stateOutsideUiThread(body))
-        assertTrue("refreshItems nezneplatní stav", "mState.visibilityChanged()" in body)
+        // zneplatní všetky cache; starý obsah odstráni len pri zmene podpisu viditeľnosti (brana069, kontrola línie)
+        assertTrue("refreshItems nezneplatní stav", "mState.contentChanged(Visibility.signature(this))" in body)
     }
 
     @Test

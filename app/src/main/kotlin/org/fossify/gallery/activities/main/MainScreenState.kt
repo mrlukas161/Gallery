@@ -139,18 +139,33 @@ class MainScreenState {
     }
 
     /**
+     * Akcia v mriežke Priečinkov (`DirectoryAdapter` → `refreshItems`): premenovanie, zmazanie, kopírovanie,
+     * presun, obal, Kôš, Obľúbené, ale aj vylúčenie, zamknutie, odomknutie či odkrytie priečinka. Všetky cache sa
+     * prepočítajú pri najbližšom zobrazení karty. Starý obsah zmizne hneď len vtedy, keď sa zmenil podpis
+     * viditeľnosti [signature] ([syncVisibility]); inak ostane do nového výsledku (žiadne bliknutie, Fotky si
+     * držia miesto v mriežke).
+     */
+    fun contentChanged(signature: String?) {
+        if (!syncVisibility(signature)) {
+            allCaches().forEach { it.invalidate() }
+            onInvalidated?.invoke()
+        }
+    }
+
+    /**
      * Podpis viditeľnosti (`Visibility.signature`: zamknuté, vylúčené, zahrnuté priečinky a zmeny `.nomedia`) pri
      * návrate na hlavnú obrazovku a pri prepnutí karty. Prvé volanie ho len uloží; každé ďalšie pri inom podpise
      * alebo pri `null` (podpis sa nedal zistiť) urobí to isté ako [visibilityChanged] – zmenu mimo hlavnej
-     * obrazovky (Nastavenia, album, skrytie priečinka) nikto iný neohlási.
+     * obrazovky (Nastavenia, album, skrytie priečinka) nikto iný neohlási. Vráti true, keď to bola zmena.
      */
-    fun syncVisibility(signature: String?) {
+    fun syncVisibility(signature: String?): Boolean {
         val changed = signatureKnown && (signature == null || signature != visibilitySignature)
         visibilitySignature = signature
         signatureKnown = true
         if (changed) {
             visibilityChanged()
         }
+        return changed
     }
 
     /**

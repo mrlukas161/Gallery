@@ -2308,13 +2308,15 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         return folders
     }
 
-    // DirectoryAdapter po skrytí, vylúčení, zamknutí, odomknutí, premenovaní a zmazaní priečinka:
-    // fotky zamknutého priečinka nesmú ostať na Fotkách ani v karte Spomienka do vypršania brzdy.
+    // DirectoryAdapter po vylúčení, zamknutí, odomknutí, odkrytí, premenovaní, zmazaní, kopírovaní či presune
+    // priečinka, zmene obalu, vysypaní Koša a zrušení Obľúbených: všetky cache sa prepočítajú (fotky zamknutého
+    // priečinka nesmú ostať na Fotkách ani v karte Spomienka do vypršania brzdy). Starý obsah zmizne hneď len pri
+    // zmene podpisu viditeľnosti – premenovanie, zmazanie, obal či Kôš nechajú Fotky do výsledku (bez bliknutia).
     // Volá sa aj z vlákna na pozadí (premenovanie, vysypanie Koša, zrušenie Obľúbených): stav hlavnej
     // obrazovky a karty sa menia len na hlavnom vlákne (na ňom runOnUiThread beží hneď)
     override fun refreshItems() {
         getDirectories()
-        runOnUiThread { mState.visibilityChanged() }
+        runOnUiThread { mState.contentChanged(Visibility.signature(this)) }
     }
 
     override fun recheckPinnedFolders() {
