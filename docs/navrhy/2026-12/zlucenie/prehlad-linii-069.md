@@ -10,7 +10,11 @@ znova nehlás, pokiaľ oprava nie je chybná. Časť E1a (beh B) sa doplní po j
 - `6cde62900` – línia E2a (4 commity: `469f0b2ce`, `1f78c2485`, `ea6962ed7`, `f37a07281`).
 - `e9989319d` – línia E1a (9 commitov: štyri karty, Zbierky, Viac; strom zhodný s `9fc06cba7`).
 - `6956dd49e` – 0.69.0 (95): blok 0.69.0 v `changelog.html`, „Pripravuje sa" bez štyroch kariet, číslo verzie
-  v `gradle.properties`. **Toto je kontrolovaný stav.**
+  v `gradle.properties`. Tento stav prešla záverečná krížová kontrola (10 pohľadov).
+- `ae6cf77da` – línia brana069 (opravy z krížovej kontroly; 6 commitov, strom zhodný s `3ff1d1392`).
+- `20969cfc5` – drobnosť vedúceho: skrytie priečinka porovná podpis viditeľnosti hneď.
+- `cb7c87ac5` – zoznam zmien 0.69.0: sedem spresnených viet. **Toto je strom záverečného overenia** (ak ho
+  kontrola úprav vedúceho nezmení).
 
 ## Línia E2a – mazanie, potvrdenie pred spracovaním, slová a dialógy
 
@@ -209,6 +213,77 @@ nemá náhľad (fiktívne MP4). Je to Glide v Robolectricu, produkčný kód sa 
 **Riziká z línie:** zvýraznenie riadku v Nastaveniach (stlačený stav na 1,2 s) nemusí byť na telefóne vidno;
 pomoc s batériou na karte Viac sa obnoví až pri návrate na kartu; `JxlCoderShadow` umožní Glide načítať obrázky
 vo všetkých testoch obrazoviek (dnes všetky prechádzajú).
+
+## Línia „brana069" – opravy po záverečnej krížovej kontrole 0.69.0
+
+Vetva `oprava069-brana` nad `6956dd49e` (0.69.0 / 95). Zadania `zadania69/brana069-1.md`, `brana069-2.md`, nálezy
+`zadania69/brana069-nalezy.md`. Zlúčené do `rel-0.69` commitom `ae6cf77da` (strom zhodný s `3ff1d1392`).
+
+### Krok 1 – commity `b72587af8`, `d37549e94`, `501043ecd`
+- **P1 (našlo 5 z 10 pohľadov kontroly):** `MainActivity.refreshItems()` volá `DirectoryAdapter` aj z vlákna na
+  pozadí (zrušenie Obľúbených → pád; vysypanie Koša → chybná hláška „Vyskytla sa neznáma chyba"; premenovanie →
+  chybová hláška). Stav hlavnej obrazovky a karta sa menia už len na hlavnom vlákne (`runOnUiThread`), rovnako
+  obsluha `mState.onInvalidated`.
+- **Späť:** čisté pravidlo `MainScreenRules.back(...)`; na úvodnej karte inej než Priečinky už Späť nevychádza zo
+  skupiny podpriečinkov skrytej karty Priečinky (appka sa zavrie hneď).
+- Text `c4_recent_failed` = „Fotky sa nepodarilo načítať" (bez starého názvu karty).
+- Testy: `conventions/MainStateThreadTest` (statická stráž, kontroluje aj samu seba), `ui/BackgroundRefreshSmokeTest`
+  (skutočné cesty: Obľúbené → Zmazať, vysypanie Koša, `refreshItems` z vlákna), `MainScreenRulesTest` (320
+  kombinácií), `MainTabsSmokeTest` (Späť; prepnutie karty ukončí výber viacerých). Na pôvodnom kóde zlyhalo 8 testov.
+
+### Krok 2 – commity `9f3392cbd`, `eaf0e5410`
+- **P2:** zmena viditeľnosti mimo mriežky priečinkov (vylúčenie a zahrnutie v Nastaveniach, zámok, skrytie v albume)
+  sa nikde neohlásila. Nový podpis viditeľnosti `Visibility.signature` (zamknuté, vylúčené a zahrnuté priečinky +
+  počítadlo zmien `.nomedia` `NoMediaChanges`, ktoré zvyšujú `addNoMedia` aj `removeNoMedia`) sa porovná v
+  `onResume` a pri prepnutí karty. Pri zmene starý obsah zmizne HNEĎ (`onVisibilityLost`: mriežka Fotiek, veta
+  o strope, pás Spomienky), nie až s novým výsledkom; to isté pri vypnutí zobrazenia skrytých.
+- Karta Viac číta uloženú chybu spracovania (`IndexingService.lastErrorPersisted`), veta potvrdenia „Zastaviť
+  spracovanie" nesľubuje samočinné dobehnutie pri štarte appky.
+- Testy: `MainScreenStateTest`, `helpers/VisibilitySignatureTest`, `conventions/NoMediaCounterTest`,
+  `ui/VisibilityChangeSmokeTest` (s bránou `FakeMediaStore.gate` – stav „pred dobehnutím výpočtu"), `MoreTabSmokeTest`.
+  Jedenásť nových testov na pôvodnom kóde zlyhá.
+
+### Nezávislá kontrola celej línie – verdikt ok, 1× P3
+`refreshItems` vyprázdnil Fotky a skryl Spomienku aj pri akciách, ktoré viditeľnosť nemenia (premenovanie, zmazanie,
+kopírovanie, presun, obal, Kôš, Obľúbené); Fotky navyše stratili miesto v mriežke.
+
+### Dopracovanie – commit `3ff1d1392`
+`MainScreenState.contentChanged(signature)`: najprv porovná podpis (`syncVisibility` vracia Boolean). Pri zmene
+urobí to isté ako `visibilityChanged` (starý obsah preč hneď, karta sa obnoví raz); inak len zneplatní všetky cache
+a starý zoznam, miesto v mriežke aj Spomienka ostanú do nového výsledku. Testy: 2 unit + 2 dymové (zmena obalu drží
+zoznam aj miesto; vylúčenie dvoch priečinkov na Priečinkoch odstráni ich fotky hneď). Overené aj chybnou opravou
+bez porovnania podpisu – test súkromia zlyhal, ako má.
+
+### Prekontrola dopracovania – verdikt ok, 0 nálezov
+Zvyškové riziko (nie nález, nie regresia): presun do zamknutého, vylúčeného alebo skrytého cieľa podpis nezmení –
+rozhodnutie vedúceho je v `poznamky-veduceho-069.md` (ide do línie „zámok", 0.69.1).
+
+### Drobnosť vedúceho – commit `20969cfc5`
+Skrytie priečinka pri vypnutom zobrazení skrytých ohlási `DirectoryAdapter.hideFolder` len cez `updateDirectories`,
+nie cez `refreshItems`; podpis sa porovnal až pri prepnutí karty a susedná karta Fotky pri potiahnutí ešte ukazovala
+fotky práve skrytého priečinka. `MainActivity.updateDirectories` teraz volá `runOnUiThread { syncVisibility() }`.
+Testy: `VisibilityChangeSmokeTest.skrytieNaPriecinkochSusedneFotkyHnedBezPrepnutia`, stráž
+`MainStateThreadTest.updateDirectoriesPorovnaPodpisNaHlavnomVlakne`. Overené spustením: s úpravou 11 z 11, s pôvodným
+`MainActivity.kt` zlyhajú presne tieto dva.
+
+### Zoznam zmien – commit `cb7c87ac5`
+Sedem viet (R1–R7) prepísaných skriptom `tools/changelog-069-opravy.py`; veta o súkromí popisuje nové správanie.
+
+**Overené programátorom na `3ff1d1392`:** 1 181 unit testov, 0 zlyhaní; dymové 207 v skúšobnej kópii (48 preskočených
+podľa režimu) a 207 v ostrej appke (47 preskočených), 0 zlyhaní; detekt, lint; `app/schemas` bez zmeny.
+
+**Prijaté odchýlky od zadania:** `@Suppress("TooManyFunctions")` na rozhraní `MainTabPage` a na `PhotosTab`
+(v projekte má precedens); `syncShowHidden` sa volá aj v `MainActivity.syncVisibility()`.
+
+**Neoverené (dá sa len na telefóne):** rýchlosť prepočtu Fotiek na veľkej knižnici; ako pôsobí nakrátko prázdna
+mriežka po zmene viditeľnosti; potiahnutie medzi kartami na HyperOS; vetva SAF v `addNoMedia`; zrušenie Obľúbených,
+vysypanie Koša a premenovanie pri viditeľnom čipe Sféry na Xiaomi 15 / POCO F8.
+
+**Nespravené s dôvodom:** test premenovania priečinka cez `DirectoryAdapter` (Robolectric nezavolá spätné volanie
+`MediaScannerConnection.scanFile`); tú istú vetvu pokrýva test `refreshItems` z vlákna a test zmeny obalu.
+
+**Odložené do 0.69.1:** „Zastaviť spracovanie" a bodka na „Viac" nevidia spracovanie polohy spustené z obrazovky
+Miesta; presun do cieľa mimo filtra viditeľnosti (pozri vyššie).
 
 ## Rozhodnutia vedúceho, ktoré zmenili zadania počas práce
 

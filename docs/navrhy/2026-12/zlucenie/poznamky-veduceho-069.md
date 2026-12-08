@@ -152,3 +152,18 @@ Snímky `diag/snimky/069/krok2/01…05` (411 × 915 dp, skúšobná kópia). Čo
   bez dôvodu z rozhodnutí; Dokumenty 2 → 1, zastavenie spracovania z ≥ 4 na 3, Zálohovať osoby kratší posun;
   o jedno viac majú len úlohy s novým potvrdením pred spracovaním (A5, A11, A12). Použijem na stránke výsledku.
 - Zadania línie „tváre a zámky" sú uzavreté (rozhodnutia T31–T38 + 20 drobných úprav skriptom).
+- Do 0.69.1 na preverenie (z časti „nepreverené" pohľadov, nie sú to potvrdené nálezy): spomienka spočítaná pri
+  prvom spustení bez oprávnenia sa môže držať až 30 minút; krátke okno po štarte úlohy, keď riadok na karte Viac
+  hovorí „ťuknutím sa dokončí zvyšok", hoci ťuk už otvorí rozpis; „Vymazať cache" počas bežiacej automatickej
+  zálohy (záloha by len zlyhala); výkon `PeopleIndex.get` pri štarte na karte Hľadať s veľkou knižnicou tvárí
+  (na stránke na vyskúšanie je na to položka).
+- **Presun do neviditeľného cieľa (8. 12., 12:18, z prekontroly línie brana069 – zvyškové riziko, nie nález):**
+  keď sa obsah priečinka presunie (`DirectoryAdapter.copyMoveTo`) do zamknutého, vylúčeného alebo skrytého
+  priečinka, podpis viditeľnosti sa nezmení. Cache sa zneplatnia (`contentChanged`), ale starý zoznam Fotiek ostane
+  do nového výsledku – ten sa začne počítať až po zobrazení karty Fotky. To isté platí pre presun jednotlivých
+  fotiek z albumu alebo prehliadača (po návrate zmenu zistí až `checkLastMediaChanged`, perióda 3 s). V 0.68
+  `refreshItems` zoznam „Posledné" nezneplatnil vôbec (len `getDirectories()`), takže 0.69.0 je lepšia, nie horšia.
+  **Rozhodnutie:** do 0.69.0 nesiaham (cieľ presunu pozná len `DirectoryAdapter`/commons, nie hlavná obrazovka);
+  ide do línie „zámok" (0.69.1) ako požiadavka: presun alebo kopírovanie do cieľa mimo filtra viditeľnosti –
+  z Priečinkov, z albumu aj z prehliadača – sa hlási ako zmena viditeľnosti (starý obsah Fotiek a Spomienky zmizne
+  hneď). Na stránke na vyskúšanie je to medzi známymi drobnosťami.
