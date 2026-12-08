@@ -141,3 +141,18 @@ Tu je to, čo potrebovalo rozhodnutie. R44–R51 sú záväzné rovnako ako R1�
 | R49 | TRANSITION bez starého modelu obrazu: automatická úloha by mimo nabíjania prepočítala celú knižnicu (proti R23) | Mimo nabíjania spracuje úloha v tomto stave len fotky pridané PO začiatku prechodu. Všetko staršie rieši prepočet pri nabíjaní (`TASK_CLIP_UPGRADE`). Pri nabíjaní bez obmedzenia. Test s hranicou času. |
 | R50 | Každý dôvod zlyhania samokontroly okrem `golden_mismatch` vedie pred prepnutím k BROKEN a zmazaniu 285 MB – aj `jpeg_missing` (obrázok z assetu sa nepodarilo dekódovať, napr. prechodný nedostatok pamäte) | Zlyhané dekódovanie obrázka samokontroly nie je chyba súborov modelu: nič sa nemaže, BROKEN sa nenastaví, samokontrola sa zopakuje pri ďalšom behu. V správe je to `golden_mismatch` s `detail = asset_decode`. Test. |
 | R51 | Zmeny, ktoré prepínač `ENABLED` nevypína | Východisko: pri `ENABLED = false` sa appka správa presne ako 0.69. SPOLOCNE dostane oddiel „Zmeny, ktoré prepínač nevypína" s úplným zoznamom; každá položka má dôvod a test. Konkrétne: (a) stará cesta hľadania si pri vektore inej dĺžky zachová dnešné správanie (súčin cez kratšiu dĺžku), hľadanie nesmie spadnúť do chyby – `VectorMath.dot` s prísnou kontrolou dĺžky je len pre nový index; (b) kontrola dĺžky 2 048 B pri odosielaní starého vektora rodine je prijatá ako bezpečná zmena a ide do zoznamu; (c) ostatné nájdené položky rovnako: buď zachovať dnešné správanie, alebo zapísať do zoznamu s testom. |
+
+## 10. Rozhodnutia k otázkam redaktora po zapracovaní nálezov (R52–R56, 8. 12. 09:30)
+
+Redaktor zapracoval 24 z 25 nálezov (jeden platil len čiastočne) a položil päť otázok. Štyri nálezy druhej
+kontroly, ktoré mal v podklade odrezané (koniec behu po `s.broken`, `clipIndexed` ako `internal`, odkaz na
+všetky rozhodnutia v SPOLOCNE, čítanie prítomnosti starého modelu bez `mkdirs`), vedúci overil v textoch sám –
+sú zapracované cez R43.
+
+| Č. | Otázka | Rozhodnutie |
+|---|---|---|
+| R52 | R49: hranica „začiatok prechodu" = čas poslednej zmeny súboru `visual.onnx`; platí aj pre ručne spustenú úlohu mimo nabíjania | **Áno.** Čas fotky je `DATE_ADDED`. Keď sa čas súboru nedá prečítať, je nulový alebo v budúcnosti, berie sa „teraz" (mimo nabíjania sa potom nespracuje nič staršie – bezpečný smer). Ručný beh mimo nabíjania spracuje len fotky po hranici, zvyšok ostáva na nabíjanie; H2-8 to musí používateľovi povedať pravdivo (zapísať do G.2). |
+| R53 | R47: záznam do diagnostiky = kľúč `SearchMeta.LOAD_LIMIT_STAMP` a jeden `Log.w`; ručné „skús znova" je `clearBroken`, ktoré maže aj tento kľúč | **Áno.** `Log.w` bez ciest a bez mien súborov používateľa. |
+| R54 | R41: `cancel` vracia `CancelResult` (DONE, NOT_ALLOWED, ALREADY_SWITCHED, TRY_AGAIN, DISABLED) namiesto `Boolean` zo zmluvy A.8 | **Áno**, zmluva A.8 sa mení. |
+| R55 | R50 a dôvod `shape` (zlá dĺžka alebo počet vektorov pri samokontrole) | Výnimku má naozaj len nedekódovaný obrázok samokontroly. `shape` sa správa ako ostatné zlyhania samokontroly: pred prepnutím BROKEN, po prepnutí zmazanie súborov; opätovné stiahnutie je len ručné, takže slučka sťahovania nevznikne. |
+| R56 | R15 v G.2: ako zapnúť jadro len v skúšobnej kópii | Úloha pre H2-8: jadro zapína funkcia, ktorá v ostrej appke vracia vždy `false` a v skúšobnej kópii (`BuildConfig.DEBUG`) hodnotu skrytého prepínača v Nastaveniach (predvolene vypnutý). Statický test stráži, že mimo `BuildConfig.DEBUG` sa hodnota nedá zapnúť. V ostrej appke sa jadro zapne až samostatným rozhodnutím vedúceho po meraní na telefóne (R15). |
