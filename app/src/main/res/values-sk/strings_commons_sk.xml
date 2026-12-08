@@ -16,6 +16,13 @@
         <item quantity="many">UPOZORNENIE: Chystáš sa vymazať %d priečinkov</item>
         <item quantity="other">UPOZORNENIE: Chystáš sa vymazať %d priečinkov</item>
     </plurals>
+    <!-- priebeh mazania: sloveso „vymazať“ ako v potvrdeniach (E2a) -->
+    <plurals name="deleting_items">
+        <item quantity="one">Vymazáva sa %d položka</item>
+        <item quantity="few">Vymazávajú sa %d položky</item>
+        <item quantity="many">Vymazáva sa %d položiek</item>
+        <item quantity="other">Vymazáva sa %d položiek</item>
+    </plurals>
     <string name="are_you_sure_delete">Naozaj chceš vymazať túto položku?</string>
     <string name="are_you_sure_recycle_bin">Naozaj chceš presunúť túto položku do Koša?</string>
     <string name="deletion_confirmation">Naozaj chceš vymazať %s?</string>
@@ -45,7 +52,10 @@
     <string name="file_already_exists_overwrite">Súbor „%s“ už existuje. Prepísať?</string>
     <string name="folder_already_exists">Priečinok „%s“ už existuje</string>
     <string name="filename_invalid_characters_placeholder">Názov súboru „%s“ obsahuje neplatné znaky</string>
-    <string name="deleting_folder">Odstraňuje sa priečinok „%s“</string>
+    <string name="deleting_folder">Vymazáva sa priečinok „%s“</string>
+    <string name="could_not_create_folder">Nepodarilo sa vytvoriť priečinok „%s“</string>
+    <string name="could_not_create_file">Nepodarilo sa vytvoriť súbor „%s“</string>
+    <string name="source_file_doesnt_exist">Zdrojový súbor „%s“ neexistuje</string>
     <string name="append">Pridať „_1“</string>
     <string name="date_time_pattern_info">Na pomenovanie súborov môžeš použiť tieto vzory:\n\n%Y - rok\n%M - mesiac\n%D - deň\n%h - hodina\n%m - minúta\n%s - sekunda</string>
     <string name="select_file">Vyber súbor</string>
@@ -113,6 +123,12 @@
     <string name="default_tab_to_open">Karta otvorená po spustení appky</string>
     <string name="prevent_phone_from_sleeping">Nenechať zariadenie uspať, kým je appka v popredí</string>
     <string name="search_files">Hľadať</string>
+    <!-- karta aj obrazovka sa volajú „Hľadať“ (E2a) -->
+    <string name="search">Hľadať</string>
+    <string name="search_folders">Hľadať priečinky</string>
+    <!-- výber = dlhé podržanie; text appky vo values/ by nad slovenským textom knižnice nevyhral -->
+    <string name="select_all">Vybrať všetko</string>
+    <string name="loading">Načítavam…</string>
     <string name="search_in_placeholder">Hľadať v priečinku „%s“</string>
     <string name="sort_by">Zoradiť</string>
     <string name="type_2_characters">Na spustenie hľadania zadaj aspoň 2 znaky.</string>

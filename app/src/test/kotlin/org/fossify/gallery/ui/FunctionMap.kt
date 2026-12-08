@@ -2,12 +2,18 @@ package org.fossify.gallery.ui
 
 import android.app.Activity
 import android.app.Application
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import org.fossify.gallery.R
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.services.IndexingService
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowDialog
 import java.io.File
 
 /**
@@ -125,10 +131,29 @@ object FunctionMap {
     private const val START_TAB = "start_tab"
     private const val MORE_TAB = "activities/main/MoreTab.kt"
 
+    // jeden dialóg pred ručným spustením spracovania (IndexStartFlow, A5, A11)
+    private const val START_DIALOG = "e2a_index_start_title"
+
     private fun prefs(context: Context) = context.getSharedPreferences(FACES_PREFS, Context.MODE_PRIVATE)
 
     private fun prefFlag(key: String, value: Boolean) =
         Effect.State("$key = $value") { c -> prefs(c).getBoolean(key, !value) == value }
+
+    /** Je otvorený dialóg s textom [res] (dialóg, ktorý otvorilo tlačidlo iného dialógu). */
+    private fun dialogOpen(what: String, res: Int) = Effect.State("otvorený dialóg $what") { c ->
+        ShadowDialog.getShownDialogs().any { it.isShowing && c.getString(res) in viewTexts(it.window?.decorView) }
+    }
+
+    private fun viewTexts(view: View?): List<String> = when (view) {
+        is TextView -> listOf(view.text.toString())
+        is ViewGroup -> (0 until view.childCount).flatMap { viewTexts(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    private val clipboardHasText = Effect.State("adresa v schránke") { c ->
+        val clip = c.getSystemService(ClipboardManager::class.java)?.primaryClip
+        clip != null && clip.itemCount > 0 && !clip.getItemAt(0).text.isNullOrEmpty()
+    }
 
     /** Nastaví súkromné pole aktivity (stav, ktorý obrazovka inak počíta na pozadí). */
     fun setField(activity: Activity, name: String, value: Any) {
@@ -266,25 +291,36 @@ object FunctionMap {
 
     private val settingsIndexing = listOf(
         Row("S1a", Screen.SETTINGS, "Spracovanie knižnice – chýba len model", Trigger.Click(INDEX_OVERVIEW),
-            listOf(Effect.Indexing(IndexingService.TASK_CLIP)),
+            listOf(Effect.Dialog(START_DIALOG), Effect.Indexing(IndexingService.TASK_CLIP, allowMetered = true)),
             confirm = true,
             prepareActivity = { setField(it, "overviewClipModelOnly", true) },
-            note = "SearchScreen.downloadClip (ako Viac r. 33b)"),
+            note = "IndexStartFlow „chýba len model“ (TASK_CLIP); bez modelu na mobilných dátach (Robolectric) " +
+                "len „Stiahnuť a spustiť“ / Zrušiť"),
         Row("S1b", Screen.SETTINGS, "Spracovanie knižnice – spustiť všetko", Trigger.Click(INDEX_OVERVIEW),
             listOf(
-                Effect.Dialog("a3_clip_metered_title"),
+                Effect.Dialog(START_DIALOG),
                 Effect.Indexing(IndexingService.TASK_ALL, allowMetered = true),
             ),
             confirm = true,
             prepareActivity = { setField(it, "overviewClipModelOnly", false) },
-            note = "bez modelu na mobilných dátach (Robolectric) najprv otázka; s modelom alebo na Wi-Fi rovno"),
+            note = "IndexStartFlow „všetko“; bez modelu na mobilných dátach (Robolectric) „Stiahnuť a spustiť“ = " +
+                "allowMetered true; „Spustiť“ vždy false; počas behu ťuk otvorí rozpis (IndexStartSmokeTest)"),
         Row("S2", Screen.SETTINGS, "Spracovanie knižnice – podržanie (rozpis)",
             Trigger.LongClick(INDEX_OVERVIEW), listOf(Effect.Dialog())),
+        Row("S2b", Screen.SETTINGS, "Rozpis – „Spracovať všetko“", Trigger.LongClick(INDEX_OVERVIEW),
+            listOf(
+                Effect.Dialog("index_detail_title"),
+                dialogOpen("IndexStartFlow", R.string.e2a_index_start_title),
+                Effect.NoIndexing,
+            ),
+            confirm = true,
+            note = "tlačidlo rozpisu otvorí dialóg IndexStartFlow druhu „všetko“ (služba až po jeho potvrdení)"),
         Row("S3", Screen.SETTINGS, "Pokročilé nástroje", Trigger.Click("settings_adv_toggle_holder"),
             listOf(Effect.Visible("settings_face_indexing_holder"), prefFlag("adv_tools_open", true)),
             prepare = { prefs(it).edit().putBoolean("adv_tools_open", false).commit() }),
         Row("S4", Screen.SETTINGS, "Rozpoznávanie tvárí", Trigger.Click("settings_face_indexing_holder"),
-            listOf(Effect.Indexing(IndexingService.TASK_FACES)), advanced = true),
+            listOf(Effect.Dialog(START_DIALOG), Effect.Indexing(IndexingService.TASK_FACES)),
+            confirm = true, advanced = true),
         Row("S5", Screen.SETTINGS, "Odhad presnosti", Trigger.Click("settings_face_accuracy_holder"),
             listOf(Effect.Quiet("prepočet beží na pozadí, výsledok je len v súhrne riadku", listOf(FACE_ACCURACY))),
             advanced = true),
@@ -298,21 +334,29 @@ object FunctionMap {
             hiddenInTest = "riadok je len keď čaká prepracovanie tvárí alebo import Picasy (SA:1243)",
             hiddenNeedles = listOf("settingsFaceV2Holder.setOnClickListener", "IndexingService.TASK_FACE_V2")),
         Row("S9", Screen.SETTINGS, "Rozpoznávanie textu", Trigger.Click("settings_ocr_holder"),
-            listOf(Effect.Indexing(IndexingService.TASK_OCR)), advanced = true),
+            listOf(Effect.Dialog(START_DIALOG), Effect.Indexing(IndexingService.TASK_OCR)),
+            confirm = true, advanced = true),
         Row("S10", Screen.SETTINGS, "Rozpoznávanie textu automaticky", Trigger.Click("settings_auto_ocr_holder"),
             listOf(prefFlag("auto_ocr", true), Effect.Indexing(IndexingService.TASK_OCR)), advanced = true,
             prepare = { prefs(it).edit().putBoolean("auto_ocr", false).commit() },
             note = "voľba; pri zapnutí rovno spustí rozpoznávanie textu"),
         Row("S11", Screen.SETTINGS, "QR a čiarové kódy", Trigger.Click("settings_qr_holder"),
-            listOf(Effect.Indexing(IndexingService.TASK_QR)), advanced = true),
+            listOf(Effect.Dialog(START_DIALOG), Effect.Indexing(IndexingService.TASK_QR)),
+            confirm = true, advanced = true),
         Row("S12", Screen.SETTINGS, "Podobné a duplikáty", Trigger.Click("settings_phash_holder"),
-            listOf(Effect.Indexing(IndexingService.TASK_PHASH)), advanced = true),
+            listOf(Effect.Dialog(START_DIALOG), Effect.Indexing(IndexingService.TASK_PHASH)),
+            confirm = true, advanced = true),
         Row("S13", Screen.SETTINGS, "Hľadanie predmetov", Trigger.Click("settings_clip_holder"),
-            listOf(Effect.Dialog("a3_clip_metered_title"), Effect.Indexing(IndexingService.TASK_CLIP)),
-            confirm = true, advanced = true, note = "bez modelu na mobilných dátach najprv otázka"),
+            listOf(Effect.Dialog(START_DIALOG), Effect.Indexing(IndexingService.TASK_CLIP)),
+            confirm = true, advanced = true, note = "IndexStartFlow (jedna úloha); bez modelu povie veľkosť"),
         Row("S14", Screen.SETTINGS, "Hľadanie po slovensky (AI model)", Trigger.Click("settings_clip_ml_holder"),
-            listOf(prefFlag("clip_ml", true), Effect.Indexing(IndexingService.TASK_CLIP_ML)),
-            confirm = true, advanced = true, note = "bez modelu: stiahnuť a zapnúť; s modelom len prepína clip_ml"),
+            listOf(
+                Effect.Dialog(START_DIALOG),
+                prefFlag("clip_ml", true),
+                Effect.Indexing(IndexingService.TASK_CLIP_ML),
+            ),
+            confirm = true, advanced = true,
+            note = "bez modelu: IndexStartFlow, potom stiahnuť a zapnúť; s modelom len prepína clip_ml (bez dialógu)"),
         Row("S15", Screen.SETTINGS, "Automatické spracovanie", Trigger.Click("settings_auto_index_holder"),
             listOf(prefFlag("auto_index", true), Effect.Indexing(IndexingService.TASK_AUTO)),
             note = "voľba; zapnutie rozbehne automatický beh hneď (startAutoNow)"),
@@ -325,6 +369,14 @@ object FunctionMap {
         Row("S17", Screen.SETTINGS, "Server pre PC – podržanie", Trigger.LongClick("settings_pc_server_holder"),
             listOf(Effect.Quiet("odkaz sa kopíruje len keď server beží (v teste nebeží)",
                 listOf("settingsPcServerHolder.setOnLongClickListener", "copyServerLink(silent = false)")))),
+        Row("S17b", Screen.SETTINGS, "Server pre PC – Kopírovať adresu",
+            Trigger.Click("settings_pc_server_copy_holder"),
+            listOf(clipboardHasText),
+            hiddenInTest = "riadok len keď server beží a má adresu (v teste nebeží)",
+            hiddenNeedles = listOf(
+                "settingsPcServerCopyHolder.setOnClickListener { copyServerLink(silent = false) }",
+                "sync.isRunning && sync.shareUrl() != null",
+            )),
         Row("S18", Screen.SETTINGS, "Fotoaparát pre PC", Trigger.Click("settings_pc_camera_holder"),
             listOf(Effect.Screen("PcCameraActivity")),
             prepare = { shadowOf(it.packageManager).setSystemFeature(PackageManager.FEATURE_CAMERA_ANY, true) },
@@ -356,9 +408,13 @@ object FunctionMap {
             hiddenNeedles = listOf("showRecycleBinEmptyingDialog"),
             note = "s obsahom: potvrdenie vysypania → emptyTheRecycleBin"),
         Row("S28", Screen.SETTINGS, "Vymazať cache", Trigger.Click("settings_clear_cache_holder"),
-            listOf(Effect.State("cache je prázdna") { !File(it.cacheDir, CACHE_PROBE).exists() }),
+            listOf(
+                Effect.Dialog("e2a_clear_cache_message"),
+                Effect.State("cache je prázdna") { !File(it.cacheDir, CACHE_PROBE).exists() },
+            ),
+            confirm = true,
             prepare = { File(it.cacheDir, CACHE_PROBE).writeText("x") },
-            note = "bez potvrdenia (potvrdenie pridá E2a)"),
+            note = "najprv potvrdenie s nadpisom „Vymazať cache“; pred potvrdením nič (IndexStartSmokeTest)"),
         Row("S29a", Screen.SETTINGS, "Exportovať obľúbené", Trigger.Click("settings_export_favorites_holder"),
             listOf(Effect.Dialog())),
         Row("S29b", Screen.SETTINGS, "Importovať obľúbené", Trigger.Click("settings_import_favorites_holder"),

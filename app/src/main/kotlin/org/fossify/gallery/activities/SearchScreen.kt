@@ -12,9 +12,7 @@ import android.view.View
 import android.widget.TextView
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
-import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getProperTextColor
-import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.extensions.toast
 import org.fossify.gallery.R
 import org.fossify.gallery.clip.ClipMlModels
@@ -23,6 +21,7 @@ import org.fossify.gallery.clip.DescribedPage
 import org.fossify.gallery.clip.DescriptionNotice
 import org.fossify.gallery.clip.MoreLead
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.helpers.IndexStartFlow
 import org.fossify.gallery.helpers.MediaFetcher
 import org.fossify.gallery.helpers.SmartSearchResult
 import org.fossify.gallery.models.Medium
@@ -191,37 +190,17 @@ internal object SearchScreen {
         if (ClipModels.bothPresent(activity)) {
             start()
         } else {
-            confirmOnMetered(activity, activity.getString(R.string.a3_clip_size_main), start)
+            IndexStartFlow.confirmOnMetered(activity, activity.getString(R.string.a3_clip_size_main), start)
         }
     }
 
     // rovnaká cesta ako Nastavenia → Hľadanie po slovensky: stiahne viacjazyčný model a zapne ho
     private fun downloadMultilingual(activity: Activity) {
-        confirmOnMetered(activity, activity.getString(R.string.a3_clip_size_ml)) {
+        IndexStartFlow.confirmOnMetered(activity, activity.getString(R.string.a3_clip_size_ml)) {
             activity.getSharedPreferences("galeria_faces", Context.MODE_PRIVATE).edit()
                 .putBoolean("clip_ml", true).apply()
             IndexingService.start(activity, IndexingService.TASK_CLIP_ML)
             activity.toast(R.string.clip_ml_downloading)
         }
     }
-
-    // na Wi-Fi rovno, na mobilných dátach až po potvrdení s objemom dát (ako v Nastaveniach)
-    private fun confirmOnMetered(activity: Activity, sizeText: String, action: () -> Unit) {
-        if (!ClipModels.isMeteredNetwork(activity)) {
-            action()
-            return
-        }
-        val pad = (activity.resources.displayMetrics.density * DIALOG_PADDING_DP).toInt()
-        val tv = TextView(activity).apply {
-            text = activity.getString(R.string.a3_clip_metered_text, sizeText)
-            setTextColor(activity.getProperTextColor())
-            setPadding(pad, pad, pad, 0)
-        }
-        activity.getAlertDialogBuilder()
-            .setPositiveButton(R.string.a3_clip_metered_download) { _, _ -> action() }
-            .setNegativeButton(org.fossify.commons.R.string.cancel, null)
-            .apply { activity.setupDialogStuff(tv, this, R.string.a3_clip_metered_title) }
-    }
-
-    private const val DIALOG_PADDING_DP = 20
 }

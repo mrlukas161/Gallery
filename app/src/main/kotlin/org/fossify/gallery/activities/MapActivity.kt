@@ -32,6 +32,7 @@ import org.fossify.gallery.faces.GeoIndexer
 import org.fossify.gallery.faces.PeopleDatabase
 import org.fossify.gallery.faces.PeopleIndex
 import org.fossify.gallery.faces.QrDatabase
+import org.fossify.gallery.helpers.MapStatus
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.DelayedMapListener
 import org.osmdroid.events.MapListener
@@ -100,7 +101,6 @@ class MapActivity : SimpleActivity() {
         setupTopAppBar(binding.mapAppbar, NavigationIcon.Arrow)
         // POZOR: sem nepridávať plošné updateTextColors — jediný text (map_status) je zámerne
         // biely na tmavom prekrytí nad mapou a prefarbenie by ho vo svetlej téme rozbilo
-        if (filterPaths != null) binding.mapToolbar.title = getString(R.string.map_selection)
         binding.mapView.onResume()
         binding.mapView.postDelayed(zoomWatcher, 300)
     }
@@ -175,14 +175,17 @@ class MapActivity : SimpleActivity() {
     }
 
     // prázdny stav mapy: stavový text (rovnaký ako pri indexovaní) povie, že sa nenašlo nič na zobrazenie;
-    // kým beží indexovanie polohy, má stavový text prednosť a prázdny stav sa nehlási
+    // kým beží indexovanie polohy, má stavový text prednosť a prázdny stav sa nehlási.
+    // Titulok je vždy „Miesta“ – že mapa ukazuje len výsledky hľadania alebo má zapnutý filter, povie stavový text.
     private fun updateEmptyState() {
         if (indexing) {
             return
         }
 
-        if (points.isEmpty()) {
-            binding.mapStatus.text = getString(R.string.c4_map_empty)
+        val filtered = filterPerson != null || filterQrOnly || !showPhotos || !showVideos
+        val status = MapStatus.textRes(points.isEmpty(), filterPaths != null, filtered)
+        if (status != null) {
+            binding.mapStatus.text = getString(status)
             binding.mapStatus.beVisible()
         } else {
             binding.mapStatus.beGone()
@@ -299,9 +302,6 @@ class MapActivity : SimpleActivity() {
                         persons.forEachIndexed { i, p -> if (checked[i + personOffset]) p.id?.let { sel.add(it) } }
                         filterPerson = if (sel.isEmpty()) null else sel
                         filterQrOnly = checked[qrIndex]
-                        binding.mapToolbar.title =
-                            if (filterPerson != null || filterQrOnly || !showPhotos || !showVideos) getString(R.string.map_selection)
-                            else getString(R.string.app_name_brand)
                         reloadPoints()
                     }
                     .setNeutralButton(R.string.clear_filter) { _, _ ->
@@ -313,7 +313,7 @@ class MapActivity : SimpleActivity() {
                     }
                     .setNegativeButton(org.fossify.commons.R.string.cancel, null)
                     .apply {
-                        setupDialogStuff(dialogView, this, R.string.filter_media)
+                        setupDialogStuff(dialogView, this, R.string.e2a_filter_map)
                     }
             }
         }

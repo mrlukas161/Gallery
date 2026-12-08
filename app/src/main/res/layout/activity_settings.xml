@@ -1492,6 +1492,24 @@
 
             </RelativeLayout>
 
+            <!-- Kopírovať adresu servera (viditeľnosť nastaví SettingsActivity: len keď server beží a má adresu) -->
+            <RelativeLayout
+                android:id="@+id/settings_pc_server_copy_holder"
+                style="@style/SettingsHolderTextViewOneLinerStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/settings_pc_server_copy"
+                    style="@style/SettingsTextLabelStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/e2a_pc_server_copy" />
+
+            </RelativeLayout>
+
             <!-- Fotoaparát pre PC (skryje sa v zariadení bez fotoaparátu) -->
             <RelativeLayout
                 android:id="@+id/settings_pc_camera_holder"

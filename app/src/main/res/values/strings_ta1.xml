@@ -29,7 +29,7 @@
     <string name="ta1_auto_backup_enable">Zapnúť</string>
     <string name="ta1_auto_backup_disable">Vypnúť</string>
     <string name="ta1_auto_backup_now">Zálohovať teraz</string>
-    <string name="ta1_auto_backup_done">Záloha je v priečinku %1$s. Ponechávajú sa 4 posledné.</string>
+    <string name="ta1_auto_backup_done">Záloha je v priečinku „%1$s“. Ponechávajú sa 4 posledné.</string>
     <string name="ta1_restore_auto_title">Obnoviť zo zálohy</string>
     <string name="ta1_restore_auto_summary">Vyber automatickú zálohu. Chýbajúce osoby, mená a priradenia sa doplnia, nič sa neprepíše ani neodstráni.</string>
     <string name="ta1_restore_auto_none">Automatická záloha sa nenašla. Vyber súbor zálohy ručne.</string>

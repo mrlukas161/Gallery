@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Línia E2a: jedno potvrdenie mazania podľa DeletePolicy (Kôš + potvrdenie, natrvalo len v Koši a pri vypnutom Koši) -->
+<resources>
+    <!-- súbory (album, prehliadač, Hľadanie, mriežka fotiek); %s = „meno“ (veľkosť) alebo „N položiek (veľkosť)“ -->
+    <string name="e2a_delete_files_to_bin">Naozaj chceš presunúť %s do Koša?</string>
+    <string name="e2a_delete_files_permanent_in_bin">Naozaj chceš natrvalo vymazať %s z Koša?</string>
+    <string name="e2a_delete_files_permanent_bin_off">Naozaj chceš natrvalo vymazať %s? Kôš je vypnutý, súbory sa už nebudú dať vrátiť.</string>
+
+    <!-- priečinky: presúvajú sa len fotky a videá PRIAMO v priečinku (podľa Filtra médií) -->
+    <string name="e2a_delete_folder_to_bin">Fotky a videá priamo v priečinku „%s“ pôjdu do Koša.</string>
+    <plurals name="e2a_delete_folders_to_bin">
+        <item quantity="one">Fotky a videá priamo v %d priečinku pôjdu do Koša.</item>
+        <item quantity="few">Fotky a videá priamo v %d priečinkoch pôjdu do Koša.</item>
+        <item quantity="many">Fotky a videá priamo v %d priečinkoch pôjdu do Koša.</item>
+        <item quantity="other">Fotky a videá priamo v %d priečinkoch pôjdu do Koša.</item>
+    </plurals>
+    <string name="e2a_delete_folder_permanent">Fotky a videá priamo v priečinku „%s“ sa vymažú natrvalo.</string>
+    <plurals name="e2a_delete_folders_permanent">
+        <item quantity="one">Fotky a videá priamo v %d priečinku sa vymažú natrvalo.</item>
+        <item quantity="few">Fotky a videá priamo v %d priečinkoch sa vymažú natrvalo.</item>
+        <item quantity="many">Fotky a videá priamo v %d priečinkoch sa vymažú natrvalo.</item>
+        <item quantity="other">Fotky a videá priamo v %d priečinkoch sa vymažú natrvalo.</item>
+    </plurals>
+    <string name="e2a_delete_locked_skipped">Zamknuté priečinky sa vynechajú.</string>
+    <string name="e2a_delete_subfolders_stay">Podpriečinky ostanú.</string>
+    <string name="e2a_delete_empty_folder">Prázdny priečinok sa potom vymaže.</string>
+    <string name="e2a_delete_empty_folders">Prázdne priečinky sa potom vymažú.</string>
+    <string name="e2a_delete_virtual_skipped">Kôš a Obľúbené sa pri hromadnom mazaní vynechajú.</string>
+
+    <!-- jediný vybraný virtuálny priečinok Obľúbené: ruší označenia v celej databáze, preto bez počtu -->
+    <string name="e2a_clear_favorites_confirmation">Zrušiť označenie Obľúbené pri všetkých fotkách a videách? Súbory ostanú na mieste.</string>
+
+    <!-- výber, z ktorého po vynechaní nič neostalo (krátka hláška, žiadne potvrdenie) -->
+    <string name="e2a_delete_nothing_virtual">Kôš a Obľúbené sa hromadne nemažú. Vyber ich jednotlivo.</string>
+    <string name="e2a_delete_nothing_locked">Zamknuté priečinky sa hromadne nemažú. Vyber ich jednotlivo.</string>
+    <!-- vo výbere boli len automatické albumy (Videá, GIFy, RAW) – nie sú to priečinky -->
+    <string name="e2a_delete_nothing_smart_albums">Automatické albumy sa nedajú zmazať. Fotky zmaž priamo v albume.</string>
+    <string name="e2a_delete_nothing_virtual_locked">Kôš, Obľúbené a zamknuté priečinky sa hromadne nemažú. Vyber ich jednotlivo.</string>
+
+    <!-- tlačidlá potvrdenia -->
+    <string name="e2a_delete_button_bin">Do Koša</string>
+    <string name="e2a_delete_button_permanent">Vymazať natrvalo</string>
+
+    <!-- IndexStartFlow: jedno potvrdenie pred ručným spustením spracovania knižnice (A5, A11) -->
+    <string name="e2a_index_start_title">Spracovanie knižnice</string>
+    <string name="e2a_index_what_all">Appka prejde celú knižnicu: tváre, miesta, text na fotkách, QR kódy, podobné fotky a predmety na hľadanie.</string>
+    <string name="e2a_index_what_all_light">Ľahký profil: appka prejde celú knižnicu len kvôli tváram a miestam.</string>
+    <string name="e2a_index_what_model_only">Knižnica je spracovaná, chýba len hľadanie predmetov.</string>
+    <string name="e2a_index_task_faces">Spustí sa rozpoznávanie tvárí v celej knižnici.</string>
+    <string name="e2a_index_task_ocr">Spustí sa rozpoznávanie textu v celej knižnici.</string>
+    <string name="e2a_index_task_qr">Spustí sa hľadanie QR a čiarových kódov v celej knižnici.</string>
+    <string name="e2a_index_task_phash">Spustí sa hľadanie podobných fotiek a duplikátov v celej knižnici.</string>
+    <string name="e2a_index_task_clip">Spustí sa hľadanie predmetov v celej knižnici.</string>
+    <string name="e2a_index_task_clip_ml">Zapne sa hľadanie po slovensky.</string>
+    <string name="e2a_index_task_other">Spustí sa spracovanie knižnice.</string>
+    <!-- %1$s = názov modelu (e2a_index_model_*), %2$s = veľkosť (a3_clip_size_main / a3_clip_size_ml) -->
+    <string name="e2a_index_model_download">Stiahne sa model na %1$s (%2$s).</string>
+    <string name="e2a_index_model_metered">Si na mobilných dátach – model na %1$s má %2$s.</string>
+    <string name="e2a_index_model_metered_all">Si na mobilných dátach – model na %1$s má %2$s. Môžeš ho stiahnuť teraz, alebo spustiť spracovanie bez hľadania predmetov; to sa dá spustiť neskôr v Nastaveniach (Pokročilé nástroje → Hľadanie predmetov).</string>
+    <string name="e2a_index_model_objects">hľadanie predmetov</string>
+    <string name="e2a_index_model_slovak">hľadanie po slovensky</string>
+    <string name="e2a_index_already_running">Spracovanie už beží. Spustí sa len to, čo ešte nebeží.</string>
+    <string name="e2a_index_background">Beží na pozadí s oznámením a dá sa kedykoľvek zastaviť. Fotky neopúšťajú telefón.</string>
+    <string name="e2a_index_button_start">Spustiť</string>
+    <string name="e2a_index_button_download">Stiahnuť a spustiť</string>
+    <string name="e2a_index_button_without_objects">Spustiť bez hľadania predmetov</string>
+    <!-- rozpis podľa úloh (IndexDetailDialog): doplní úlohy, ktoré ešte nebežia -->
+    <string name="e2a_index_detail_process_all">Spracovať všetko</string>
+
+    <!-- Nastavenia: Vymazať cache (nadpis potvrdenia = text riadku clear_cache) -->
+    <string name="e2a_clear_cache_message">Vymažú sa dočasné súbory appky, napríklad uložené náhľady. Fotky, videá ani nastavenia sa nezmažú.</string>
+    <string name="e2a_clear_cache_button">Vymazať</string>
+
+    <!-- Nastavenia: Server pre PC – viditeľný riadok len keď server beží a má adresu -->
+    <string name="e2a_pc_server_copy">Kopírovať adresu</string>
+
+    <!-- nadpis filtra hovorí, čo filtruje; položka ponuky, ktorá dialóg otvára, má rovnaký text -->
+    <string name="e2a_filter_docs">Druh dokumentu</string>
+    <string name="e2a_filter_special">Druh fotky</string>
+    <string name="e2a_filter_map">Čo ukázať na mape</string>
+
+    <!-- Miesta: titulok ostáva „Miesta“, stav ukazuje text na spodku mapy -->
+    <string name="e2a_map_status_results">Len výsledky hľadania</string>
+    <string name="e2a_map_status_filter">Zapnutý filter</string>
+    <string name="e2a_map_status_results_filter">Len výsledky hľadania, zapnutý filter</string>
+</resources>

@@ -2,6 +2,9 @@ package org.fossify.gallery.helpers
 
 import org.fossify.commons.helpers.*
 
+// ako dlho ostane lišta „Späť“ po akcii (porovnávač, Podobné a duplikáty) – jediná definícia v appke (A8)
+const val UNDO_BAR_MS = 10_000L
+
 // shared preferences
 const val DIRECTORY_SORT_ORDER = "directory_sort_order"
 const val GROUP_FOLDER_PREFIX = "group_folder_"

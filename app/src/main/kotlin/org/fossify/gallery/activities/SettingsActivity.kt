@@ -30,6 +30,7 @@ import org.fossify.gallery.faces.FacesDatabase
 import org.fossify.gallery.helpers.*
 import org.fossify.gallery.models.AlbumCover
 import org.fossify.gallery.safety.TestCopy
+import org.fossify.gallery.services.IndexingService
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -715,12 +716,10 @@ class SettingsActivity : SimpleActivity() {
         binding.settingsHideExtendedDetailsHolder.beVisibleIf(config.showExtendedDetails)
     }
 
+    // „Stále preskočiť potvrdenie vymazania súborov" už nič neovplyvní (mazanie sa vždy potvrdí, OD-12) – riadok je
+    // skrytý aj pre hľadanie v Nastaveniach; kľúč ostáva v exporte a importe nastavení
     private fun setupSkipDeleteConfirmation() {
-        binding.settingsSkipDeleteConfirmation.isChecked = config.skipDeleteConfirmation
-        binding.settingsSkipDeleteConfirmationHolder.setOnClickListener {
-            binding.settingsSkipDeleteConfirmation.toggle()
-            config.skipDeleteConfirmation = binding.settingsSkipDeleteConfirmation.isChecked
-        }
+        binding.settingsSkipDeleteConfirmationHolder.beGone()
     }
 
     private fun setupScreenRotation() {
@@ -1016,8 +1015,9 @@ class SettingsActivity : SimpleActivity() {
                 FaceIndexer.stop()
                 updateFaceIndexingSummary()
             } else {
-                org.fossify.gallery.services.IndexingService.start(this, org.fossify.gallery.services.IndexingService.TASK_FACES)
-                binding.settingsFaceIndexingSummary.text = getString(R.string.indexing_started_bg)
+                IndexStartFlow.start(this, IndexStartFlow.Request.task(IndexingService.TASK_FACES)) {
+                    binding.settingsFaceIndexingSummary.text = getString(R.string.indexing_started_bg)
+                }
             }
         }
     }
@@ -1272,8 +1272,9 @@ class SettingsActivity : SimpleActivity() {
                 org.fossify.gallery.faces.OcrIndexer.stop()
                 updateOcrSummary()
             } else {
-                org.fossify.gallery.services.IndexingService.start(this, org.fossify.gallery.services.IndexingService.TASK_OCR)
-                binding.settingsOcrSummary.text = getString(R.string.indexing_started_bg)
+                IndexStartFlow.start(this, IndexStartFlow.Request.task(IndexingService.TASK_OCR)) {
+                    binding.settingsOcrSummary.text = getString(R.string.indexing_started_bg)
+                }
             }
         }
     }
@@ -1328,8 +1329,9 @@ class SettingsActivity : SimpleActivity() {
                 org.fossify.gallery.faces.QrIndexer.stop()
                 updateQrSummary()
             } else {
-                org.fossify.gallery.services.IndexingService.start(this, org.fossify.gallery.services.IndexingService.TASK_QR)
-                binding.settingsQrSummary.text = getString(R.string.indexing_started_bg)
+                IndexStartFlow.start(this, IndexStartFlow.Request.task(IndexingService.TASK_QR)) {
+                    binding.settingsQrSummary.text = getString(R.string.indexing_started_bg)
+                }
             }
         }
     }
@@ -1358,8 +1360,9 @@ class SettingsActivity : SimpleActivity() {
                 org.fossify.gallery.faces.PhashIndexer.stop()
                 updatePhashSummary()
             } else {
-                org.fossify.gallery.services.IndexingService.start(this, org.fossify.gallery.services.IndexingService.TASK_PHASH)
-                binding.settingsPhashSummary.text = getString(R.string.indexing_started_bg)
+                IndexStartFlow.start(this, IndexStartFlow.Request.task(IndexingService.TASK_PHASH)) {
+                    binding.settingsPhashSummary.text = getString(R.string.indexing_started_bg)
+                }
             }
         }
     }
@@ -1418,32 +1421,27 @@ class SettingsActivity : SimpleActivity() {
 
     private fun setupIndexOverview() {
         refreshIndexOverview()
+        // A34: počas behu rozpis podľa úloh (nepýta sa „Spustiť?"), inak jeden dialóg IndexStartFlow; „chýba len
+        // model" stiahne model a spracuje fotky (TASK_CLIP) — „všetko" by ho pri ľahkom profile nestiahlo
         binding.settingsIndexOverviewHolder.setOnClickListener {
-            if (overviewClipModelOnly) {
-                // všetko spracované, chýba len model hľadania predmetov: stiahni ho rovnakou cestou ako Domov —
-                // „spracovať všetko" by ho pri ľahkom profile nestiahlo (CLIP v ňom nebeží)
-                SearchScreen.downloadClip(this)
-                binding.settingsIndexOverviewSummary.postDelayed({ refreshIndexOverview() }, 1200)
-                return@setOnClickListener
-            }
-            val begin = {
-                org.fossify.gallery.services.IndexingService.start(
-                    this, org.fossify.gallery.services.IndexingService.TASK_ALL, allowMetered = true,
-                )
-                binding.settingsIndexOverviewSummary.text = getString(R.string.indexing_started_bg)
-                binding.settingsIndexOverviewSummary.postDelayed({ refreshIndexOverview() }, 1200)
-            }
-            if (org.fossify.gallery.clip.ClipModels.bothPresent(this)) {
-                begin()
-            } else {
-                // ťuk stiahne aj CLIP model — na mobilných dátach až po potvrdení s veľkosťou
-                confirmClipDownloadOnMetered(getString(R.string.a3_clip_size_main)) { begin() }
+            when (IndexStartFlow.rowTap(IndexStartFlow.isProcessingRunning(), overviewClipModelOnly)) {
+                IndexStartFlow.RowTap.DETAIL -> IndexDetailDialog.show(this) { onIndexStarted() }
+                IndexStartFlow.RowTap.START_MODEL_ONLY ->
+                    IndexStartFlow.start(this, IndexStartFlow.Request.modelOnly()) { onIndexStarted() }
+
+                IndexStartFlow.RowTap.START_ALL ->
+                    IndexStartFlow.start(this, IndexStartFlow.Request.all()) { onIndexStarted() }
             }
         }
         binding.settingsIndexOverviewHolder.setOnLongClickListener {
-            showIndexDetail()
+            IndexDetailDialog.show(this) { onIndexStarted() }
             true
         }
+    }
+
+    private fun onIndexStarted() {
+        binding.settingsIndexOverviewSummary.text = getString(R.string.indexing_started_bg)
+        binding.settingsIndexOverviewSummary.postDelayed({ refreshIndexOverview() }, 1200)
     }
 
     private fun refreshIndexOverview() {
@@ -1497,52 +1495,6 @@ class SettingsActivity : SimpleActivity() {
         pct: Int,
         clipMissing: Boolean,
     ) = !paused && err == null && !running && pct >= 100 && clipMissing
-
-    private fun showIndexDetail() {
-        ensureBackgroundThread {
-            val total = org.fossify.gallery.helpers.IndexStatus.photoCount(this)
-            val items = org.fossify.gallery.helpers.IndexStatus.all(this, total)
-            val detail = items.joinToString("\n") {
-                val line = getString(R.string.index_detail_line, getString(it.titleRes), it.percent, it.done, it.total)
-                if (it.modelMissing) line + getString(R.string.a3_index_detail_model_missing) else line
-            }
-            runOnUiThread {
-                if (isDestroyed || isFinishing) return@runOnUiThread
-                val pad = (resources.displayMetrics.density * 20).toInt()
-                val tv = TextView(this).apply {
-                    text = detail
-                    setTextColor(getProperTextColor())
-                    setPadding(pad, pad, pad, 0)
-                }
-                getAlertDialogBuilder()
-                    .setPositiveButton(org.fossify.commons.R.string.ok, null)
-                    .apply {
-                        setupDialogStuff(tv, this, R.string.index_detail_title)
-                    }
-            }
-        }
-    }
-
-    // Sťahovanie CLIP modelu na mobilných dátach až po potvrdení s uvedením objemu dát;
-    // na WiFi (nemeranej sieti) sa akcia spustí rovno bez otázok.
-    private fun confirmClipDownloadOnMetered(sizeText: String, action: () -> Unit) {
-        if (!org.fossify.gallery.clip.ClipModels.isMeteredNetwork(this)) {
-            action()
-            return
-        }
-        val pad = (resources.displayMetrics.density * 20).toInt()
-        val tv = TextView(this).apply {
-            text = getString(R.string.a3_clip_metered_text, sizeText)
-            setTextColor(getProperTextColor())
-            setPadding(pad, pad, pad, 0)
-        }
-        getAlertDialogBuilder()
-            .setPositiveButton(R.string.a3_clip_metered_download) { _, _ -> action() }
-            .setNegativeButton(org.fossify.commons.R.string.cancel, null)
-            .apply {
-                setupDialogStuff(tv, this, R.string.a3_clip_metered_title)
-            }
-    }
 
     // Menej preplnené Nastavenia: jednotlivé funkcie (tváre, OCR, QR, duplikáty, CLIP…) sú
     // predvolene SKRYTÉ pod „Pokročilé nástroje" — bežne stačí „Spracovanie knižnice" (ťuk spustí všetko).
@@ -1609,15 +1561,9 @@ class SettingsActivity : SimpleActivity() {
                 org.fossify.gallery.clip.ClipIndexer.stop()
                 updateClipSummary()
             } else {
-                val begin = {
-                    org.fossify.gallery.services.IndexingService.start(this, org.fossify.gallery.services.IndexingService.TASK_CLIP)
+                // prvé spustenie stiahne model — dialóg povie veľkosť, na mobilných dátach ponúkne len stiahnutie
+                IndexStartFlow.start(this, IndexStartFlow.Request.task(IndexingService.TASK_CLIP)) {
                     binding.settingsClipSummary.text = getString(R.string.indexing_started_bg)
-                }
-                if (org.fossify.gallery.clip.ClipModels.bothPresent(this)) {
-                    begin()
-                } else {
-                    // prvé spustenie stiahne model — na mobilných dátach až po potvrdení
-                    confirmClipDownloadOnMetered(getString(R.string.a3_clip_size_main)) { begin() }
                 }
             }
         }
@@ -1656,11 +1602,11 @@ class SettingsActivity : SimpleActivity() {
                     updateClipMlSummary()
                 }
                 !org.fossify.gallery.clip.ClipMlModels.present(this) -> {
-                    // stiahnuť model a rovno zapnúť (aktivuje sa po dokončení sťahovania);
-                    // na mobilných dátach až po potvrdení (~540 MB)
-                    confirmClipDownloadOnMetered(getString(R.string.a3_clip_size_ml)) {
+                    // stiahnuť model a rovno zapnúť (aktivuje sa po dokončení sťahovania); jeden dialóg s veľkosťou
+                    // (~540 MB), na mobilných dátach ponúkne len stiahnutie
+                    val request = IndexStartFlow.Request.task(IndexingService.TASK_CLIP_ML)
+                    IndexStartFlow.start(this, request) {
                         prefs.edit().putBoolean("clip_ml", true).apply()
-                        org.fossify.gallery.services.IndexingService.start(this, org.fossify.gallery.services.IndexingService.TASK_CLIP_ML)
                         binding.settingsClipMlSummary.text = getString(R.string.clip_ml_downloading)
                     }
                 }
@@ -1712,11 +1658,12 @@ class SettingsActivity : SimpleActivity() {
                 }, 900)
             }
         }
-        // podržanie riadku = skopírovať adresu znova (keď server beží)
+        // podržanie riadku = skopírovať adresu znova (keď server beží); viditeľný riadok „Kopírovať adresu" to isté
         binding.settingsPcServerHolder.setOnLongClickListener {
             if (org.fossify.gallery.services.HttpSyncService.isRunning) copyServerLink(silent = false)
             true
         }
+        binding.settingsPcServerCopyHolder.setOnClickListener { copyServerLink(silent = false) }
         // Fotoaparát pre PC: živý obraz a fotenie z webu (server sa dá spustiť aj z tej obrazovky)
         binding.settingsPcCameraHolder.beVisibleIf(org.fossify.gallery.pccamera.PcCameraSupport.hasCamera(this))
         binding.settingsPcCameraHolder.setOnClickListener { startActivity(Destinations.Tools.pcCamera(this)) }
@@ -1816,7 +1763,7 @@ class SettingsActivity : SimpleActivity() {
         val link = org.fossify.gallery.services.HttpSyncService.shareUrl() ?: return
         try {
             val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("Galéria+ server", link))
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Galéria+ – Server pre PC", link))
             if (!silent) toast(getString(R.string.pc_server_link_copied, link))
         } catch (ignored: Throwable) {
         }
@@ -1892,6 +1839,19 @@ class SettingsActivity : SimpleActivity() {
             error != null -> getString(R.string.a3_pc_server_error_summary, error)
             else -> getString(R.string.pc_server_tap_to_start)
         }
+        updatePcServerCopyRow()
+    }
+
+    // „Kopírovať adresu" len keď server beží a má adresu (inak by copyServerLink potichu skončil); počas hľadania
+    // v Nastaveniach ho len skryje – ukázať ho smie až filter
+    private fun updatePcServerCopyRow() {
+        val sync = org.fossify.gallery.services.HttpSyncService
+        val available = sync.isRunning && sync.shareUrl() != null
+        if (!available) {
+            binding.settingsPcServerCopyHolder.beGone()
+        } else if (!settingsFilterActive) {
+            binding.settingsPcServerCopyHolder.beVisible()
+        }
     }
 
     private fun setupAutoIndex() {
@@ -1966,10 +1926,18 @@ class SettingsActivity : SimpleActivity() {
         }
 
         binding.settingsClearCacheHolder.setOnClickListener {
-            ensureBackgroundThread {
-                cacheDir.deleteRecursively()
-                runOnUiThread {
-                    binding.settingsClearCacheSize.text = cacheDir.getProperSize(true).formatSize()
+            ConfirmationDialog(
+                this,
+                message = getString(R.string.e2a_clear_cache_message),
+                positive = R.string.e2a_clear_cache_button,
+                negative = org.fossify.commons.R.string.cancel,
+                dialogTitle = getString(org.fossify.commons.R.string.clear_cache),
+            ) {
+                ensureBackgroundThread {
+                    cacheDir.deleteRecursively()
+                    runOnUiThread {
+                        binding.settingsClearCacheSize.text = cacheDir.getProperSize(true).formatSize()
+                    }
                 }
             }
         }

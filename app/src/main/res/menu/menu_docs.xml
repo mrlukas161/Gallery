@@ -4,6 +4,6 @@
     <item
         android:id="@+id/docs_filter"
         android:icon="@drawable/ic_filter_vector"
-        android:title="@string/filter_media"
+        android:title="@string/e2a_filter_docs"
         app:showAsAction="ifRoom" />
 </menu>

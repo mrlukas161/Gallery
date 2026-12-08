@@ -105,7 +105,7 @@ import org.fossify.gallery.R
 import org.fossify.gallery.adapters.MyPagerAdapter
 import org.fossify.gallery.asynctasks.GetMediaAsynctask
 import org.fossify.gallery.databinding.ActivityMediumBinding
-import org.fossify.gallery.dialogs.DeleteWithRememberDialog
+import org.fossify.gallery.dialogs.DeleteConfirmation
 import org.fossify.gallery.dialogs.SaveAsDialog
 import org.fossify.gallery.dialogs.SlideshowDialog
 import org.fossify.gallery.extensions.config
@@ -156,6 +156,7 @@ import org.fossify.gallery.helpers.BOTTOM_ACTION_TOGGLE_FAVORITE
 import org.fossify.gallery.helpers.BOTTOM_ACTION_TOGGLE_VISIBILITY
 import org.fossify.gallery.helpers.ColorModeHelper
 import org.fossify.gallery.helpers.DefaultPageTransformer
+import org.fossify.gallery.helpers.DeletePolicy
 import org.fossify.gallery.helpers.FadePageTransformer
 import org.fossify.gallery.helpers.GO_TO_NEXT_ITEM
 import org.fossify.gallery.helpers.GO_TO_PREV_ITEM
@@ -1295,13 +1296,12 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             return
         }
 
+        // výzva MANAGE_MEDIA → heslo na mazanie (ak je zapnuté) → VŽDY potvrdenie → akcia (OD-12, D4)
         handleMediaManagementPrompt {
             if (config.isDeletePasswordProtectionOn) {
                 handleDeletePasswordProtection {
-                    deleteConfirmed(config.tempSkipRecycleBin)
+                    askConfirmDelete()
                 }
-            } else if (config.tempSkipDeleteConfirmation || config.skipDeleteConfirmation) {
-                deleteConfirmed(config.tempSkipRecycleBin)
             } else {
                 askConfirmDelete()
             }
@@ -1315,24 +1315,23 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
         val filenameAndSize = "$filename ($size)"
         val isInRecycleBin = getCurrentMedium()!!.getIsInRecycleBin()
 
-        val baseString = if (config.useRecycleBin && !config.tempSkipRecycleBin && !isInRecycleBin) {
-            org.fossify.commons.R.string.move_to_recycle_bin_confirmation
-        } else {
-            org.fossify.commons.R.string.deletion_confirmation
+        val decision = DeletePolicy.forFiles(
+            screen = DeletePolicy.FileScreen.VIEWER,
+            count = 1,
+            useRecycleBin = config.useRecycleBin,
+            inRecycleBin = isInRecycleBin,
+            deleteEmptyFolders = config.deleteEmptyFolders,
+            emptiesFolder = isLastMediumOfFolder(),
+        )
+        DeleteConfirmation.show(this, decision, filenameAndSize) {
+            deleteConfirmed(decision.skipRecycleBin)
         }
+    }
 
-        val message = String.format(resources.getString(baseString), filenameAndSize)
-        val showSkipRecycleBinOption = config.useRecycleBin && !isInRecycleBin
-
-        DeleteWithRememberDialog(this, message, showSkipRecycleBinOption) { remember, skipRecycleBin ->
-            config.tempSkipDeleteConfirmation = remember
-
-            if (remember) {
-                config.tempSkipRecycleBin = skipRecycleBin
-            }
-
-            deleteConfirmed(skipRecycleBin)
-        }
+    // posledná fotka priečinka: po zmazaní sa volá deleteDirectoryIfEmpty (len pri prehliadaní skutočného priečinka)
+    private fun isLastMediumOfFolder(): Boolean {
+        val browsesFolder = !mRestricted && !mShowAll && mDirectory != FAVORITES && mDirectory != RECYCLE_BIN
+        return browsesFolder && mMediaFiles.count { !mIgnoredPaths.contains(it.path) } == 1
     }
 
     private fun deleteConfirmed(skipRecycleBin: Boolean) {

@@ -8,7 +8,6 @@ import com.bumptech.glide.Glide
 import com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.adapters.MyRecyclerViewAdapter
-import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.dialogs.PropertiesDialog
 import org.fossify.commons.dialogs.RenameItemDialog
 import org.fossify.commons.extensions.applyColorFilter
@@ -35,6 +34,7 @@ import org.fossify.commons.models.FileDirItem
 import org.fossify.commons.views.MyRecyclerView
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.ItemPhotoPathBinding
+import org.fossify.gallery.dialogs.DeleteConfirmation
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.fixDateTaken
 import org.fossify.gallery.extensions.getFavoritePaths
@@ -52,6 +52,7 @@ import org.fossify.gallery.extensions.tryDeleteFileDirItem
 import org.fossify.gallery.extensions.updateDBMediaPath
 import org.fossify.gallery.extensions.updateFavorite
 import org.fossify.gallery.extensions.updateFavoritePaths
+import org.fossify.gallery.helpers.DeletePolicy
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -363,18 +364,20 @@ class PhotoPathsAdapter(
                 org.fossify.commons.R.plurals.delete_items, selection.size, selection.size,
             )
         }
-        val baseString = if (activity.config.useRecycleBin) {
-            org.fossify.commons.R.string.move_to_recycle_bin_confirmation
-        } else {
-            org.fossify.commons.R.string.deletion_confirmation
-        }
-        ConfirmationDialog(activity, String.format(resources.getString(baseString), itemsText)) {
-            deleteSelection(selection)
+        // Kôš alebo natrvalo rozhoduje DeletePolicy (mriežka fotiek prázdny priečinok nemaže, bez vety o ňom)
+        val decision = DeletePolicy.forFiles(
+            screen = DeletePolicy.FileScreen.PHOTO_GRID,
+            count = selection.size,
+            useRecycleBin = activity.config.useRecycleBin,
+            inRecycleBin = false,
+        )
+        DeleteConfirmation.show(activity, decision, itemsText) {
+            deleteSelection(selection, toBin = decision.action == DeletePolicy.Action.TO_BIN)
         }
     }
 
-    private fun deleteSelection(selection: ArrayList<String>) {
-        if (activity.config.useRecycleBin) {
+    private fun deleteSelection(selection: ArrayList<String>, toBin: Boolean) {
+        if (toBin) {
             // POZOR: callback z movePathsInRecycleBin beží na vlákne na pozadí — s mriežkou a výberovým
             // režimom (UI) sa smie pracovať až cez runOnUiThread. Kôš je len KÓPIA súboru, originály
             // sa mažú zvlášť (rovnako ako v albume a v prehliadači).

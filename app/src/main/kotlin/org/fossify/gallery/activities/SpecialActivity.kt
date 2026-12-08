@@ -74,6 +74,8 @@ class SpecialActivity : SimpleActivity() {
     private fun setupOptionsMenu() {
         binding.docsToolbar.menu.clear()
         binding.docsToolbar.inflateMenu(R.menu.menu_docs)
+        // ponuka je spoločná s Dokumentmi; položka má rovnaký text ako nadpis dialógu, ktorý otvára
+        binding.docsToolbar.menu.findItem(R.id.docs_filter)?.setTitle(R.string.e2a_filter_special)
         binding.docsToolbar.setOnMenuItemClickListener { item ->
             if (item.itemId == R.id.docs_filter) {
                 showFilterDialog()
@@ -230,7 +232,7 @@ class SpecialActivity : SimpleActivity() {
             items.add(RadioItem(i, "$name ($cnt)"))
         }
         val current = kinds.indexOfFirst { it == filter }.coerceAtLeast(0)
-        RadioGroupDialog(this, items, current, R.string.filter_media) {
+        RadioGroupDialog(this, items, current, R.string.e2a_filter_special) {
             filter = kinds[it as Int]
             applyFilter()
         }

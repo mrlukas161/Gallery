@@ -158,6 +158,7 @@ import org.fossify.gallery.helpers.MediaFetcher
 import org.fossify.gallery.helpers.PICKED_PATHS
 import org.fossify.gallery.helpers.RECYCLE_BIN
 import org.fossify.gallery.helpers.SET_WALLPAPER_INTENT
+import org.fossify.gallery.helpers.SMART_ALBUM_PATHS
 import org.fossify.gallery.helpers.SHOW_ALL
 import org.fossify.gallery.helpers.SHOW_TEMP_HIDDEN_DURATION
 import org.fossify.gallery.helpers.SKIP_AUTHENTICATION
@@ -1262,6 +1263,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     }
 
     override fun deleteFolders(folders: ArrayList<File>) {
+        // poistka: automatický album (Videá, GIFy, RAW) nie je priečinok a nikdy sa nemaže (E2a)
+        folders.removeAll { it.path in SMART_ALBUM_PATHS }
         val fileDirItems = folders
             .asSequence()
             .filter { it.isDirectory }
