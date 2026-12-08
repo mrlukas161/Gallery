@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.69 línia E1a: rozmery štyroch kariet -->
+<resources>
+    <!-- výška vety o strope na konci mriežky Fotiek (najviac dva riadky) -->
+    <dimen name="e1a_recent_cap_height">56dp</dimen>
+    <!-- ikona na kartách Hľadať a v riadkoch Viac -->
+    <dimen name="e1a_card_icon_size">28dp</dimen>
+</resources>

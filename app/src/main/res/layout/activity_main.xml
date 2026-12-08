@@ -10,7 +10,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
-    <!-- stránkovač so 4 stránkami: Domov · Priečinky · Posledné · Preskúmať -->
+    <!-- stránkovač so štyrmi kartami v poradí MainTab: Fotky · Priečinky · Hľadať · Viac
+         (stránky sú pevné deti pagera, preto offscreenPageLimit = počet kariet - 1) -->
     <org.fossify.commons.views.MyViewPager
         android:id="@+id/main_pager"
         android:layout_width="match_parent"
@@ -18,8 +19,8 @@
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <include
-            android:id="@+id/page_home"
-            layout="@layout/page_home" />
+            android:id="@+id/page_recent"
+            layout="@layout/page_recent" />
 
         <RelativeLayout
             android:id="@+id/directories_holder"
@@ -89,20 +90,72 @@
         </RelativeLayout>
 
         <include
-            android:id="@+id/page_recent"
-            layout="@layout/page_recent" />
+            android:id="@+id/page_search"
+            layout="@layout/page_search" />
 
         <include
-            android:id="@+id/page_explore"
-            layout="@layout/page_explore" />
+            android:id="@+id/page_more"
+            layout="@layout/page_more" />
 
     </org.fossify.commons.views.MyViewPager>
 
-    <com.google.android.material.bottomnavigation.BottomNavigationView
-        android:id="@+id/main_bottom_nav"
+    <!-- spodok obrazovky: jednorazový pás po aktualizácii (A41) tesne nad spodnou lištou -->
+    <LinearLayout
+        android:id="@+id/main_bottom_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        app:menu="@menu/menu_bottom_nav" />
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/main_tabs_notice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/activity_margin"
+            android:paddingTop="@dimen/normal_margin"
+            android:paddingEnd="@dimen/normal_margin"
+            android:visibility="gone">
+
+            <org.fossify.commons.views.MyTextView
+                android:id="@+id/main_tabs_notice_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="@string/e1a_tabs_notice" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:orientation="horizontal">
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/main_tabs_notice_whats_new"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:padding="@dimen/normal_margin"
+                    android:text="@string/e1a_tabs_notice_whats_new"
+                    android:textStyle="bold" />
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/main_tabs_notice_ok"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:padding="@dimen/normal_margin"
+                    android:text="@string/e1a_tabs_notice_ok"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <com.google.android.material.bottomnavigation.BottomNavigationView
+            android:id="@+id/main_bottom_nav"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:menu="@menu/menu_bottom_nav" />
+    </LinearLayout>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

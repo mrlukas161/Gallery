@@ -9,7 +9,7 @@ import androidx.viewpager.widget.ViewPager
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import org.fossify.gallery.R
 import org.fossify.gallery.activities.MainActivity
-import org.fossify.gallery.adapters.MainPagesAdapter
+import org.fossify.gallery.activities.main.MainTab
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -66,7 +66,7 @@ class MainScreenSmokeTest {
                     val nav = activity.findViewById<BottomNavigationView>(R.id.main_bottom_nav)
                     val pager = activity.findViewById<ViewPager>(R.id.main_pager)
                     assertEquals("${intent.action}: lišta má byť skrytá", View.GONE, nav.visibility)
-                    val folders = MainPagesAdapter.PAGE_FOLDERS
+                    val folders = MainTab.FOLDERS.ordinal
                     assertEquals("${intent.action}: má ostať Priečinky", folders, pager.currentItem)
                 }
             }

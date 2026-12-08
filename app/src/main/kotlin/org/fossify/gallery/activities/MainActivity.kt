@@ -15,7 +15,19 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.recyclerview.widget.GridLayoutManager
+import androidx.lifecycle.Lifecycle
+import androidx.viewpager.widget.ViewPager
+import org.fossify.gallery.activities.main.FoldersTab
+import org.fossify.gallery.activities.main.MainMenuRules
+import org.fossify.gallery.activities.main.MainScreenRules
+import org.fossify.gallery.activities.main.MainScreenState
+import org.fossify.gallery.activities.main.MainTab
+import org.fossify.gallery.activities.main.MainTabPage
+import org.fossify.gallery.activities.main.MoreTab
+import org.fossify.gallery.activities.main.PhotosTab
+import org.fossify.gallery.activities.main.SearchTab
+import org.fossify.gallery.activities.main.mainTabForNavId
+import org.fossify.gallery.activities.main.navId
 import androidx.recyclerview.widget.RecyclerView
 import org.fossify.commons.dialogs.CreateNewFolderDialog
 import org.fossify.commons.dialogs.FilePickerDialog
@@ -38,8 +50,6 @@ import org.fossify.commons.extensions.getFilenameFromPath
 import org.fossify.commons.extensions.getLatestMediaByDateId
 import org.fossify.commons.extensions.getLatestMediaId
 import org.fossify.commons.extensions.getMimeType
-import org.fossify.commons.extensions.getParentPath
-import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getBottomNavigationBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.updateTextColors
@@ -96,7 +106,6 @@ import org.fossify.gallery.BuildConfig
 import org.fossify.gallery.R
 import org.fossify.gallery.adapters.DirectoryAdapter
 import org.fossify.gallery.adapters.MainPagesAdapter
-import org.fossify.gallery.adapters.PhotoPathsAdapter
 import org.fossify.gallery.databases.GalleryDatabase
 import org.fossify.gallery.databinding.ActivityMainBinding
 import org.fossify.gallery.dialogs.ChangeSortingDialog
@@ -133,7 +142,6 @@ import org.fossify.gallery.extensions.updateDBDirectory
 import org.fossify.gallery.extensions.updateWidgets
 import org.fossify.gallery.helpers.DIRECTORY
 import org.fossify.gallery.helpers.Destinations
-import org.fossify.gallery.helpers.FolderSort
 import org.fossify.gallery.helpers.GET_ANY_INTENT
 import org.fossify.gallery.helpers.GET_IMAGE_INTENT
 import org.fossify.gallery.helpers.GET_VIDEO_INTENT
@@ -142,22 +150,13 @@ import org.fossify.gallery.helpers.GROUP_BY_DATE_TAKEN_MONTHLY
 import org.fossify.gallery.helpers.GROUP_BY_LAST_MODIFIED_DAILY
 import org.fossify.gallery.helpers.GROUP_BY_LAST_MODIFIED_MONTHLY
 import org.fossify.gallery.helpers.GROUP_DESCENDING
-import org.fossify.gallery.helpers.GridZoom
-import org.fossify.gallery.helpers.HomeStats
-import org.fossify.gallery.helpers.IndexStatus
 import org.fossify.gallery.helpers.LOCATION_INTERNAL
 import org.fossify.gallery.helpers.MAX_COLUMN_COUNT
 import org.fossify.gallery.helpers.MONTH_MILLISECONDS
 import org.fossify.gallery.helpers.MediaFetcher
-import org.fossify.gallery.helpers.Memories
-import org.fossify.gallery.helpers.PATH
 import org.fossify.gallery.helpers.PICKED_PATHS
-import org.fossify.gallery.helpers.PathTransfer
 import org.fossify.gallery.helpers.RECYCLE_BIN
-import org.fossify.gallery.helpers.RecentPaths
 import org.fossify.gallery.helpers.SET_WALLPAPER_INTENT
-import org.fossify.gallery.helpers.SMART_ALBUM_PATHS
-import org.fossify.gallery.helpers.getSmartAlbumName
 import org.fossify.gallery.helpers.SHOW_ALL
 import org.fossify.gallery.helpers.SHOW_TEMP_HIDDEN_DURATION
 import org.fossify.gallery.helpers.SKIP_AUTHENTICATION
@@ -166,7 +165,6 @@ import org.fossify.gallery.helpers.TYPE_IMAGES
 import org.fossify.gallery.helpers.TYPE_RAWS
 import org.fossify.gallery.helpers.TYPE_SVGS
 import org.fossify.gallery.helpers.TYPE_VIDEOS
-import org.fossify.gallery.helpers.Visibility
 import org.fossify.gallery.helpers.getDefaultFileFilter
 import org.fossify.gallery.helpers.getPermissionToRequest
 import org.fossify.gallery.helpers.getPermissionsToRequest
@@ -188,20 +186,12 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         private const val PICK_WALLPAPER = 3
         private const val LAST_MEDIA_CHECK_PERIOD = 3000L
 
-        // koľko priečinkov ukázať na Domove (zvyšok je na stránke Priečinky)
-        private const val HOME_FOLDERS_COUNT = 6
+        // uložený stav pri otočení: karta na obrazovke a „predvolený priečinok už bol otvorený"
+        private const val STATE_TAB = "main_tab"
+        private const val STATE_DEFAULT_FOLDER_CHECKED = "default_folder_checked"
 
-        // „Na upratanie" prechádza celý pHash index — neprepočítavame ho častejšie ako raz za pol minúty
-        private const val HOME_CLEANUP_MIN_INTERVAL = 30_000L
-
-        // Spomienky prechádzajú celý MediaStore — výsledok držíme 30 minút
-        private const val HOME_MEMORIES_MIN_INTERVAL = 30 * 60_000L
-
-        // cache stránky Posledné: po tomto čase mimo stránky sa pri návrate prenačíta
-        private const val RECENT_CACHE_MAX_AGE = 2 * 60_000L
-
-        // interval obnovy riadku stavu na Domove počas behu indexovania
-        private const val HOME_STATUS_TICK = 2_000L
+        // jednorazový pás po aktualizácii na 0.69 (A41), stav v prefs galeria_faces
+        private const val TABS_NOTICE_PREF = "tabs_notice_069"
     }
 
     private var mIsPickImageIntent = false
@@ -238,32 +228,21 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     private var mDirs = ArrayList<Directory>()
     private var mDirsIgnoringSearch = ArrayList<Directory>()
 
-    // stránka Posledné — najnovšie fotky a videá knižnice (cache sa invaliduje pri zmene knižnice)
-    private var mRecentPaths = ArrayList<String>()
-    private var mRecentLoading = false
-    private var mRecentLoadedAt = 0L
+    // štyri karty dole (Fotky · Priečinky · Hľadať · Viac) a ich zdieľaný stav (cache, brzdy, režimy)
+    private val mState = MainScreenState()
+    private val mFoldersTab by lazy {
+        FoldersTab(binding.directoriesHolder, binding.directoriesGrid, binding.mainMenu) { getRecyclerAdapter() }
+    }
+    private var mPages: Map<MainTab, MainTabPage> = emptyMap()
+    private var mShownTab: MainTab? = null
+    private val mShownTabs = HashSet<MainTab>()
 
-    // ticker živého stavu spracovania na Domove (beží len keď je aktivita resumed)
+    // ticker živého stavu spracovania (bodka na „Viac", riadok vo Viac; beží len keď je aktivita resumed)
     private val mHomeStatusHandler = Handler()
 
-    // počty na kartách Preskúmať sa neprepočítavajú častejšie ako HOME_CLEANUP_MIN_INTERVAL
-    private var mExploreCountsAt = 0L
-
-    // spodné odsadenie mriežok o výšku spodnej lišty sa nastavuje len raz
+    // spodné odsadenie mriežok o výšku spodnej lišty sa nastavuje len raz (a o výšku vety o strope Fotiek tiež)
     private var mBottomNavPaddingApplied = false
-
-    // stránka Domov — pamäť posledného (ťažkého) výpočtu „Na upratanie"
-    private var mHomeCleanupComputedAt = 0L
-    private var mHomeCleanupRunning = false
-
-    // posledné vypočítané štatistiky „Na upratanie" — zdieľa ich karta Podobné na Preskúmať
-    private var mLastHomeStats: HomeStats.Result? = null
-
-    // stránka Domov — cache spomienok (Memories.build číta celý MediaStore, drží sa 30 minút);
-    // počet spomienok z nej zdieľa aj karta Spomienky na Preskúmať
-    private var mHomeMemories: List<Memories.Memory>? = null
-    private var mHomeMemoriesComputedAt = 0L
-    private var mHomeMemoriesRunning = false
+    private var mCapPaddingApplied = false
 
     private var mStoredAnimateGifs = true
     private var mStoredCropThumbnails = true
@@ -292,6 +271,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             org.fossify.gallery.family.FamilyAutoSync.onAppStarted(this)
             // A3: týždenná automatická záloha osôb pri nabíjaní
             org.fossify.gallery.safety.DataSafetyUi.onAppStarted(this)
+        } else {
+            // po otočení sa predvolený priečinok nesmie otvoriť znova
+            mWasDefaultFolderChecked = savedInstanceState.getBoolean(STATE_DEFAULT_FOLDER_CHECKED, false)
         }
 
         mIsPickImageIntent = isPickImageIntent(intent)
@@ -307,30 +289,23 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 || mIsGetVideoContentIntent
                 || mIsGetAnyContentIntent
                 || mIsSetWallpaperIntent
+        mState.isPickMode = mIsThirdPartyIntent
 
-        // POISTKA: nová navigácia (stránky, Domov, Preskúmať) nesmie za žiadnych okolností zabrániť
-        // spusteniu appky. Keď v nej niečo zlyhá, zapíšeme chybu a pokračujeme so samotnými
-        // priečinkami — galéria musí zostať použiteľná.
+        // POISTKA: nová navigácia (karty) nesmie za žiadnych okolností zabrániť spusteniu appky. Keď v nej
+        // niečo zlyhá, zapíšeme chybu a pokračujeme so samotnými priečinkami — galéria musí zostať použiteľná.
         try {
-            setupPages()
-            setupExplorePage()
-            setupHomePage()
+            setupTabs(savedInstanceState)
         } catch (e: Throwable) {
             mStartupError = e.javaClass.simpleName + (e.message?.let { ": " + it.take(200) } ?: "")
-            android.util.Log.e("GaleriaPlus", "zlyhalo nastavenie stránok", e)
-            try {
-                binding.mainBottomNav.beGone()
-                binding.mainPager.setCurrentItem(MainPagesAdapter.PAGE_FOLDERS, false)
-            } catch (ignored: Throwable) {
-            }
+            android.util.Log.e("GaleriaPlus", "zlyhalo nastavenie kariet", e)
+            enterEmergencyMode()
         }
 
         setupOptionsMenu()
         refreshMenuItems()
+        setupTabsNotice()
 
-        setupEdgeToEdge(
-            padBottomImeAndSystem = listOf(binding.directoriesGrid, binding.pageRecent.recentGrid)
-        )
+        setupEdgeToEdge(padBottomImeAndSystem = paddedScrollViews())
         try {
             setupBottomNavPadding()
         } catch (e: Throwable) {
@@ -397,9 +372,6 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             launchSearchActivity()
         }
 
-        // potiahnutie nadol na Posledných = zneplatnenie cache a prenačítanie mriežky
-        binding.pageRecent.recentRefreshLayout.setOnRefreshListener { invalidateRecent() }
-
         // just request the permission, tryLoadGallery will then trigger in onResume;
         // uvítanie sa ponúkne až PO udelení oprávnení — inak by ho prekryl systémový dialóg
         // a spustené indexovanie by bežalo bez prístupu k médiám; skúšobná kópia ukáže namiesto neho
@@ -407,101 +379,162 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         handleMediaPermissions { org.fossify.gallery.safety.TestCopyNotice.showThen(this) { maybeShowIntro() } }
     }
 
-    // stránkovač hlavnej obrazovky: Domov · Priečinky · Posledné · Preskúmať
-    @android.annotation.SuppressLint("ClickableViewAccessibility")
-    private fun setupPages() {
-        val pages = listOf<android.view.View>(
-            binding.pageHome.root,
-            binding.directoriesHolder,
-            binding.pageRecent.root,
-            binding.pageExplore.root,
-        )
-        binding.mainPager.adapter = MainPagesAdapter(pages)
-        binding.mainPager.offscreenPageLimit = 3
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        mShownTab?.let { outState.putString(STATE_TAB, it.key) }
+        outState.putBoolean(STATE_DEFAULT_FOLDER_CHECKED, mWasDefaultFolderChecked)
+    }
+
+    // Karty hlavnej obrazovky: Fotky · Priečinky · Hľadať · Viac (poradie stránok pagera = MainTab).
+    // Pri výbere súboru pre inú aplikáciu ostávajú len priečinky (bez lišty a prepínania).
+    private fun setupTabs(savedInstanceState: Bundle?) {
+        binding.mainPager.adapter = MainPagesAdapter(MainTab.entries.map { tabView(it) })
+        // stránky sú pevné deti pagera — nižší limit by ich odpojil a pager by ich už nevrátil (B1)
+        binding.mainPager.offscreenPageLimit = MainTab.entries.size - 1
+        binding.mainPager.addOnPageChangeListener(object : ViewPager.SimpleOnPageChangeListener() {
+            // ťuk na lištu aj potiahnutie
+            override fun onPageSelected(position: Int) {
+                MainTab.entries.getOrNull(position)?.let { onTabSelected(it) }
+            }
+        })
+
+        if (mIsThirdPartyIntent) {
+            mPages = mapOf(MainTab.FOLDERS to mFoldersTab)
+            binding.mainBottomNav.beGone()
+            lockSwipe()
+            showTab(MainTab.FOLDERS)
+            return
+        }
 
         binding.mainBottomNav.setOnItemSelectedListener { item ->
-            val target = when (item.itemId) {
-                R.id.nav_home -> MainPagesAdapter.PAGE_HOME
-                R.id.nav_recent -> MainPagesAdapter.PAGE_RECENT
-                R.id.nav_explore -> MainPagesAdapter.PAGE_EXPLORE
-                else -> MainPagesAdapter.PAGE_FOLDERS
-            }
-            binding.mainPager.setCurrentItem(target, true)
+            mainTabForNavId(item.itemId)?.let { binding.mainPager.setCurrentItem(it.ordinal, true) }
             true
         }
 
-        // opätovné ťuknutie na už aktívnu záložku = návrat na začiatok stránky (štandard M3)
+        // opätovné ťuknutie na už aktívnu záložku = návrat na začiatok karty (štandard M3)
         binding.mainBottomNav.setOnItemReselectedListener { item ->
-            when (item.itemId) {
-                R.id.nav_recent -> binding.pageRecent.recentGrid.smoothScrollToPosition(0)
-                R.id.nav_folders -> binding.directoriesGrid.smoothScrollToPosition(0)
-                R.id.nav_home -> binding.pageHome.root.smoothScrollTo(0, 0)
-                R.id.nav_explore -> binding.pageExplore.root.smoothScrollTo(0, 0)
-            }
+            mainTabForNavId(item.itemId)?.let { mPages[it]?.onReselected() }
         }
 
-        binding.mainPager.addOnPageChangeListener(object : androidx.viewpager.widget.ViewPager.OnPageChangeListener {
-            override fun onPageScrolled(position: Int, offset: Float, offsetPx: Int) {}
+        val pages = mapOf(
+            MainTab.PHOTOS to PhotosTab(this, binding.pageRecent, mState) { applyPhotosCapPadding() },
+            MainTab.FOLDERS to mFoldersTab,
+            // Obľúbené sú virtuálny priečinok — otvoria sa ako bežný album (A36)
+            MainTab.SEARCH to SearchTab(this, binding.pageSearch, mState) { itemClicked(FAVORITES) },
+            MainTab.MORE to MoreTab(this, binding.pageMore, mState),
+        )
+        pages.values.forEach { it.bind() }
+        mPages = pages
+        mState.onInvalidated = { refreshShownTab() }
 
-            override fun onPageSelected(position: Int) {
-                val id = when (position) {
-                    MainPagesAdapter.PAGE_HOME -> R.id.nav_home
-                    MainPagesAdapter.PAGE_RECENT -> R.id.nav_recent
-                    MainPagesAdapter.PAGE_EXPLORE -> R.id.nav_explore
-                    else -> R.id.nav_folders
-                }
-                if (binding.mainBottomNav.selectedItemId != id) {
-                    binding.mainBottomNav.selectedItemId = id
-                }
+        // po otočení tá istá karta, inak úvodná karta podľa Nastavení (predvolene Priečinky)
+        val restored = MainTab.fromKey(savedInstanceState?.getString(STATE_TAB))
+        showTab(restored ?: MainTab.readStartTab(getSharedPreferences(MainTab.PREFS, MODE_PRIVATE)))
+    }
 
-                // ponuka v hornej lište závisí od stránky (zoradenie, filter... patria len Priečinkom);
-                // menu sa napĺňa až po setupPages, takže pri prvom nastavení stránky ešte nemusí existovať
-                if (binding.mainMenu.requireToolbar().menu.size() > 0) {
-                    refreshMenuItems()
-                }
+    private fun tabView(tab: MainTab): View = when (tab) {
+        MainTab.PHOTOS -> binding.pageRecent.root
+        MainTab.FOLDERS -> binding.directoriesHolder
+        MainTab.SEARCH -> binding.pageSearch.root
+        MainTab.MORE -> binding.pageMore.root
+    }
 
-                // Posledné sa načítajú až pri prvom zobrazení stránky
-                if (position == MainPagesAdapter.PAGE_RECENT) {
-                    loadRecentPage()
-                }
+    // Karta na indexe 0 (Fotky) nedostane onPageSelected sama, preto sa karta po nastavení vždy ukáže
+    // výslovne (studený štart aj obnova, B8); onTabSelected je pre tú istú kartu bez účinku.
+    private fun showTab(tab: MainTab) {
+        binding.mainPager.setCurrentItem(tab.ordinal, false)
+        onTabSelected(tab)
+    }
 
-                // pri návrate na Domov premietneme aktuálny stav (výpočet má vlastnú brzdu)
-                if (position == MainPagesAdapter.PAGE_HOME) {
-                    refreshHome()
-                }
+    private fun onTabSelected(tab: MainTab) {
+        if (mShownTab == tab) {
+            return
+        }
 
-                // na Preskúmať doplníme na karty aktuálne počty (lacné COUNT dopyty na pozadí)
-                if (position == MainPagesAdapter.PAGE_EXPLORE) {
-                    refreshExploreCounts()
-                }
-            }
+        // opúšťaná karta ukončí výber viacerých (a Priečinky zavrú filter)
+        mShownTab?.let { mPages[it]?.onHidden() }
+        mShownTab = tab
+        if (binding.mainBottomNav.selectedItemId != tab.navId) {
+            binding.mainBottomNav.selectedItemId = tab.navId
+        }
 
-            override fun onPageScrollStateChanged(state: Int) {}
-        })
+        // ponuka v hornej lište závisí od karty; menu sa napĺňa až po nastavení kariet (B14)
+        if (binding.mainMenu.requireToolbar().menu.size() > 0) {
+            refreshMenuItems()
+        }
+        updateSearchHint()
+        mPages[tab]?.onShown(first = mShownTabs.add(tab))
+    }
 
-        // pri výbere súboru pre inú aplikáciu ostávajú len priečinky (bez lišty a prepínania)
-        if (mIsThirdPartyIntent) {
+    // udalosť držiaka stavu (zmena knižnice alebo viditeľnosti): karta na obrazovke sa obnoví hneď,
+    // ostatné pri najbližšom zobrazení
+    private fun refreshShownTab() {
+        if (isDestroyed || isFinishing || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            return
+        }
+
+        mShownTab?.let { mPages[it]?.onShown(first = false) }
+    }
+
+    // Núdzový režim (A35): nastavenie kariet zlyhalo — ostanú len Priečinky, lišta sa skryje a ⋮ ukáže
+    // Nastavenia, O aplikácii a Sféru ako pred kartami.
+    private fun enterEmergencyMode() {
+        mState.emergency = true
+        mPages = mapOf(MainTab.FOLDERS to mFoldersTab)
+        try {
             binding.mainBottomNav.beGone()
-            binding.mainPager.setCurrentItem(MainPagesAdapter.PAGE_FOLDERS, false)
-            binding.mainPager.setOnTouchListener { _, _ -> true } // žiadne swipovanie
-        } else {
-            // obrazovka po spustení podľa Nastavení (predvolene Priečinky = rovnaký pohľad ako doteraz)
-            val start = getSharedPreferences("galeria_faces", android.content.Context.MODE_PRIVATE)
-                .getInt("start_page", MainPagesAdapter.PAGE_FOLDERS)
-                .coerceIn(0, MainPagesAdapter.PAGE_EXPLORE)
-            binding.mainPager.setCurrentItem(start, false)
-            binding.mainBottomNav.selectedItemId = when (start) {
-                MainPagesAdapter.PAGE_HOME -> R.id.nav_home
-                MainPagesAdapter.PAGE_RECENT -> R.id.nav_recent
-                MainPagesAdapter.PAGE_EXPLORE -> R.id.nav_explore
-                else -> R.id.nav_folders
-            }
-            // stránky sa načítavajú lenivo pri prepnutí — pri štarte na nich to treba spustiť ručne
-            when (start) {
-                MainPagesAdapter.PAGE_RECENT -> loadRecentPage()
-                MainPagesAdapter.PAGE_HOME -> refreshHome(force = true)
-                else -> {}
-            }
+            lockSwipe()
+            showTab(MainTab.FOLDERS)
+        } catch (ignored: Throwable) {
+        }
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun lockSwipe() {
+        binding.mainPager.setOnTouchListener { _, _ -> true } // žiadne swipovanie
+    }
+
+    private fun paddedScrollViews(): List<ViewGroup> = mPages.values.flatMap { it.paddedScrollViews() }
+        .ifEmpty { mFoldersTab.paddedScrollViews() }
+
+    private fun updateSearchHint() {
+        val hint = MainScreenRules.searchHint(
+            mShownTab ?: MainTab.FOLDERS, config.searchAllFilesByDefault, mIsThirdPartyIntent,
+        )
+        val textId = when (hint) {
+            MainScreenRules.SearchHint.LIBRARY -> R.string.e1a_search_hint_library
+            MainScreenRules.SearchHint.SEARCH_TAB -> R.string.e1a_search_hint_search_tab
+            MainScreenRules.SearchHint.FOLDERS -> org.fossify.commons.R.string.search_folders
+        }
+        binding.mainMenu.updateHintText(getString(textId))
+    }
+
+    // Jednorazový pás po aktualizácii (A41) tesne nad spodnou lištou: len tomu, kto appku používal pred 0.69,
+    // nie pri čistej inštalácii ani pri výbere pre inú appku. Obe tlačidlá ho natrvalo skryjú.
+    private fun setupTabsNotice() {
+        val prefs = getSharedPreferences(MainTab.PREFS, MODE_PRIVATE)
+        val state = MainScreenRules.noticeState(prefs.getString(TABS_NOTICE_PREF, null), config.appRunCount)
+        prefs.edit().putString(TABS_NOTICE_PREF, state.stored).apply()
+        if (!MainScreenRules.showNotice(state, mIsThirdPartyIntent || mState.emergency)) {
+            return
+        }
+
+        binding.mainTabsNotice.beVisible()
+        binding.mainTabsNoticeOk.setOnClickListener { dismissTabsNotice() }
+        binding.mainTabsNoticeWhatsNew.setOnClickListener {
+            startActivity(Destinations.App.changelog(this))
+            dismissTabsNotice()
+        }
+    }
+
+    private fun dismissTabsNotice() {
+        getSharedPreferences(MainTab.PREFS, MODE_PRIVATE).edit()
+            .putString(TABS_NOTICE_PREF, MainScreenRules.NoticeState.DONE.stored).apply()
+        val height = binding.mainTabsNotice.height
+        binding.mainTabsNotice.beGone()
+        // pás už obsah neprekrýva — jeho výška sa z odsadenia pod lištou odoberie
+        if (mBottomNavPaddingApplied && height > 0) {
+            addBottomBasePadding(paddedScrollViews(), -height)
         }
     }
 
@@ -546,205 +579,26 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         setupDialogStuff(scrollView, builder, titleId)
     }
 
-    // Stránka Preskúmať: rozcestník na ostatné obrazovky (Spomienky, Ľudia, Miesta, Dokumenty, Špeciálne, Podobné, Hľadať).
-    private fun setupExplorePage() {
-        val page = binding.pageExplore
-        page.exploreMemories.setOnClickListener {
-            startActivity(Destinations.memories(this))
-        }
-        page.explorePeople.setOnClickListener {
-            startActivity(Destinations.people(this))
-        }
-        page.explorePlaces.setOnClickListener {
-            startActivity(Destinations.places(this))
-        }
-        page.exploreDocs.setOnClickListener {
-            startActivity(Destinations.docs(this))
-        }
-        page.exploreSpecial.setOnClickListener {
-            startActivity(Destinations.special(this))
-        }
-        page.exploreSimilar.setOnClickListener {
-            startActivity(Destinations.similar(this))
-        }
-        page.exploreSearch.setOnClickListener {
-            // otvor hlavné hľadanie galérie
-            startActivity(Destinations.search(this))
-        }
-
-        refreshExploreCounts()
-    }
-
-    // Počty na kartách Preskúmať (osoby / fotky s textom / fotky s polohou) — lacné COUNT
-    // dopyty na pozadí; brzda cez mExploreCountsAt, nech sa nerátajú pri každom prepnutí.
-    private fun refreshExploreCounts() {
-        if (mIsThirdPartyIntent) {
-            return
-        }
-
-        val now = System.currentTimeMillis()
-        if (mExploreCountsAt > 0 && now - mExploreCountsAt < HOME_CLEANUP_MIN_INTERVAL) {
-            return
-        }
-
-        mExploreCountsAt = now
-        // hotové výsledky z Domova (počítajú sa inde) — čítame ich ešte na UI vlákne
-        val stats = mLastHomeStats
-        val memoriesCount = mHomeMemories?.size ?: -1
-        ensureBackgroundThread {
-            val people = try {
-                org.fossify.gallery.faces.PeopleDatabase.getInstance(this).PeopleDao()
-                    .getPersons().count { !it.name.isNullOrBlank() }
-            } catch (ignored: Throwable) {
-                0
-            }
-            // DocClassifier.loadAll je drahý — počet fotiek s textom z OCR databázy stačí
-            val docs = try {
-                org.fossify.gallery.faces.OcrDatabase.getInstance(this).OcrDao().countWithText()
-            } catch (ignored: Throwable) {
-                0
-            }
-            val places = try {
-                org.fossify.gallery.faces.GeoDatabase.getInstance(this).GeoDao().countGeotagged()
-            } catch (ignored: Throwable) {
-                0
-            }
-            // počet špeciálnych fotiek zapisuje SpecialActivity po skene (-1 = ešte neznáme)
-            val special = try {
-                getSharedPreferences("galeria_faces", android.content.Context.MODE_PRIVATE)
-                    .getInt("special_count", -1)
-            } catch (ignored: Throwable) {
-                -1
-            }
-
-            runOnUiThread {
-                if (isDestroyed || isFinishing) {
-                    return@runOnUiThread
-                }
-
-                try {
-                    if (people > 0) {
-                        exploreCardSubtitle(binding.pageExplore.explorePeople)?.text =
-                            resources.getQuantityString(R.plurals.a1_explore_people_count, people, people)
-                    }
-                    if (docs > 0) {
-                        exploreCardSubtitle(binding.pageExplore.exploreDocs)?.text =
-                            resources.getQuantityString(R.plurals.a1_explore_docs_count, docs, docs)
-                    }
-                    if (places > 0) {
-                        exploreCardSubtitle(binding.pageExplore.explorePlaces)?.text =
-                            resources.getQuantityString(R.plurals.a1_explore_places_count, places, places)
-                    }
-                    // Podobné/duplikáty — z posledného výpočtu „Na upratanie"; bez neho text nemeníme
-                    if (stats != null && stats.hasPhashIndex) {
-                        exploreCardSubtitle(binding.pageExplore.exploreSimilar)?.text = listOf(
-                            resources.getQuantityString(
-                                R.plurals.b1_explore_duplicates_count, stats.duplicates, stats.duplicates,
-                            ),
-                            resources.getQuantityString(
-                                R.plurals.b1_explore_bursts_count, stats.bursts, stats.bursts,
-                            ),
-                        ).joinToString(" · ")
-                    }
-                    // Spomienky — počet z cache Domova; kým sa nespočítali, podtitulok ostáva
-                    if (memoriesCount >= 0) {
-                        exploreCardSubtitle(binding.pageExplore.exploreMemories)?.text =
-                            resources.getQuantityString(
-                                R.plurals.b1_explore_memories_count, memoriesCount, memoriesCount,
-                            )
-                    }
-                    // Špeciálne fotky — počet uložený SpecialActivity po poslednom skene
-                    if (special >= 0) {
-                        exploreCardSubtitle(binding.pageExplore.exploreSpecial)?.text =
-                            resources.getQuantityString(R.plurals.b1_explore_special_count, special, special)
-                    }
-                } catch (ignored: Throwable) {
-                }
-            }
-        }
-    }
-
-    // Podtitulky kariet Preskúmať nemajú v layoute vlastné id — nájdeme ich podľa štruktúry
-    // karty (karta -> riadok -> stĺpec textov -> druhý text). Bezpečné casty, pri zmene
-    // layoutu vráti null a počet sa jednoducho nezobrazí.
-    private fun exploreCardSubtitle(card: ViewGroup): MyTextView? {
-        val row = card.getChildAt(0) as? ViewGroup ?: return null
-        val texts = row.getChildAt(1) as? ViewGroup ?: return null
-        return texts.getChildAt(1) as? MyTextView
-    }
-
-    // Stránka Domov: hľadanie, karta „Na upratanie", štyri skratky, stav spracovania a priečinky.
-    private fun setupHomePage() {
-        if (mIsThirdPartyIntent) {
-            return // pri výbere súboru pre inú appku sa Domov vôbec nezobrazuje
-        }
-
-        val page = binding.pageHome
-        page.homeSearch.setOnClickListener {
-            startActivity(Destinations.search(this))
-        }
-        page.homeTilePeople.setOnClickListener {
-            startActivity(Destinations.people(this))
-        }
-        page.homeTileDocs.setOnClickListener {
-            startActivity(Destinations.docs(this))
-        }
-        page.homeTilePlaces.setOnClickListener {
-            startActivity(Destinations.places(this))
-        }
-        page.homeTileMemories.setOnClickListener {
-            startActivity(Destinations.memories(this))
-        }
-        page.homeTileCamera.setOnClickListener {
-            launchCamera()
-        }
-        page.homeTileFavorites.setOnClickListener {
-            // Obľúbené sú virtuálny priečinok — otvoria sa ako bežný album
-            itemClicked(FAVORITES)
-        }
-        page.homeStatus.setOnClickListener {
-            if (homeClipModelMissing) {
-                // všetko spracované, chýba len model hľadania predmetov: stiahni ho (na mobilných dátach s otázkou)
-                SearchScreen.downloadClip(this)
-            } else {
-                org.fossify.gallery.services.IndexingService.start(
-                    this, org.fossify.gallery.services.IndexingService.TASK_ALL,
-                )
-            }
-            refreshHomeStatus()
-        }
-        page.homeFoldersHeader.setOnClickListener {
-            FolderSort.showDialog(this) { refreshHomeFolders() }
-        }
-
-        // prvé naplnenie Domova rieši setupPages (štart na Domove) alebo onPageSelected —
-        // druhé volanie tu by len duplicitne spúšťalo DB dopyty pri každom štarte
-    }
-
-    // Farby nových stránok (Domov, Preskúmať) a spodnej lišty podľa témy Fossify — MyTextView si
-    // samy farbu nenastavia a vo svetlej téme by text kariet ostal svetlý/nečitateľný. Volá sa
-    // z onResume, takže sa premietne aj zmena témy v Nastaveniach po návrate späť.
+    // Farby kariet a spodnej lišty podľa témy Fossify — MyTextView si samy farbu nenastavia a vo svetlej téme
+    // by text kariet ostal svetlý/nečitateľný. Volá sa z onResume, takže sa premietne aj zmena témy
+    // v Nastaveniach po návrate späť. Priečinky si farby riešia ako doteraz (adaptér a posuvník).
     private fun updatePageColors() {
         if (mIsThirdPartyIntent) {
             return
         }
 
         try {
-            updateTextColors(binding.pageHome.root)
-            updateTextColors(binding.pageExplore.root)
-
             val cardColor = getBottomNavigationBackgroundColor()
-            listOf(
-                binding.pageHome.homeCleanup,
-                binding.pageHome.homeMemories,
-                binding.pageExplore.exploreMemories,
-                binding.pageExplore.explorePeople,
-                binding.pageExplore.explorePlaces,
-                binding.pageExplore.exploreDocs,
-                binding.pageExplore.exploreSpecial,
-                binding.pageExplore.exploreSimilar,
-                binding.pageExplore.exploreSearch,
-            ).forEach { it.setCardBackgroundColor(cardColor) }
+            val textColor = getProperTextColor()
+            mPages.values.filter { it.tab != MainTab.FOLDERS }.forEach { page ->
+                (page.root as? ViewGroup)?.let { updateTextColors(it) }
+                page.updateColors(textColor, cardColor)
+            }
+
+            updateTextColors(binding.mainTabsNotice)
+            binding.mainTabsNotice.setBackgroundColor(cardColor)
+            binding.mainTabsNoticeOk.setTextColor(getProperPrimaryColor())
+            binding.mainTabsNoticeWhatsNew.setTextColor(getProperPrimaryColor())
 
             val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
             val itemColors = android.content.res.ColorStateList(
@@ -758,228 +612,25 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             binding.mainBottomNav.itemActiveIndicatorColor =
                 android.content.res.ColorStateList.valueOf(getProperPrimaryColor().adjustAlpha(0.16f))
         } catch (e: Throwable) {
-            android.util.Log.e("GaleriaPlus", "zlyhalo prefarbenie stránok", e)
+            android.util.Log.e("GaleriaPlus", "zlyhalo prefarbenie kariet", e)
         }
     }
 
-    // `force` obíde pamäť posledného výpočtu (pri prvom zobrazení Domova ju chceme naplniť hneď)
-    private fun refreshHome(force: Boolean = false) {
-        if (mIsThirdPartyIntent) {
-            return
-        }
-
-        refreshHomeCleanup(force)
-        refreshHomeMemories(force)
-        refreshHomeStatus()
-        refreshHomeFolders()
-    }
-
-    // „Na upratanie" — HomeStats.compute() prechádza celý pHash index a siaha na disk, preto beží
-    // výhradne na pozadí a neopakuje sa častejšie ako HOME_CLEANUP_MIN_INTERVAL.
-    private fun refreshHomeCleanup(force: Boolean) {
-        if (mHomeCleanupRunning) {
-            return
-        }
-
-        val now = System.currentTimeMillis()
-        if (!force && mHomeCleanupComputedAt > 0 && now - mHomeCleanupComputedAt < HOME_CLEANUP_MIN_INTERVAL) {
-            return
-        }
-
-        mHomeCleanupRunning = true
-        ensureBackgroundThread {
-            // nezachytená výnimka na vlákne na pozadí zhodí celú appku — výpočet číta pHash index
-            // a disk, preto pri zlyhaní (pamäť, poškodená databáza...) len ohlásime chybu
-            val stats = try {
-                HomeStats.compute(this)
-            } catch (e: Throwable) {
-                android.util.Log.e("GaleriaPlus", "zlyhal výpočet karty Na upratanie", e)
-                null
-            }
-            runOnUiThread {
-                mHomeCleanupRunning = false
-                mHomeCleanupComputedAt = System.currentTimeMillis()
-                if (isDestroyed || isFinishing) {
-                    if (stats != null) {
-                        mLastHomeStats = stats
-                    }
-                    return@runOnUiThread
-                }
-
-                if (stats == null) {
-                    binding.pageHome.homeCleanupSummary.text = getString(R.string.c4_home_cleanup_failed)
-                    return@runOnUiThread
-                }
-
-                // výsledok si odložíme aj pre kartu Podobné na stránke Preskúmať
-                mLastHomeStats = stats
-                // čísla = počty skupín v záložkách zoznamu (bez skrytých, len v rozsahu IndexScope)
-                binding.pageHome.homeCleanupSummary.text = HomeStats.summary(this, stats)
-
-                binding.pageHome.homeCleanup.setOnClickListener {
-                    if (stats.hasPhashIndex) {
-                        // záložka s najviac skupinami
-                        startActivity(Destinations.similar(this, stats.preferredTab))
-                    } else {
-                        // bez indexu niet čo porovnávať — najprv ho dáme spočítať
-                        org.fossify.gallery.services.IndexingService.start(
-                            this, org.fossify.gallery.services.IndexingService.TASK_PHASH,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    // Karta „Spomienky" na Domove — Memories.build() prechádza celý MediaStore (a geo.db),
-    // preto beží výhradne na pozadí a výsledok sa drží HOME_MEMORIES_MIN_INTERVAL (rovnaký
-    // vzor ako mHomeCleanupComputedAt). Karta sa ukáže, len keď sa niečo našlo.
-    private fun refreshHomeMemories(force: Boolean = false) {
-        if (mHomeMemoriesRunning) {
-            return
-        }
-
-        val now = System.currentTimeMillis()
-        if (!force && mHomeMemoriesComputedAt > 0 && now - mHomeMemoriesComputedAt < HOME_MEMORIES_MIN_INTERVAL) {
-            return
-        }
-
-        mHomeMemoriesRunning = true
-        ensureBackgroundThread {
-            val memories = try {
-                Memories.build(this)
-            } catch (ignored: Throwable) {
-                emptyList()
-            }
-
-            runOnUiThread {
-                mHomeMemoriesRunning = false
-                mHomeMemoriesComputedAt = System.currentTimeMillis()
-                mHomeMemories = memories
-                if (isDestroyed || isFinishing) {
-                    return@runOnUiThread
-                }
-
-                val page = binding.pageHome
-                if (memories.isEmpty()) {
-                    page.homeMemories.beGone()
-                } else {
-                    // prvá (najvyššie zoradená) spomienka — podtitulok už obsahuje počet fotiek
-                    val first = memories.first()
-                    page.homeMemoriesSummary.text =
-                        getString(R.string.b1_home_memories_summary, first.title, first.subtitle)
-                    page.homeMemories.setOnClickListener {
-                        startActivity(Destinations.memories(this))
-                    }
-                    page.homeMemories.beVisible()
-                }
-            }
-        }
-    }
-
-    // Domov ukazuje „spracované, chýba model" — ťuk vtedy stiahne model, nie celé spracovanie
-    @Volatile
-    private var homeClipModelMissing = false
-
-    // rovnaký údaj ako prehľad spracovania v Nastaveniach, len v jednom riadku
-    private fun refreshHomeStatus() {
-        ensureBackgroundThread {
-            // dopyty do indexov sa opakujú každé ~2 s počas behu spracovania, pád na vlákne na pozadí
-            // by zhodil celú appku — pri zlyhaní (-1) sa zobrazí chyba namiesto percent
-            // „Hotovo" len keď má aj hľadanie predmetov model (bez neho sa CLIP do percenta nepočíta)
-            var summary = IndexStatus.Summary.PARTIAL
-            val percent = try {
-                val total = IndexStatus.photoCount(this)
-                val items = IndexStatus.all(this, total)
-                summary = IndexStatus.summary(items)
-                IndexStatus.overallPercent(items)
-            } catch (e: Throwable) {
-                -1
-            }
-            val live = org.fossify.gallery.services.IndexingService.liveProgress
-            val error = org.fossify.gallery.services.IndexingService.lastError
-            val paused = org.fossify.gallery.services.IndexingService.pausedByLimit(this)
-            runOnUiThread {
-                if (isDestroyed || isFinishing) {
-                    return@runOnUiThread
-                }
-
-                homeClipModelMissing = summary == IndexStatus.Summary.DONE_WITHOUT_CLIP_MODEL
-                binding.pageHome.homeStatus.text = when {
-                    live.isNotEmpty() -> live
-                    // denný limit Androidu nie je chyba — pokojný stav, pokračuje sa po otvorení appky
-                    paused -> getString(R.string.c1_indexing_timeout)
-                    error != null -> getString(R.string.index_overview_error, error)
-                    percent < 0 -> getString(R.string.c4_home_status_failed)
-                    summary == IndexStatus.Summary.DONE_WITHOUT_CLIP_MODEL ->
-                        getString(R.string.hladanie_home_clip_missing)
-
-                    summary == IndexStatus.Summary.DONE -> getString(R.string.index_overview_done)
-                    else -> getString(R.string.index_overview_summary, percent)
-                }
-            }
-        }
-    }
-
-    // krátky zoznam priečinkov; hlavička zároveň prepína zoradenie (abeceda / posledná zmena)
-    private fun refreshHomeFolders() {
-        if (mIsThirdPartyIntent || isDestroyed || isFinishing) {
-            return
-        }
-
-        val page = binding.pageHome
-        val mode = FolderSort.mode(this)
-        page.homeFoldersHeader.text = getString(
-            R.string.home_folders_header,
-            getString(FolderSort.labelRes(mode)),
-        )
-
-        page.homeFoldersList.removeAllViews()
-        val dirs = mDirs.toList()
-        val sorted = if (mode == FolderSort.BY_NAME) {
-            dirs.sortedBy { it.name.lowercase() }
-        } else {
-            dirs.sortedByDescending { it.modified }
-        }
-
-        sorted.take(HOME_FOLDERS_COUNT).forEach { dir ->
-            val item = layoutInflater.inflate(
-                R.layout.item_home_folder, page.homeFoldersList, false,
-            ) as MyTextView
-            item.text = "${dir.name}  ·  ${dir.mediaCnt}"
-            // itemClicked(path) je existujúca metóda MainActivity, ktorá otvorí priečinok
-            item.setOnClickListener { itemClicked(dir.path) }
-            page.homeFoldersList.addView(item)
-        }
-
-        val all = layoutInflater.inflate(
-            R.layout.item_home_folder, page.homeFoldersList, false,
-        ) as MyTextView
-        all.text = getString(R.string.home_folders_all)
-        all.setOnClickListener {
-            binding.mainPager.setCurrentItem(MainPagesAdapter.PAGE_FOLDERS, true)
-        }
-        page.homeFoldersList.addView(all)
-
-        // riadky sa nafukujú dynamicky — musia dostať farbu témy hneď (nie až pri ďalšom onResume)
-        updateTextColors(page.homeFoldersList)
-    }
-
-    // Spodná lišta leží nad stránkovačom a prekrývala by posledný riadok mriežok, preto im
-    // doplníme spodné odsadenie o jej výšku. Odsadenie sa pripočíta do „základu" (commons od
-    // neho pri zmene systémových okrajov prepočítava odsadenie), takže ostane platné aj po
-    // zobrazení klávesnice alebo otočení obrazovky.
+    // Spodná lišta (a jednorazový pás nad ňou) leží nad stránkovačom a prekrývala by posledný riadok mriežok,
+    // preto im doplníme spodné odsadenie o jej výšku. Odsadenie sa pripočíta do „základu" (commons od neho
+    // pri zmene systémových okrajov prepočítava odsadenie), takže ostane platné aj po zobrazení klávesnice
+    // alebo otočení obrazovky.
     private fun setupBottomNavPadding() {
         if (mIsThirdPartyIntent) {
             return // lišta je skrytá, mriežku nič neprekrýva
         }
 
-        val nav = binding.mainBottomNav
-        if (nav.isLaidOut && nav.height > 0) {
-            applyBottomNavPadding(nav)
+        val bar = binding.mainBottomBar
+        if (bar.isLaidOut && bar.height > 0) {
+            applyBottomNavPadding(bar)
         } else {
             // výšku lišty poznáme až po jej rozmiestnení
-            nav.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            bar.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
                 override fun onLayoutChange(
                     v: View, left: Int, top: Int, right: Int, bottom: Int,
                     oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int,
@@ -988,7 +639,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                         return
                     }
 
-                    applyBottomNavPadding(nav)
+                    applyBottomNavPadding(bar)
                     // odsadenie sa môže pri prvom rozmiestnení ticho nepodariť (výška lišty ešte nepokrýva jej
                     // vlastné systémové odsadenie) — poslucháč preto zostáva, kým sa naozaj nenastaví
                     if (mBottomNavPaddingApplied) {
@@ -999,161 +650,44 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         }
     }
 
-    private fun applyBottomNavPadding(nav: View) {
+    private fun applyBottomNavPadding(bar: View) {
         if (mBottomNavPaddingApplied || isDestroyed || isFinishing) {
             return
         }
 
-        // výška lišty bez systémového pruhu (ten si lišta pridáva ako vlastné odsadenie)
-        val extra = nav.height - nav.paddingBottom
+        // výška lišty (s pásom nad ňou) bez systémového pruhu (ten si lišta pridáva ako vlastné odsadenie)
+        val extra = bar.height - binding.mainBottomNav.paddingBottom
         if (extra <= 0) {
             return
         }
 
         mBottomNavPaddingApplied = true
-        val insetBottom = ViewCompat.getRootWindowInsets(nav)
-            ?.getInsets(WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.systemBars())
-            ?.bottom ?: 0
-
-        // mriežky aj rolovacie stránky (Domov, Preskúmať) musia mať pod obsahom miesto na lištu
-        listOf<ViewGroup>(
-            binding.directoriesGrid,
-            binding.pageRecent.recentGrid,
-            binding.pageHome.root,
-            binding.pageExplore.root,
-        ).forEach { view ->
-            view.clipToPadding = false
-            val base = view.ensureBasePadding()
-            base[3] = base[3] + extra
-            view.updatePaddingWithBase(bottom = insetBottom)
-        }
+        // mriežky aj rolovacie karty musia mať pod obsahom miesto na lištu (zoznam z paddedScrollViews kariet)
+        addBottomBasePadding(paddedScrollViews(), extra)
+        applyPhotosCapPadding()
     }
 
-    // Stránka Posledné: chronologická mriežka najnovších fotiek A VIDEÍ naprieč celou knižnicou,
-    // zoradená podľa dátumu nasnímania (fallback dátum zmeny). Rešpektuje vylúčené, skryté
-    // (.nomedia) aj heslom zamknuté priečinky — tie sa v mriežke vôbec neobjavia.
-    private fun loadRecentPage() {
-        if (mRecentPaths.isNotEmpty() || mRecentLoading) {
-            binding.pageRecent.recentRefreshLayout.isRefreshing = false
+    // Veta o strope Fotiek: mriežka dostane raz navyše spodné odsadenie rovné výške vety, aby sa jej veľkosť
+    // pri ukázaní a skrytí vety nemenila (inak by sa canScrollVertically preklopilo a veta by blikala).
+    private fun applyPhotosCapPadding() {
+        if (mCapPaddingApplied || !mBottomNavPaddingApplied || !mState.photosCapReached) {
             return
         }
 
-        mRecentLoading = true
-        setupRecentGrid()
-        ensureBackgroundThread {
-            // zlyhanie dopytu na vlákne na pozadí by zhodilo appku — namiesto toho sa ukáže hlásenie
-            var failed = false
-            val list = try {
-                queryRecentPaths()
-            } catch (e: Throwable) {
-                android.util.Log.e("GaleriaPlus", "zlyhalo načítanie Posledných", e)
-                failed = true
-                ArrayList<String>()
-            }
-
-            runOnUiThread {
-                mRecentLoading = false
-                if (isDestroyed || isFinishing) {
-                    return@runOnUiThread
-                }
-
-                binding.pageRecent.recentRefreshLayout.isRefreshing = false
-                mRecentPaths = list
-                mRecentLoadedAt = System.currentTimeMillis()
-                binding.pageRecent.recentPlaceholder.setText(if (failed) R.string.c4_recent_failed else R.string.a1_recent_empty)
-                binding.pageRecent.recentPlaceholder.beVisibleIf(list.isEmpty())
-                binding.pageRecent.recentGrid.adapter = PhotoPathsAdapter(
-                    activity = this@MainActivity,
-                    paths = mRecentPaths,
-                    recyclerView = binding.pageRecent.recentGrid,
-                    onClick = { path -> openRecentPhoto(path) },
-                    onDeleted = {
-                        // po zmazaní sa cache zneplatní (kôš/DB mohli zmeniť aj ďalšie údaje);
-                        // post() — nech sa adaptér nevymieňa uprostred odoberacej animácie
-                        binding.pageRecent.recentGrid.post { invalidateRecent() }
-                        refreshHome(force = true)
-                    },
-                    // premenovanie / odkrytie / otočenie / oprava dátumu — Posledné sa načítajú nanovo
-                    // (zmenená cesta aj dátum môžu zmeniť poradie)
-                    onChanged = { binding.pageRecent.recentGrid.post { invalidateRecent() } },
-                )
-            }
-        }
+        mCapPaddingApplied = true
+        val capHeight = resources.getDimensionPixelSize(R.dimen.e1a_recent_cap_height)
+        addBottomBasePadding(listOf(binding.pageRecent.recentGrid), capHeight)
     }
 
-    // mriežka Posledných: počet stĺpcov z prefs + pinch-zoom (rovnaký vzor ako mriežky osôb);
-    // app:spanCount=3 v XML ostáva ako poistka proti pádu fast-scrollera pri štarte
-    private fun setupRecentGrid() {
-        val prefs = getSharedPreferences("galeria_faces", android.content.Context.MODE_PRIVATE)
-        val columns = prefs.getInt("recent_columns", 3).coerceIn(GridZoom.MIN, GridZoom.MAX)
-        val grid = binding.pageRecent.recentGrid
-        val lm = grid.layoutManager as? GridLayoutManager
-            ?: GridLayoutManager(this, columns).also { grid.layoutManager = it }
-        lm.spanCount = columns
-        GridZoom.setup(grid, lm, prefs, "recent_columns")
-        binding.pageRecent.recentFastscroller.updateColors(getProperPrimaryColor())
-    }
-
-    // MediaStore dopyt pre Posledné — fotky aj videá; zoradenie rátame v Kotline
-    // (COALESCE v sort order MediaStore nemusí zvládnuť). Beží na pozadí.
-    private fun queryRecentPaths(): ArrayList<String> {
-        val rows = ArrayList<Pair<String, Long>>()
-        try {
-            contentResolver.query(
-                MediaStore.Files.getContentUri("external"),
-                arrayOf(
-                    MediaStore.Files.FileColumns.DATA,
-                    MediaStore.Files.FileColumns.MEDIA_TYPE,
-                    Images.Media.DATE_TAKEN,
-                    MediaStore.Files.FileColumns.DATE_MODIFIED,
-                ),
-                "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (?, ?)",
-                arrayOf(
-                    MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString(),
-                    MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toString(),
-                ),
-                "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC",
-            )?.use { c ->
-                val dataCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATA)
-                val takenCol = c.getColumnIndexOrThrow(Images.Media.DATE_TAKEN)
-                val modifiedCol = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_MODIFIED)
-                while (c.moveToNext()) {
-                    val path = c.getString(dataCol) ?: continue
-                    val taken = c.getLong(takenCol)
-                    val modified = c.getLong(modifiedCol) * 1000
-                    rows.add(path to if (taken > 0) taken else modified)
-                }
-            }
-        } catch (ignored: Throwable) {
-        }
-
-        rows.sortByDescending { it.second }
-
-        // spoločný filter viditeľnosti: zamknuté (aj podpriečinky), vylúčené a skryté sa na Posledných nesmú objaviť
-        val visibility = Visibility(this)
-        return RecentPaths.visible(rows.map { it.first }, visibility::isVisible)
-    }
-
-    // Zneplatnenie cache Posledných — volá sa pri zmene knižnice (nové/zmazané médiá).
-    // Keď je stránka práve na obrazovke, mriežka sa hneď prenačíta.
-    private fun invalidateRecent() {
-        mRecentPaths = ArrayList()
-        mRecentLoadedAt = 0L
-        if (!isDestroyed && !isFinishing
-            && binding.mainPager.currentItem == MainPagesAdapter.PAGE_RECENT
-        ) {
-            loadRecentPage()
-        }
-    }
-
-    // listovanie v prehliadači ostane uzavreté v zozname Posledné
-    private fun openRecentPhoto(path: String) {
-        PathTransfer.forViewer = mRecentPaths
-        Intent(this, ViewPagerActivity::class.java).apply {
-            putExtra(PATH, path)
-            putExtra(SKIP_AUTHENTICATION, true)
-            putExtra(SHOW_ALL, false)
-            startActivity(this)
+    private fun addBottomBasePadding(views: List<ViewGroup>, delta: Int) {
+        val insetBottom = ViewCompat.getRootWindowInsets(binding.mainBottomNav)
+            ?.getInsets(WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.systemBars())
+            ?.bottom ?: 0
+        views.forEach { view ->
+            view.clipToPadding = false
+            val base = view.ensureBasePadding()
+            base[3] = base[3] + delta
+            view.updatePaddingWithBase(bottom = insetBottom)
         }
     }
 
@@ -1213,17 +747,13 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         }
 
         binding.directoriesFastscroller.updateColors(primaryColor)
-        binding.pageRecent.recentFastscroller.updateColors(primaryColor)
         binding.directoriesRefreshLayout.isEnabled = config.enablePullToRefresh
-        binding.pageRecent.recentRefreshLayout.isEnabled = config.enablePullToRefresh
         getRecyclerAdapter()?.apply {
             dateFormat = config.dateFormat
             timeFormat = getTimeFormat()
         }
 
         binding.directoriesEmptyPlaceholder.setTextColor(getProperTextColor())
-        // prázdny stav Posledných si farbu sám nenastaví — vo svetlej téme by bol nečitateľný
-        binding.pageRecent.recentPlaceholder.setTextColor(getProperTextColor())
         binding.directoriesEmptyPlaceholder2.setTextColor(primaryColor)
         binding.directoriesSwitchSearching.setTextColor(primaryColor)
         binding.directoriesSwitchSearching.underlineText()
@@ -1234,26 +764,14 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             tryLoadGallery()
         }
 
-        if (config.searchAllFilesByDefault) {
-            binding.mainMenu.updateHintText(getString(org.fossify.commons.R.string.search_files))
-        } else {
-            binding.mainMenu.updateHintText(getString(org.fossify.commons.R.string.search_folders))
-        }
+        // nápoveda poľa podľa karty — po návrate z Nastavení so zmeneným nastavením sa onShown nevolá
+        updateSearchHint()
 
-        // čísla na Domove obnovíme len keď je Domov naozaj na obrazovke (napr. návrat z porovnávača)
-        if (binding.mainPager.currentItem == MainPagesAdapter.PAGE_HOME) {
-            refreshHome()
-        }
+        // karta na obrazovke premietne zmeny počas neprítomnosti (nové fotky, skryté, stav spracovania);
+        // pri výbere pre inú appku je jedinou kartou Priečinky
+        mShownTab?.let { mPages[it]?.onResume() }
 
-        // Posledné: po ~2 minútach mimo appky sa cache zneplatní (nové fotky z fotoaparátu a pod.)
-        if (binding.mainPager.currentItem == MainPagesAdapter.PAGE_RECENT
-            && mRecentPaths.isNotEmpty()
-            && System.currentTimeMillis() - mRecentLoadedAt > RECENT_CACHE_MAX_AGE
-        ) {
-            invalidateRecent()
-        }
-
-        // živý stav spracovania na Domove — ticker beží, kým je aktivita resumed
+        // živý stav spracovania (bodka na „Viac") — ticker beží, kým je aktivita resumed
         scheduleHomeStatusTick()
 
         // automatický dosken nových fotiek do indexov, ak sú staré (implementácia v IndexingService)
@@ -1271,9 +789,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         org.fossify.gallery.safety.DataSafetyUi.onResume(this)
     }
 
-    // Kým IndexingService beží a je vidno Domov, riadok stavu sa obnovuje sám každé ~2 s.
-    // Samotný tik bez behu indexovania je lacný (dve porovnania) — DB dopyty sa spúšťajú
-    // len keď naozaj beží spracovanie. Ruší sa v onPause.
+    // Kým IndexingService beží, bodka na „Viac" to ukazuje na každej karte a riadok Spracovanie knižnice
+    // sa obnovuje sám každé ~2 s, keď je Viac na obrazovke. Samotný tik bez behu indexovania je lacný
+    // (dve porovnania) — DB dopyty sa spúšťajú len keď naozaj beží spracovanie. Ruší sa v onPause.
     private fun scheduleHomeStatusTick() {
         mHomeStatusHandler.removeCallbacksAndMessages(null)
         if (mIsThirdPartyIntent) {
@@ -1285,13 +803,22 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 return@postDelayed
             }
 
-            if (binding.mainPager.currentItem == MainPagesAdapter.PAGE_HOME
-                && org.fossify.gallery.services.IndexingService.liveProgress.isNotEmpty()
-            ) {
-                refreshHomeStatus()
-            }
+            onHomeStatusTick()
             scheduleHomeStatusTick()
-        }, HOME_STATUS_TICK)
+        }, MainScreenState.HOME_STATUS_TICK)
+    }
+
+    private fun onHomeStatusTick() {
+        val running = org.fossify.gallery.services.IndexingService.liveProgress.isNotEmpty()
+        if (running) {
+            binding.mainBottomNav.getOrCreateBadge(R.id.nav_more).isVisible = true
+        } else {
+            binding.mainBottomNav.getBadge(R.id.nav_more)?.isVisible = false
+        }
+
+        if (running && mShownTab == MainTab.MORE) {
+            (mPages[MainTab.MORE] as? MoreTab)?.refreshStatus()
+        }
     }
 
     override fun onPause() {
@@ -1302,6 +829,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         storeStateVariables()
         mLastMediaHandler.removeCallbacksAndMessages(null)
         mHomeStatusHandler.removeCallbacksAndMessages(null)
+        mShownTab?.let { mPages[it]?.onPause() }
     }
 
     override fun onStop() {
@@ -1313,6 +841,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 config.temporarilyShowExcluded = false
                 config.tempSkipDeleteConfirmation = false
                 config.tempSkipRecycleBin = false
+                // dočasne zobrazené skryté skončili — Fotky a Spomienka sa pri návrate prepočítajú
+                mState.visibilityChanged()
             }, SHOW_TEMP_HIDDEN_DURATION)
         } else {
             mTempShowHiddenHandler.removeCallbacksAndMessages(null)
@@ -1338,19 +868,17 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     }
 
     override fun onBackPressedCompat(): Boolean {
-        // štandard spodnej navigácie: Späť na inej stránke sa najprv vráti na štartovú stránku,
-        // až ďalšie Späť appku zavrie (namiesto okamžitého zavretia z Domova/Posledné/Preskúmať)
-        if (!mIsThirdPartyIntent && !binding.mainMenu.isSearchOpen) {
-            val start = getSharedPreferences("galeria_faces", android.content.Context.MODE_PRIVATE)
-                .getInt("start_page", MainPagesAdapter.PAGE_FOLDERS)
-                .coerceIn(0, MainPagesAdapter.PAGE_EXPLORE)
+        // štandard spodnej navigácie: Späť na inej karte sa najprv vráti na úvodnú kartu,
+        // až ďalšie Späť appku zavrie (v núdzovom režime sú len Priečinky)
+        if (!mIsThirdPartyIntent && !mState.emergency && !binding.mainMenu.isSearchOpen) {
+            val start = MainTab.readStartTab(getSharedPreferences(MainTab.PREFS, MODE_PRIVATE))
             // rozkliknuté podpriečinky („Skupina priamych podpriečinkov") majú prednosť: Späť najprv
-            // vyjde o úroveň vyššie, až potom sa vráti na štartovú stránku
-            val inSubfolders = binding.mainPager.currentItem == MainPagesAdapter.PAGE_FOLDERS
+            // vyjde o úroveň vyššie, až potom sa vráti na úvodnú kartu
+            val inSubfolders = mShownTab == MainTab.FOLDERS
                 && config.groupDirectSubfolders
                 && mCurrentPathPrefix.isNotEmpty()
-            if (!inSubfolders && binding.mainPager.currentItem != start) {
-                binding.mainPager.setCurrentItem(start, true)
+            if (!inSubfolders && mShownTab != start) {
+                binding.mainPager.setCurrentItem(start.ordinal, true)
                 return true
             }
         }
@@ -1386,6 +914,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         org.fossify.gallery.sync.PcMarkedPrompt.check(this) {
             mLoadedInitialPhotos = false
             getDirectories()
+            // zmazané z PC — knižnica sa zmenila
+            mState.libraryChanged()
         }
     }
 
@@ -1424,35 +954,24 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         super.onActivityResult(requestCode, resultCode, resultData)
     }
 
+    // viditeľnosť položiek hornej lišty a ⋮ riadi karta na obrazovke (MainMenuRules, e1a-1 bod 4);
+    // pri výbere pre inú appku má menu len položky skrytých a vylúčených
     private fun refreshMenuItems() {
-        if (!mIsThirdPartyIntent) {
-            // Zoradiť, Filtrovať, Zobrazenie, Stĺpce a Nový priečinok menia výlučne mriežku Priečinkov —
-            // na ostatných stránkach by sa dialóg dal použiť, ale účinok by sa prejavil len na skrytej stránke
-            val onFoldersPage = binding.mainPager.currentItem == MainPagesAdapter.PAGE_FOLDERS
-            binding.mainMenu.requireToolbar().menu.apply {
-                findItem(R.id.sort).isVisible = onFoldersPage
-                findItem(R.id.filter).isVisible = onFoldersPage
-                findItem(R.id.change_view_type).isVisible = onFoldersPage
-                findItem(R.id.create_new_folder).isVisible = onFoldersPage
-                findItem(R.id.column_count).isVisible =
-                    onFoldersPage && config.viewTypeFolders == VIEW_TYPE_GRID
-                findItem(R.id.set_as_default_folder).isVisible = !config.defaultFolder.isEmpty()
-                findItem(R.id.open_recycle_bin).isVisible =
-                    config.useRecycleBin && !config.showRecycleBinAtFolders
-                findItem(R.id.more_apps_from_us).isVisible =
-                    !resources.getBoolean(org.fossify.commons.R.bool.hide_google_relations)
-            }
-        }
-
-        binding.mainMenu.requireToolbar().menu.apply {
-            findItem(R.id.temporarily_show_hidden).isVisible = !config.shouldShowHidden
-            findItem(R.id.stop_showing_hidden).isVisible =
-                (!isRPlus() || isExternalStorageManager()) && config.temporarilyShowHidden
-
-            findItem(R.id.temporarily_show_excluded).isVisible = !config.temporarilyShowExcluded
-            findItem(R.id.stop_showing_excluded).isVisible = config.temporarilyShowExcluded
-        }
+        val tab = mShownTab ?: MainTab.FOLDERS
+        val page = mPages[tab] ?: mFoldersTab
+        val menu = binding.mainMenu.requireToolbar().menu
+        page.prepareMenu(menu, mState.emergency, mIsThirdPartyIntent, menuConditions())
     }
+
+    private fun menuConditions() = MainMenuRules.Conditions(
+        shouldShowHidden = config.shouldShowHidden,
+        canStopShowingHidden = (!isRPlus() || isExternalStorageManager()) && config.temporarilyShowHidden,
+        temporarilyShowExcluded = config.temporarilyShowExcluded,
+        gridView = config.viewTypeFolders == VIEW_TYPE_GRID,
+        hasDefaultFolder = config.defaultFolder.isNotEmpty(),
+        recycleBinInMenu = config.useRecycleBin && !config.showRecycleBinAtFolders,
+        moreApps = !resources.getBoolean(org.fossify.commons.R.bool.hide_google_relations),
+    )
 
     private fun setupOptionsMenu() {
         val menuId = if (mIsThirdPartyIntent) {
@@ -1465,15 +984,13 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         binding.mainMenu.toggleHideOnScroll(!config.scrollHorizontally)
         binding.mainMenu.setupMenu()
 
+        // pole v hornej lište (OD-3, A38): na Fotkách, Hľadať a Viac vždy otvorí Hľadanie a kartu neprepne;
+        // na Priečinkoch podľa nastavenia „hľadať vo všetkých súboroch"; pri výbere pre inú appku len filtruje
         binding.mainMenu.onSearchOpenListener = {
-            // horné hľadanie filtruje mriežku Priečinkov — prepni na ňu, nech používateľ
-            // vidí, čo vlastne filtruje (na Domove/Posledných hľadanie „nič nerobilo")
-            if (!mIsThirdPartyIntent
-                && binding.mainPager.currentItem != MainPagesAdapter.PAGE_FOLDERS
+            val page = mPages[mShownTab ?: MainTab.FOLDERS] ?: mFoldersTab
+            if (page.searchMode(config.searchAllFilesByDefault, mIsThirdPartyIntent) ==
+                MainScreenRules.TopSearch.OPEN_SEARCH
             ) {
-                binding.mainPager.setCurrentItem(MainPagesAdapter.PAGE_FOLDERS, false)
-            }
-            if (config.searchAllFilesByDefault) {
                 launchSearchActivity()
             }
         }
@@ -1482,7 +999,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             setupAdapter(mDirsIgnoringSearch, text)
             binding.directoriesRefreshLayout.isEnabled =
                 text.isEmpty() && config.enablePullToRefresh
-            binding.directoriesSwitchSearching.beVisibleIf(text.isNotEmpty())
+            binding.directoriesSwitchSearching.beVisibleIf(
+                MainScreenRules.showSwitchToSearch(text, mIsThirdPartyIntent),
+            )
         }
 
         binding.mainMenu.requireToolbar().setOnMenuItemClickListener { menuItem ->
@@ -1707,6 +1226,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         binding.directoriesGrid.adapter = null
         getDirectories()
         refreshMenuItems()
+        // Fotky aj Spomienka sa prepočítajú (karta na obrazovke hneď), B7
+        mState.visibilityChanged()
     }
 
     private fun tryToggleTemporarilyShowExcluded() {
@@ -2401,9 +1922,6 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         }
 
         mDirs = dirs.clone() as ArrayList<Directory>
-
-        // priečinky sú načítané — premietneme ich aj do krátkeho zoznamu na Domove
-        runOnUiThread { refreshHomeFolders() }
     }
 
     private fun setAsDefaultFolder() {
@@ -2624,8 +2142,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                     mLatestMediaDateId = mediaDateId
                     runOnUiThread {
                         getDirectories()
-                        // knižnica sa zmenila — aj cache Posledných musí ísť preč
-                        invalidateRecent()
+                        // knižnica sa zmenila — aj cache Fotiek musí ísť preč (karta na obrazovke hneď)
+                        mState.libraryChanged()
                     }
                 } else {
                     mLastMediaHandler.removeCallbacksAndMessages(null)
@@ -2724,8 +2242,11 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         return folders
     }
 
+    // DirectoryAdapter po skrytí, vylúčení, zamknutí, odomknutí, premenovaní a zmazaní priečinka:
+    // fotky zamknutého priečinka nesmú ostať na Fotkách ani v karte Spomienka do vypršania brzdy
     override fun refreshItems() {
         getDirectories()
+        mState.visibilityChanged()
     }
 
     override fun recheckPinnedFolders() {

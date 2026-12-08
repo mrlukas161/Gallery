@@ -1,8 +1,8 @@
 package org.fossify.gallery.activities.main
 
-import org.fossify.gallery.adapters.MainPagesAdapter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MainTabTest {
@@ -29,10 +29,11 @@ class MainTabTest {
 
     @Test
     fun staraStrankaSediSPagerom() {
-        assertEquals(MainPagesAdapter.PAGE_HOME, MainTab.OLD_PAGE_HOME)
-        assertEquals(MainPagesAdapter.PAGE_FOLDERS, MainTab.OLD_PAGE_FOLDERS)
-        assertEquals(MainPagesAdapter.PAGE_RECENT, MainTab.OLD_PAGE_RECENT)
-        assertEquals(MainPagesAdapter.PAGE_EXPLORE, MainTab.OLD_PAGE_EXPLORE)
+        // čísla stránok pagera do 0.68 (Domov · Priečinky · Posledné · Preskúmať) – takto sú uložené v start_page
+        assertEquals(0, MainTab.OLD_PAGE_HOME)
+        assertEquals(1, MainTab.OLD_PAGE_FOLDERS)
+        assertEquals(2, MainTab.OLD_PAGE_RECENT)
+        assertEquals(3, MainTab.OLD_PAGE_EXPLORE)
     }
 
     @Test
@@ -71,5 +72,56 @@ class MainTabTest {
         assertEquals(2, MainTab.toStartPage(MainTab.migrateStartPage(2)))
         assertEquals(3, MainTab.toStartPage(MainTab.migrateStartPage(0)))
         assertEquals(3, MainTab.toStartPage(MainTab.migrateStartPage(3)))
+    }
+
+    @Test
+    fun startTabMaPrednostPredStartPage() {
+        assertEquals(MainTab.MORE, MainTab.resolveStartTab("more", 2))
+        assertEquals(MainTab.PHOTOS, MainTab.resolveStartTab(null, 2))
+        assertEquals(MainTab.SEARCH, MainTab.resolveStartTab("nezname", 0))
+        assertEquals(MainTab.FOLDERS, MainTab.resolveStartTab(null, null))
+        assertEquals(MainTab.FOLDERS, MainTab.resolveStartTab("nezname", null))
+    }
+
+    @Test
+    fun citanieBezStartTabMigrujeAZapise() {
+        val prefs = FakePrefs(mapOf(MainTab.KEY_START_PAGE to MainTab.OLD_PAGE_EXPLORE))
+        assertEquals(MainTab.SEARCH, MainTab.readStartTab(prefs))
+        assertEquals("search", prefs.values[MainTab.KEY_START_TAB])
+        // stará hodnota ostáva (návrat na staršiu verziu)
+        assertEquals(MainTab.OLD_PAGE_EXPLORE, prefs.values[MainTab.KEY_START_PAGE])
+    }
+
+    @Test
+    fun citanieBezObochDaPriecinkyANicNezapise() {
+        val prefs = FakePrefs()
+        assertEquals(MainTab.FOLDERS, MainTab.readStartTab(prefs))
+        assertTrue(prefs.values.isEmpty())
+    }
+
+    @Test
+    fun citanieUlozenejKarty() {
+        MainTab.entries.forEach { tab ->
+            val prefs = FakePrefs(mapOf(MainTab.KEY_START_TAB to tab.key, MainTab.KEY_START_PAGE to 1))
+            assertEquals(tab, MainTab.readStartTab(prefs))
+        }
+    }
+
+    @Test
+    fun zapisUlozStartTabAjStartPage() {
+        MainTab.entries.forEach { tab ->
+            val prefs = FakePrefs(mapOf(MainTab.KEY_START_PAGE to 1))
+            MainTab.writeStartTab(prefs, tab)
+            assertEquals(tab.key, prefs.values[MainTab.KEY_START_TAB])
+            assertEquals(MainTab.toStartPage(tab), prefs.values[MainTab.KEY_START_PAGE])
+            assertEquals(tab, MainTab.readStartTab(prefs))
+        }
+    }
+
+    @Test
+    fun prefsSuTieIsteAkoDoteraz() {
+        assertEquals("galeria_faces", MainTab.PREFS)
+        assertEquals("start_tab", MainTab.KEY_START_TAB)
+        assertEquals("start_page", MainTab.KEY_START_PAGE)
     }
 }

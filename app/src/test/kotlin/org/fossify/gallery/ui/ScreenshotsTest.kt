@@ -71,10 +71,10 @@ class ScreenshotsTest(private val theme: String) {
     @Test
     fun hlavnaObrazovka() = shoot(Intent(app, MainActivity::class.java)) { activity ->
         val pages = listOf(
-            R.id.nav_home to "01-hlavna-domov",
+            R.id.nav_photos to "01-hlavna-fotky",
             R.id.nav_folders to "02-hlavna-priecinky",
-            R.id.nav_recent to "03-hlavna-posledne",
-            R.id.nav_explore to "04-hlavna-preskumat",
+            R.id.nav_search to "03-hlavna-hladat",
+            R.id.nav_more to "04-hlavna-viac",
         )
         for ((id, name) in pages) {
             activity.findViewById<View>(id).performClick()

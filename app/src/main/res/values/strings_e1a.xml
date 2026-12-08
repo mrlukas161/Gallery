@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.69 línia E1a: štyri karty dole (Fotky · Priečinky · Hľadať · Viac) -->
+<resources>
+    <!-- spodná lišta (Priečinky majú existujúci kľúč nav_folders) -->
+    <string name="e1a_tab_photos">Fotky</string>
+    <string name="e1a_tab_search">Hľadať</string>
+    <string name="e1a_tab_more">Viac</string>
+
+    <!-- nápoveda poľa v hornej lište -->
+    <string name="e1a_search_hint_library">Hľadať v celej knižnici</string>
+    <string name="e1a_search_hint_search_tab">Hľadať osobu, text, miesto alebo predmet…</string>
+
+    <!-- Fotky: pás nad mriežkou a veta o strope -->
+    <string name="e1a_photos_memories_all">Všetky ›</string>
+    <string name="e1a_photos_memories_link">Všetky spomienky ›</string>
+    <string name="e1a_photos_cap">Najnovších %1$s fotiek a videí. Staršie nájdeš v Priečinkoch.</string>
+
+    <!-- Hľadať: dočasná karta Obľúbené -->
+    <string name="e1a_search_favorites_sub">Fotky a videá označené ako obľúbené</string>
+
+    <!-- Viac: riadky -->
+    <string name="e1a_more_settings">Nastavenia</string>
+    <string name="e1a_more_settings_sub">Vzhľad, správanie appky a spracovanie knižnice</string>
+    <string name="e1a_more_processing">Spracovanie knižnice</string>
+    <string name="e1a_more_processing_done">Hotovo ✓ Všetky fotky sú spracované; nové sa pridajú samy.</string>
+    <string name="e1a_more_sphere">Sféra</string>
+    <string name="e1a_more_sphere_sub">Nasnímaj guľovú fotku (360°)</string>
+    <string name="e1a_more_about">O aplikácii</string>
+    <string name="e1a_more_about_sub">Verzia, licencie a časté otázky</string>
+    <string name="e1a_more_whats_new">Čo je nové</string>
+    <string name="e1a_more_whats_new_sub">Zmeny v posledných verziách appky</string>
+
+    <!-- jednorazový pás po aktualizácii -->
+    <string name="e1a_tabs_notice">Domov a Preskúmať sme rozdelili do kariet dole. Čo kde nájdeš, ukáže Čo je nové.</string>
+    <string name="e1a_tabs_notice_ok">Rozumiem</string>
+    <string name="e1a_tabs_notice_whats_new">Čo je nové</string>
+</resources>

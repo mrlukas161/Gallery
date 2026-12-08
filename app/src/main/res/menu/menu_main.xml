@@ -55,7 +55,7 @@
     <item
         android:id="@+id/set_as_default_folder"
         android:showAsAction="never"
-        android:title="@string/set_as_default_folder"
+        android:title="@string/unset_as_default_folder"
         app:showAsAction="never" />
     <item
         android:id="@+id/create_new_folder"
