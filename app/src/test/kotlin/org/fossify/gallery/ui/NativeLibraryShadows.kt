@@ -24,6 +24,23 @@ object NativeLibraryShadows {
         }
     }
 
+    /**
+     * JPEG XL pre Glide (jxl-coder-glide): modul Glide pri zostavení registra vytvorí dekodér, ktorý siahne na
+     * `JxlCoder` – jeho statický inicializátor načíta knižnicu a bez shadowu zlyhá zostavenie registra Glide,
+     * takže sa v testoch nenačíta ŽIADNA miniatúra. Bez inicializátora ostane `JxlCoder.INSTANCE` prázdne; dekodér
+     * si ho len uloží a použije až pri súbore .jxl, ktorý fixtures nemajú.
+     */
+    @Suppress("UtilityClassWithPublicConstructor")
+    @Implements(className = "com.awxkee.jxlcoder.JxlCoder", isInAndroidSdk = false)
+    class JxlCoderShadow {
+        companion object {
+            @Suppress("FunctionNaming")
+            @JvmStatic
+            @Implementation
+            fun __staticInitializer__() = Unit
+        }
+    }
+
     /** android-gif-drawable (GifTextureView v pager_photo_item → RenderThread → GifInfoHandle). */
     @Suppress("UtilityClassWithPublicConstructor")
     @Implements(className = "pl.droidsonroids.gif.GifInfoHandle", isInAndroidSdk = false)

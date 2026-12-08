@@ -92,9 +92,11 @@ Pri prvom behu si Robolectric stiahne `android-all-instrumented` pre SDK 36 (~15
 | `ConfigTempFlagsTest` | `Config`: `tempSkip*` vždy `false` aj so starou uloženou hodnotou `true` a nič neukladajú; „Dočasne zobraziť skryté/vylúčené" len v pamäti procesu (stará uložená hodnota sa nečíta, `TemporaryToggles.reset()` = nový proces – `SmokeEnv.setUp` ho volá pred každým testom) |
 | `DestinationsTest` | `helpers/Destinations`: každý cieľ je tá istá aktivita bez extras a príznakov; Podobné bez záložky / so záložkou, osoba so všetkými extras |
 | `MoreTabSmokeTest` | karta Viac (E1a krok 3): ťuk na Spracovanie knižnice (vetva „všetko" aj „chýba len model") a na Podobné a duplikáty bez indexu ukáže dialóg `IndexStartFlow` a službu spustí až po potvrdení; počas behu (`liveProgress`) ťuk ukáže rozpis a jeho „Spracovať všetko" dialóg štartu; podržanie stavu a riadok Rozpis podľa úloh ukážu rozpis; „Zastaviť spracovanie" a bodka na Viac len počas behu (tik hlavnej obrazovky), po potvrdení `TASK_STOP`, po skončení behu nič; viditeľné riadky a nadpisy v poradí `MoreRows`; aktualizácie: kópia bez ťuku s verziou, ostrá appka → Nastavenia na riadku (`Assume`); Nastavenia s `EXTRA_FOCUS_ROW` bez pádu pre každý odkaz aj neznáme id, riadok je na obrazovke, Export nechá vidieť Import, Picasa rozbalí Pokročilé nástroje, otočenie posun nezopakuje |
+| `BottomNavSmokeTest` | spodná lišta (A42): popisy sú vidno pri všetkých štyroch kartách (`LABEL_VISIBILITY_LABELED`, každá položka má neprázdny názov a jej viditeľný popis je ten istý text); pri mierke písma 1,3 (`RuntimeEnvironment.setFontScale`) na 411 dp je každý popis celý (bez „…“, text sa zmestí do svojho poľa); bodka na Viac počas behu (`liveProgress`) je vidno a neprekrýva popis „Viac“. Natívne meranie textu (`@GraphicsMode(NATIVE)`), `sk-rSK-w411dp-h915dp-xxhdpi` |
+| `PhotosRowsSmokeTest` | A39: karta Fotky na 411 × 915 dp pri predvolených 3 stĺpcoch ukáže bez posúvania aspoň 4 celé riadky náhľadov – s kartou Spomienka aj bez nej (len odkaz „Všetky spomienky ›“). Celý riadok = bunky medzi vrchom mriežky a spodnou lištou; počíta sa aj s výškou systémových líšt telefónu (stavový riadok 40 dp, pruh gest 24 dp), ktoré Robolectric nekreslí. Knižnica z `LibraryFixtures` |
 | `IndexStartSmokeTest` | Nastavenia: ťuk na riadok Spracovanie knižnice a na spúšťač jednej úlohy (Rozpoznávanie textu) ukáže jeden dialóg `IndexStartFlow` a službu spustí až po potvrdení (Zrušiť nespustí nič); mobilné dáta bez modelu: „Stiahnuť a spustiť" = `allow_metered` true, „Spustiť bez hľadania predmetov" = false s príznakom `without_objects` a výber úloh služby potom nezapíše chybu hľadania predmetov (bez príznaku áno); Wi-Fi (`ShadowConnectivityManager`): dve tlačidlá, „Spustiť" = false; počas behu (`liveProgress`) ťuk ukáže rozpis a jeho „Spracovať všetko" dialóg štartu s vetou „Spracovanie už beží…"; „Vymazať cache" až po potvrdení s rovnakým nadpisom; „Kopírovať adresu" pri vypnutom serveri nie je vidieť; „Stále preskočiť potvrdenie vymazania súborov" nie je vidieť ani pri hľadaní |
 | `AlbumExcludedSmokeTest` | album ⋮ „Dočasne zobraziť vylúčené": v bežnom albume položky nie sú; v režime „Zobraziť všetko" pri hesle vylúčených ťuk prepínač nezapne bez hesla, bez hesla zapne, otočenie ho nechá, vypnutie je bez hesla, `finish()` ho vynuluje; zamknutý a zároveň vylúčený priečinok sa ani po zapnutí neprehľadá (MediaStore podvrhnutý vlastným `ContentProvider`, vylúčený nezamknutý priečinok sa po zapnutí ukáže) |
-| `SlovakOverridesSmokeTest` | v slovenčine (`@Config(qualifiers = "sk")`, zlúčené zdroje) vyhrá prepis textov knižnice commons z `values-sk/strings_commons_sk.xml`: `select_all` „Vybrať všetko", `loading` „Načítavam…", `search_folders` „Hľadať priečinky", `search` „Hľadať", `deleting_folder` a `deleting_items` so slovesom „vymazať"; `app_launcher_name` „Galéria+", `switch_to_file_search` „Hľadať v celej knižnici" |
+| `SlovakOverridesSmokeTest` | v slovenčine (`@Config(qualifiers = "sk")`, zlúčené zdroje) vyhrá prepis textov knižnice commons z `values-sk/strings_commons_sk.xml`: `select_all` „Vybrať všetko", `loading` „Načítavam…", `search_folders` „Hľadať priečinky", `search` „Hľadať", `deleting_folder` a `deleting_items` so slovesom „vymazať"; `app_launcher_name` „Galéria+", `switch_to_file_search` „Hľadať v knižnici" |
 
 Prostredie (`SmokeEnv`): udelené oprávnenia (`READ_MEDIA_*`, `POST_NOTIFICATIONS`, „Prístup ku všetkým súborom"
 cez AppOps), vypnuté automatické spracovanie (`auto_index=false`), uvítanie videné, bez kontroly aktualizácií
@@ -114,7 +116,8 @@ a zachytávač výnimiek ostane zapnutý – ak vlákno spadne neskôr, zlyhá `
 nečaká (jej výsledok sa spustí, ak dobehne do konca `settle`). Samotnú poistku stráži `SmokeEnvTest`.
 Artefakty Robolectricu sú ošetrené v teste, nie v appke: natívne knižnice dekodérov (Glide WebP,
 android-gif-drawable) majú shadow statického inicializátora (`NativeLibraryShadows`, zapnuté v
-`src/test/resources/org/fossify/gallery/ui/robolectric.properties`), veľkosť tapety dopĺňa `WallpaperSizeShadow`,
+`src/test/resources/org/fossify/gallery/ui/robolectric.properties`; aj `JxlCoder` z jxl-coder-glide – bez neho
+sa nezostaví register Glide a v testoch sa nenačíta žiadna miniatúra), veľkosť tapety dopĺňa `WallpaperSizeShadow`,
 chýbajúce EGL (OpenGL) na vlákne na pozadí sa ignoruje s výpisom (`SmokeEnv.robolectricArtifact`).
 Vo výstupe testu (`build/test-results/…xml`, riadky `DYM …`) je vidieť, čo ktorá aktivita / položka menu /
 riadok Nastavení spustili.
@@ -203,7 +206,20 @@ posúdenie jednotnosti UI a na ukážku zmien.
   cez `View.draw` do jedného obrázka a pod dialógom sa stmaví pozadie ako na telefóne. Bez novej knižnice.
 - Systémové lišty (stavový riadok, navigácia) na snímkach nie sú – Robolectric ich nekreslí. Obsah kreslený
   cez OpenGL (prehliadač Sféry) alebo kameru ostane prázdny.
-- Obrazovky: hlavná (Domov, Priečinky, Posledné, Preskúmať, ⋮ menu), Uvítanie, Nastavenia (vrch + sekcia
+- Okno „Skúšobná kópia“ je pred snímkami označené ako videné (`galeria_test_copy`/`notice_shown`); samo je na
+  snímke `00-skusobna-kopia` (len v skúšobnej kópii).
+- **Naplnená knižnica** (`LibraryFixtures`): 48 farebných JPEG v štyroch priečinkoch (DCIM/Camera,
+  Pictures/Screenshots, Pictures/WhatsApp Images, Pictures/Výlet), dve za deň každých 11 dní, jedno video a päť
+  fotiek z dnešného dňa pred rokom (karta Spomienka „Pred rokom“; `LibraryFixtures(withMemory = false)` je bez
+  nej). `FakeMediaStore` je testovací `ContentProvider` pre `media`: na každý dopyt vráti riadky skutočných
+  súborov so stĺpcami, ktoré si dopyt vypýtal – Fotky (`PhotosGrid`), Spomienky (`Memories`) aj Priečinky
+  (`MediaFetcher`) čítajú to isté ako na telefóne, produkčný kód sa nemení.
+- `ScreenCapture` pred snímkou raz nakreslí okná naprázdno, zastaví animácie pohľadov a posunie hodiny: animácia
+  rozloženia mriežky priečinkov (`layoutAnimation`) by inak ostala na začiatku (Robolectric nekreslí cez
+  `ViewRootImpl`, čas kreslenia ostáva 0) a dlaždice by boli priehľadné.
+- Obrazovky: hlavná s naplnenou knižnicou (Fotky, Priečinky, Hľadať, Viac navrchu aj na konci, ⋮ na Fotkách
+  a Priečinkoch), lišta pri mierke písma 1,3 s bodkou na Viac (`22-lista-pismo-1-3`), Nastavenia posunuté na
+  riadok z Viac (`21-nastavenia-na-riadku-server`, `-export`), Uvítanie, Nastavenia (vrch + sekcia
   Galéria+), Hľadať (prázdne a „pes"), Ľudia, Dokumenty, Spomienky, Podobné a duplikáty, Sféra (snímanie,
   prehliadač), Server pre PC (kamera), párovanie, priečinok s fotkami, prehliadač s fotkou, potvrdenie mazania.
   Novú obrazovku pridáš riadkom do príslušného testu (`shoot(intent) { save(it, "nn-nazov") }`).
