@@ -64,7 +64,7 @@ Snímky `diag/snimky/069/krok2/01…05` (411 × 915 dp, skúšobná kópia). Čo
   zadania H2 a „tváre a zámky" dobehnú. Programovanie línií H2, „zámok" a „tváre a zámky" sa nespustí pred
   skúšobnou kópiou 0.69.0 a bez Lukášovho slova, koľko z limitu smie ísť na ne.
 
-## Stav 8. 12. 2026, 09:05 – E2a zlúčená, E1a beh B beží
+## Stav 8. 12. 2026, 09:02 – E2a zlúčená, E1a beh B beží
 
 - E2a: nezávislá kontrola celej línie (kroky 1–3 + D1) – verdikt ok, v kóde 0 nálezov; jediný nález P3 sa týka
   viet zoznamu zmien (rozhodnuté v changelog-069-podklady.md). Zlúčené do `rel-0.69` ako `6cde62900`
