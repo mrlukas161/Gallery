@@ -167,3 +167,14 @@ Snímky `diag/snimky/069/krok2/01…05` (411 × 915 dp, skúšobná kópia). Čo
   ide do línie „zámok" (0.69.1) ako požiadavka: presun alebo kopírovanie do cieľa mimo filtra viditeľnosti –
   z Priečinkov, z albumu aj z prehliadača – sa hlási ako zmena viditeľnosti (starý obsah Fotiek a Spomienky zmizne
   hneď). Na stránke na vyskúšanie je to medzi známymi drobnosťami.
+
+## Stav 8. 12. 2026, 12:57 – 0.69.0 hotová na vyskúšanie
+- rel-0.69 = `511beba75`: línia brana069 + drobnosť vedúceho (`20969cfc5`) + vety zoznamu zmien (`cb7c87ac5`) +
+  opravy z kontroly úprav vedúceho (`511beba75`: 4 vety, komentáre; kód sa nemenil).
+- Kontrola úprav vedúceho (3 pohľady + overovatelia): 14 potvrdených drobností, všetky opravené (kód 1, vety 4,
+  stránka 9 – z toho 2 P2: vysypanie Koša a „Natrvalo len v Koši" v kópii bez varovania).
+- Overenie `511beba75`: 1 182 unit, 61 skladač, dymové 208/0 (kópia, 48 preskočených) a 208/0 (ostrá, 47),
+  detekt, lint, schémy bez zmeny, 58 snímok, Java 17 vydanie aj kópia. Skript `final-069.sh` mal zlú cestu
+  k výsledkom skladača (`app/spherecore`), opravené.
+- Stránka: https://claude.ai/artifact/BFVV8cYVmt1c3XtK39fqfA (db + user, kolekcia `vysledky`, zápis overený).
+  Skúšobná kópia `gallery-95-foss-debug.apk` poslaná, podpis zhodný s kópiou 0.68.
