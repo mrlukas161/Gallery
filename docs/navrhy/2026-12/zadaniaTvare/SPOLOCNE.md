@@ -7,8 +7,11 @@ Kde sa líšia, platí dodatok.
 ## Línia
 - Kľúč línie: `tvare` · vetva: `tvare-zamok` · pracovná kópia:
   <scratchpad>/wt69/tvare
-- Vetva vzniká z `origin/rel-0.69` až PO vydaní 0.69.0. Krok 1 to overí: `gradle.properties` na
-  `origin/rel-0.69` má `VERSION_NAME=0.69.0`. Ak nie, krok 1 nič nevytvorí a vráti „čaká na 0.69.0".
+- Vetva vzniká z `origin/rel-0.69` až PO vydaní 0.69.0 a PO zlúčení línie „zámok" (T11). Krok 1 overí oboje:
+  `gradle.properties` na `origin/rel-0.69` má `VERSION_NAME` 0.69.0 alebo vyššiu a commit zlúčenia línie
+  „zámok", ktorý vedúci uvedie v kontexte línie, je v histórii (`git merge-base --is-ancestor <commit>
+  origin/rel-0.69`). Ak verzia nesedí, krok 1 nič nevytvorí a vráti „čaká na 0.69.0". Ak kontext commit
+  neuvádza alebo v histórii nie je, vráti „čaká na líniu zámok" (rozhodnutia, oddiel 12).
 - Vytvorenie (len krok 1): `git -C /home/user/gallery fetch origin rel-0.69` a
   `git -C /home/user/gallery worktree add -b tvare-zamok <pracovná kópia> origin/rel-0.69`.
   Ak pracovná kópia už existuje, použi ju.
@@ -120,7 +123,8 @@ prenesie do poznámok k zoznamu zmien. Krok, ktorého sa obmedzenie týka, na te
    aspoň jednu fotku v zámku, sa neukáže, kým nevznikne odtlačok alebo sa zámok nezruší (tabuľka R10a, riadok
    2 pred riadkom 4). Osoba ukázaná „bez tvárí" by zvádzala na zmazanie a s ňou by odišli priradenia v zámku.
 5. **Hromadné premenovanie (P5).** Hromadné premenovanie súborov a priečinkov cesty tvárí nenasleduje
-   (`MOVE_GAPS`); dobehne ich bežný relinker podľa kľúča v rozsahu, v zámku platí bod 1.
+   (`MOVE_GAPS`); dobehne ich bežný relinker podľa kľúča v rozsahu. Vnútri zamknutého priečinka ostanú záznamy
+   na starých cestách v zámku: osoba je skrytá (nie sivá) a po zrušení zámku ju preklopí relinker.
 
 ## Zistené mimo línie (nemení sa)
 - Záloha osôb (`PeopleBackup.create` aj automatická) vynecháva tváre na fotkách v zamknutých priečinkoch a hlási

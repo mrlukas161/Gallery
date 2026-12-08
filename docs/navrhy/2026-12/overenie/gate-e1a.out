@@ -40,3 +40,58 @@ gw.sh: exit=0 log=<scratchpad>/tools/logs/e1a-094906-10798.log
 --- unit exit=0 (09:49:19)
 === ui: :app:testFossDebugUnitTest -Pui --tests org.fossify.gallery.ui.* (09:49:19)
 gw.sh: čakám na zámok (iný agent práve stavia)…
+BUILD SUCCESSFUL in 2m 47s
+gw.sh: exit=0 log=<scratchpad>/tools/logs/e1a-094919-11077.log
+--- ui exit=0 (09:52:07)
+=== ui-ostra: :app:testFossReleaseUnitTest -Pui -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false --tests org.fossify.gallery.ui.* (09:52:07)
+gw.sh: čakám na zámok (iný agent práve stavia)…
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/EditActivity.kt:134:39 'fun get(p0: String!): Any?' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/EditActivity.kt:215:31 'fun get(p0: String!): Any?' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/EditActivity.kt:215:77 'fun get(p0: String!): Any?' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/EditActivity.kt:273:25 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/EditActivity.kt:345:23 'val defaultDisplay: Display!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/EditActivity.kt:345:38 'fun getSize(p0: Point!): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/EditActivity.kt:357:18 'fun into(p0: Int, p1: Int): FutureTarget<Bitmap!>!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/MainActivity.kt:228:37 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/MainActivity.kt:229:42 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/MainActivity.kt:255:38 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/MainActivity.kt:997:26 'fun toggleHideOnScroll(hideOnScroll: Boolean): Unit' is deprecated. This feature is broken for now.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/MainActivity.kt:1558:42 'fun get(p0: String!): Any?' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/MainActivity.kt:1618:17 'fun startActivityForResult(p0: Intent, p1: Int): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/MainActivity.kt:1624:17 'fun startActivityForResult(p0: Intent, p1: Int): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/MainActivity.kt:2208:13 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/PhotoVideoActivity.kt:254:52 'static fun fromHtml(p0: String!): Spanned!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/SettingsActivity.kt:1981:29 'fun startActivityForResult(p0: Intent, p1: Int): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/SettingsActivity.kt:2037:21 'fun startActivityForResult(p0: Intent, p1: Int): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/SettingsActivity.kt:2182:21 'fun startActivityForResult(p0: Intent, p1: Int): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/ViewPagerActivity.kt:219:37 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/ViewPagerActivity.kt:652:17 'constructor(): Handler' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/ViewPagerActivity.kt:1013:38 'fun getDrawable(p0: Int): Drawable!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/ViewPagerActivity.kt:1459:15 'fun execute(vararg p0: Void!): AsyncTask<Void!, Void!, ArrayList<ThumbnailItem>!>!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/activities/ViewPagerActivity.kt:1788:21 'fun startActivityForResult(p0: Intent, p1: Int): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/extensions/Activity.kt:600:33 'val defaultDisplay: Display!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/extensions/Activity.kt:603:13 'fun getRealMetrics(p0: DisplayMetrics!): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/extensions/Activity.kt:606:13 'fun getMetrics(p0: DisplayMetrics!): Unit' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/extensions/Activity.kt:978:29 'static fun with(p0: Activity): RequestManager' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/extensions/Activity.kt:983:14 'fun into(p0: Int, p1: Int): FutureTarget<Drawable!>!' is deprecated. Deprecated in Java.
+w: file://<scratchpad>/wt69/e1a/app/src/main/kotlin/org/fossify/gallery/extensions/Activity.kt:1009:14 'fun getLatLong(p0: FloatArray!): Boolean' is deprecated. Deprecated in Java.
+BUILD SUCCESSFUL in 2m 56s
+gw.sh: exit=0 log=<scratchpad>/tools/logs/e1a-095207-15360.log
+--- ui-ostra exit=0 (09:55:04)
+=== sphere: :spherecore:test (09:55:04)
+gw.sh: čakám na zámok (iný agent práve stavia)…
+BUILD SUCCESSFUL in 659ms
+gw.sh: exit=0 log=<scratchpad>/tools/logs/e1a-095504-19420.log
+--- sphere exit=0 (09:55:04)
+--- schemas (prázdne = bez zmeny) ---
+=== detekt: :app:detekt (09:55:04)
+gw.sh: čakám na zámok (iný agent práve stavia)…
+BUILD SUCCESSFUL in 588ms
+gw.sh: exit=0 log=<scratchpad>/tools/logs/e1a-095504-19494.log
+--- detekt exit=0 (09:55:05)
+=== lint: :app:lintFossDebug (09:55:05)
+gw.sh: čakám na zámok (iný agent práve stavia)…
+BUILD SUCCESSFUL in 2m 36s
+gw.sh: exit=0 log=<scratchpad>/tools/logs/e1a-095505-19563.log
+--- lint exit=0 (09:57:42)
+=== HOTOVO 09:57:42

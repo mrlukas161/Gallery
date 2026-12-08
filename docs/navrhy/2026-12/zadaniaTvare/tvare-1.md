@@ -46,8 +46,11 @@ Skratky: `K/` = `app/src/main/kotlin/org/fossify/gallery/`, `T/` = `app/src/test
 - Robolectric beží len v balíku `org.fossify.gallery.ui` a len s `-Pui` (`app/build.gradle.kts`).
 
 ## Body práce
-1. **Vetva.** Podľa dodatku: over `VERSION_NAME=0.69.0` na `origin/rel-0.69`, vytvor `tvare-zamok` a pracovnú
-   kópiu. Bez 0.69.0 skonči s výsledkom „čaká na 0.69.0" a nič nemeň.
+1. **Vetva.** Podľa dodatku (oddiel „Línia"): over, že `VERSION_NAME` na `origin/rel-0.69` je 0.69.0 alebo vyššia
+   a že commit zlúčenia línie „zámok", ktorý vedúci uviedol v kontexte, je predkom `origin/rel-0.69`
+   (`git merge-base --is-ancestor`). Až potom vytvor `tvare-zamok` a pracovnú kópiu. Ak verzia nesedí, skonči
+   s výsledkom „čaká na 0.69.0"; ak commit chýba, s výsledkom „čaká na líniu zámok". V oboch prípadoch nič
+   nemeň.
 
 2. **Spoľahlivosť rozsahu.**
    - `K/helpers/Visibility.kt`: `val loaded: Boolean get() = rules != null` s KDoc „nastavenia sa dali
@@ -294,10 +297,14 @@ podľa volajúcich (zmluva 3.4); sú tu v zátvorke pre kontrolu.
   `findCandidates`, `candidate`), `RelinkData.precomputeKeys`, `FamilySync.prepareFaceKeys`, `RefreshFaces.run`
   (`refreshPhoto`), `RefreshFaces.refreshPaths` (`refreshAll`, `refreshOne`), `RefreshFaces.repairUnembedded`
   (`repairPhoto`, `repairDecoded`), `FaceMetaBackfill.run` (`runAll`, `fillMeta`, `fillQuality`),
-  `FamilyFaces.findFace`, `FaceReembedV2.run` (`migrate`, `runRound`, `processPhoto`, `decode`).
+  `FaceMetaBackfill.isPending` (hodnota „krok 5: …"), `FamilyFaces.findFace`, `FaceReembedV2.run` (`migrate`,
+  `runRound`, `processPhoto`, `decode`).
 - Vlastné riadky vo `WORK` alebo `RELIABLE`, a preto aj v `KNOWN_GAPS`, majú aj súkromné funkcie
   `FaceRelinker.findCandidates`, `RefreshFaces.refreshAll`, `FaceMetaBackfill.runAll`, `FaceReembedV2.migrate`,
   `FaceReembedV2.runRound` a funkcia mimo inventára `FaceIndexer.maybeRepairUnembedded`.
+- `FaceMetaBackfill.isPending` zapíš už v tomto kroku do `WORK` (zdroje `getPathsNeedingMeta`,
+  `getPathsNeedingQuality`), do `RELIABLE` aj do `KNOWN_GAPS`; krok 5 pridá zdroj `getPathsNewNeedingMeta`
+  a medzeru zavrie (zmluva 3.7).
 
 ## Príloha B – súbory pridané do `SCANNED` (T30), čakané zaradenie
 Zistené grepom nad `6cde62900`, nie skriptom; presný inventár dá až analyzátor. Zaraď podľa 3.5 a napíš, ak
@@ -305,9 +312,10 @@ sa líši.
 - `BundleApplier.apply` (`keyFor` cez `ContentKeyStore`, `takeNames` → `FamilyFaces.localBoxes`): `GATED` –
   prvý riadok `if (!scope.allows(path) || …) return TakePlan()`, `scope` je vlastnosť `class` (3.4).
 - `BundleBuilder.build` (`keys.keyFor`, `takenAt` → `exifTakenAt`): brána cez `isAllowed` (volá
-  `scope.allows`); ak to pevný bod 3.4 neuzná (volanie metódy, nie `<id>.allows(`), zaraď `isAllowed` ako
-  `GATED` a `build` ako súkromne strážený, alebo `build` ako `PRIMITIVE` s dôvodom „prvý riadok
-  `isAllowed`". Top-level `exifTakenAt` (`ExifInterface(`) – `PRIMITIVE` s dôvodom.
+  `scope.allows`). Rozhodnutie T37: najprv over, že `isAllowed` len deleguje na `IndexScope` alebo
+  `Visibility` (žiadne vlastné pravidlo). Ak áno, zaraď `isAllowed` ako `GATED` a `build` ako súkromne
+  strážený. Ak nie, je to medzera – zapíš ju do `found_outside` a `build` nechaj v `KNOWN_GAPS` s hodnotou
+  „mimo línie: dôvod". Top-level `exifTakenAt` (`ExifInterface(`) – `PRIMITIVE` s dôvodom.
 - `FamilySend.enqueue` (`keys.keyFor`): stráž `builder.isAllowed(path)` pred `keyFor`. Odoslanie fotiek
   vybraných používateľom → `USER_ACTION` s presnými volajúcimi (zisti).
 - `FamilyInbox.check` (súkromná, `keyFor`) ← `supplies` ← `withoutSupplied`: volajú indexery

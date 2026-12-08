@@ -271,7 +271,8 @@ testoch skladaj z `helpers/VisibilityRules` ako v kroku 4 (zamknutý `/s/A`, vyl
   pre súbor nastavení `Visibility`) → `onDone(false)`, žiadna zmena faces.db ani staging, stav v2 ostáva
   „čaká". Ak `run` spadne pred rozsahom, oprav obal; inak napíš presný dôvod ako nesplnený bod.
 - T29, POVINNE: po prepnutí z príbehu R3 (30 tvárí v zámku má `embedding = NULL`) – osoba „Ján" s priradenými
-  len tými tvárami v zámku. `PeopleIndex.invalidate()`, `PeopleIndex.get(app)` →
+  len tými tvárami v zámku. 30 súborov v zamknutom priečinku existuje (obsah ľubovoľný, ako
+  `PeopleIndexScopeTest`). `PeopleIndex.invalidate()`, `PeopleIndex.get(app)` →
   `FaceVisibility(app).filterPersons(s.persons)` → Ján v zozname NIE JE. Po `removeFolderProtection`,
   `invalidate()` a novej `FaceVisibility` → Ján JE (riadok 4, `photosMissing == false`). Ten istý scenár ako
   `PeopleIndexScopeTest` z kroku 1; test musí zlyhať, keď sa `PersonGrouper.visiblePerson` rozbije.
@@ -284,6 +285,9 @@ testoch skladaj z `helpers/VisibilityRules` ako v kroku 4 (zamknutý `/s/A`, vyl
 - R13 brány, bez modelov: po prepnutí (`switchedAt` nastavené) tvár v zámku s riadkom `FAILED`, `tries = 0` →
   `catchUp` nechá `tries == 0` (tvár mimo rozsahu nespotrebuje pokus); zmazaný súbor v rozsahu → tiež bez
   zmeny; bez súboru `faces_v2.db` → `catchUp` skončí a `FaceV2Staging.exists(app)` ostane `false`.
+  Navyše nespoľahlivý rozsah: `catchUp(unreadableScope(app), …)` po prepnutí s tvárou V ROZSAHU, ktorá má
+  riadok `FAILED`, `tries = 0` a existujúci súbor → `tries` ostane 0, `embedding` ostane NULL a staging sa
+  nezmení (s bežným kontextom by sa pokus zapísal).
 - Ak Room alebo `run` v Robolectric nejde, napíš to do `not_verified` a nechaj čisté testy.
 
 `T/conventions/*`: bod 10.

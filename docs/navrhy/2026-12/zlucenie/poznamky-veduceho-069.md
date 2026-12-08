@@ -115,3 +115,40 @@ Snímky `diag/snimky/069/krok2/01…05` (411 × 915 dp, skúšobná kópia). Čo
 - Známe drobnosti pre stránku na vyskúšanie: karta Hľadať je pod dvoma kartami prázdna (0.69.1 môže pridať
   nedávne hľadania); 4 celé riadky Fotiek vychádzajú na Xiaomi 15 presne na hranu (odhad líšt 40 + 24 dp);
   náhľad videa a náhľady priečinkov sa v testovom prostredí nekreslia – treba pozrieť v telefóne.
+
+## Stav 8. 12. 2026, 11:20 – záverečná kontrola 0.69.0 dobehla, beží línia opráv „brana069"
+
+- **Brána testov** na `6956dd49e` (0.69.0 / 95): kompilácia, testy, dymové testy v oboch režimoch (193), skladač
+  Sféry, schémy bez zmeny, detekt, lint – všetko prešlo (10:57).
+- **Krížová kontrola** (`brana-069.js`, dva behy `wf_50daf384-560` a `wf_022a99d1-e3f`): desať pohľadov,
+  34 agentov, žiadny pohľad nevypadol. Každý nález overil nezávislý vyvracač.
+  - **P1 – pád.** `MainActivity.refreshItems()` po zlúčení E1a + E2a volá `mState.visibilityChanged()`, ale
+    `DirectoryAdapter` ho volá z vlákna na pozadí. „Zmazať" na dlaždici Obľúbené zhodí appku; po premenovaní
+    priečinka a po vysypaní Koša z mriežky sa ukáže chybová hláška (operácia sa vykoná). Našlo päť pohľadov
+    nezávisle (mazanie, viditeľnosť, hlavná obrazovka, súhra, testy). Žiadny test to nechytal, lebo testy volali
+    `refreshItems()` len z hlavného vlákna.
+  - **P2 – súkromie.** Vylúčenie, skrytie alebo zamknutie priečinka mimo hlavnej mriežky (Nastavenia, ⋮ albumu,
+    import) nezneplatní kartu Fotky ani pás Spomienka; starý zoznam ostane, kým sa nenačíta nový. Chyba je už
+    v 0.68, v 0.69 je však karta Fotky na hlavnej lište.
+  - **P3 v kóde:** Späť na úvodnej karte potichu vyjde z podpriečinka skrytej karty Priečinky; text
+    `c4_recent_failed` so starým menom „Posledné"; karta Viac po reštarte neukáže uloženú chybu spracovania;
+    veta potvrdenia „Zastaviť spracovanie" sľubuje viac, než platí; chýba test „prepnutie karty ukončí výber".
+  - **P3 v zozname zmien:** sedem viet (R1–R7): pás po aktualizácii „raz"; Kôš v ⋮; karta Hľadať a Obľúbené;
+    mazanie priečinka „povie presne"; „neukáže starý zoznam"; Vyskúšaj s Košom; úvodná karta označená NOVÉ, hoci
+    voľba je od 0.60 a Späť od 0.66 (nové sú len štyri voľby, prevod a otočenie).
+- **Rozhodnutia vedúceho:**
+  1. P1, P2 a P3 v kóde opraví línia `brana069` (vetva `oprava069-brana`, dva kroky, Opus, s nezávislou
+     kontrolou): krok 1 vlákna + Späť + text + test výberu, krok 2 podpis viditeľnosti, okamžité zmiznutie
+     starého zoznamu, stav chyby na karte Viac a veta potvrdenia. Zadania `zadania69/brana069-1.md`, `-2.md`,
+     nálezy doslova v `brana069-nalezy.md`.
+  2. Vety zoznamu zmien opraví vedúci skriptom `nastroje/changelog-069-opravy.py` (každý starý text práve raz,
+     kontrola párových značiek); R5 dostane znenie až podľa toho, čo krok 2 naozaj urobí.
+  3. **Odložené na 0.69.1:** „Zastaviť spracovanie" a bodka reagujú aj na indexovanie polohy z obrazovky Miesta,
+     ktoré služba nezastaví (zásah do `IndexingService` tesne pred vydaním nechcem).
+  4. **Vyvrátené, bez zmeny:** testy `NavigationMap`/`FunctionMap` ťukajú bez kontroly viditeľnosti – každá
+     podmienená viditeľnosť na hlavnej obrazovke má vlastný test; navrhnutá kontrola položiek ⋮ by rozbila
+     zámerne skryté riadky (A35). Rovnako vyvrátený nález k vete o poli hľadania (vetu aj tak spresňujem).
+- Pohľad „očami Lukáša" spočítal ťuknutia pre 15 bežných úloh v 0.68 a 0.69: žiadna úloha nemá viac ťuknutí
+  bez dôvodu z rozhodnutí; Dokumenty 2 → 1, zastavenie spracovania z ≥ 4 na 3, Zálohovať osoby kratší posun;
+  o jedno viac majú len úlohy s novým potvrdením pred spracovaním (A5, A11, A12). Použijem na stránke výsledku.
+- Zadania línie „tváre a zámky" sú uzavreté (rozhodnutia T31–T38 + 20 drobných úprav skriptom).

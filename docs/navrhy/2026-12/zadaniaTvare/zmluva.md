@@ -272,7 +272,7 @@ medzery, ktoré zavrel, a strop zníži.
 |---|---|
 | 2 | `FaceRelinker.relink`, `FaceRelinker.findCandidates`, `RelinkData.precomputeKeys`, `FamilySync.prepareFaceKeys` |
 | 4 | `RefreshFaces.run`, `.refreshPaths`, `.refreshAll`, `.repairUnembedded`, `FaceIndexer.maybeRepairUnembedded` |
-| 5 | `FaceMetaBackfill.run`, `FaceMetaBackfill.runAll`, `FaceMetaBackfill.isPending` (ak ho krok 1 zapísal) |
+| 5 | `FaceMetaBackfill.run`, `FaceMetaBackfill.runAll`, `FaceMetaBackfill.isPending` (krok 1 ho zapíše vždy) |
 | 6 | `FamilyFaces.findFace` (dnes je brána len pre aliasy; zlyhá na `WORK`) |
 | 7 | `FaceReembedV2.run`, `FaceReembedV2.migrate`, `FaceReembedV2.runRound` |
 
@@ -287,17 +287,19 @@ Medzery v súboroch pridaných podľa T30, ktoré línia nezavrie, majú hodnotu
 - `RefreshFaces.refreshAll` → `ScopeWork.queueWork` [`paths`];
 - `RefreshFaces.repairUnembedded` → `ScopeWork.repairPick` [`getPathsWithUnembeddedFaces`];
 - `FaceMetaBackfill.runAll` → `ScopeWork.metaWork` [`getPathsNeedingMeta`, `getPathsNeedingQuality`];
-- `FaceMetaBackfill.isPending` → `ScopeWork.metaWork` [`getPathsNeedingMeta`, `getPathsNeedingQuality`,
-  `getPathsNewNeedingMeta`] (T15, T19; krok 5);
-- `FamilyFaces.findFace` → `ScopeWork.findFacePaths` [`pathsFor`]; krok 6 presunie kľúč v `WORK`, `ENTRIES` aj
-  `KNOWN_GAPS` na `FamilyFaces.lookupFace` so zdrojmi [`pathsFor`, `aliases`] (T21) a `findFace` z `ENTRIES`
-  vymaže (už nie je v inventári);
+- `FaceMetaBackfill.isPending` → `ScopeWork.metaWork` [`getPathsNeedingMeta`, `getPathsNeedingQuality`]
+  už od kroku 1 (krok 1 ho zapíše aj do `RELIABLE` a do `KNOWN_GAPS` ako „krok 5: …"); krok 5 pridá zdroj
+  `getPathsNewNeedingMeta` (T15, T19);
+- `FamilyFaces.findFace` → `ScopeWork.findFacePaths` [`pathsFor`]; krok 6 presunie kľúč vo `WORK` a v `ENTRIES`
+  na `FamilyFaces.lookupFace` so zdrojmi [`pathsFor`, `aliases`] (T21) a `findFace` z `ENTRIES` vymaže (už nie
+  je v inventári); medzeru `FamilyFaces.findFace` z `KNOWN_GAPS` vymaže a `KNOWN_GAPS_CAP` zníži o 1
+  (`lookupFace` v `KNOWN_GAPS` nie je);
 - `FaceReembedV2.migrate` → `EmbedVersionRules.tallyOf` [`getFaceRefs`];
 - `FaceReembedV2.runRound` → `ScopeWork.v2Todo` [`getFaceRefs`];
 - krok 7 pridá `FaceReembedV2.catchUp` → `ScopeWork.v2CatchUp` [`getPathsWithUnembeddedFaces`].
 
 `RELIABLE`: `RefreshFaces.run`, `FaceIndexer.maybeRepairUnembedded`, `FaceMetaBackfill.run`,
-`FaceMetaBackfill.isPending` (krok 5), `FaceReembedV2.migrate`; krok 7 pridá `FaceReembedV2.catchUp`.
+`FaceMetaBackfill.isPending` (od kroku 1), `FaceReembedV2.migrate`; krok 7 pridá `FaceReembedV2.catchUp`.
 
 Brány `FaceIndexer.index`, `GeoIndexer.index`, `OcrIndexer.index`, `QrIndexer.index` a `FamilyFaces.refFor`
 línia nemení a `WORK` nedostanú. N4 platí pre brány, ktoré línia píše alebo mení.
@@ -491,7 +493,8 @@ fun followFolderRename(context: Context, oldDir: String, newDir: String)
   `SELECT DISTINCT media_full_path FROM faces WHERE detected_at > :since AND (quality IS NULL OR taken_at IS NULL
   OR box_space = 0)` (nový dotaz, len text; entita, stĺpce ani verzia faces.db sa nemenia). Tvár mimo rozsahu
   (aj s `detectedAt` v budúcnosti) tak `RUN` nespúšťa; sleduje ju odtlačok `face_meta_skipped`. Tvár v rozsahu
-  s `detectedAt` v budúcnosti prechod doplní a prestane sa rátať. `countNewNeedingMeta` sa nemaže. Odchýlka od
+  s `detectedAt` v budúcnosti spúšťa `RUN`, kým má neúplné údaje a kým ju hodiny nedobehnú; pri nejasnom
+  rámčeku (`box_space` ostane 0) to platí ako dnes (T31). `countNewNeedingMeta` sa nemaže. Odchýlka od
   doslovného znenia T19 (`minOf(detectedAt, now)`) – dôvod v oddiele 12.
 
 ## 7. Prepojený telefón a obnova (krok 6)
@@ -651,7 +654,8 @@ Nové texty v `app/src/main/res/values/strings_tvare_zamok.xml`, predpona `tz_`.
   ostáva prázdny. `faces_v2.db` nie je Room, ale ani tam sa schéma nemení. Texty dotazov DAO meniť smieš.
 - Novú úlohu na pozadí, nový spúšťač, hák na zrušenie zámku. Dobehnutie je krok úlohy tvárí.
 - Čítanie obsahu cesty mimo rozsahu na pozadí (Z1). Stat a MediaStore len na „chýba" a „presunulo sa".
-- Číslo, z ktorého sa dá vyčítať počet tvárí alebo fotiek v zámku. Ukazovatele priebehu len cez `shownDone`.
+- Číslo, z ktorého sa dá vyčítať počet tvárí alebo fotiek v zámku. Ukazovatele priebehu len cez `shownDone`
+  (T13); pomer pred zamknutím a po ňom je prijaté zvyškové riziko (T32).
 - Mazanie riadkov `faces`, priradení, odložených, „nie je to on" alebo operácií kvôli zámku.
 - `allows`, ktoré nepochádza z `IndexScope` (`{ true }`, vlastné pravidlá).
 - R12 (P1, T1) a čokoľvek z T3/T5 (mená vo výberoch, model z tvárí v zámku).
@@ -685,7 +689,7 @@ Formát: nález (kontrola, závažnosť, súbor) → čo sa zmenilo, alebo preč
 6. P3 `tvare-5` – `detectedAt` v budúcnosti opakuje `RUN`. → T19 rozhodlo opraviť. Doslovné
    `minOf(detectedAt, now)` nepomôže: `face_meta_pass_at` je začiatok behu, vždy pred „teraz", takže
    `minOf(D, now) > passAt` platí ďalej. Zadanie preto ráta nové tváre len v rozsahu
-   (`FaceDao.getPathsNewNeedingMeta` + `metaWork`, 6.2) – výsledok, ktorý T19 chcelo. Vedúci to potvrdí.
+   (`FaceDao.getPathsNewNeedingMeta` + `metaWork`, 6.2) – výsledok, ktorý T19 chcelo. Vedúci to potvrdil (T31).
 7. P3 `SPOLOCNE` – záloha vynecháva mená zo zámku a hlási ich počet. Overené: `PeopleBackup.links` vynechá
    tvár bez `refFor`; `ta1_backup_omitted` a `ta1_auto_backup_omitted` ukazujú počet. → Vedúci to dal medzi
    otázky pre Lukáša (oddiel 11, „Zistené mimo línie"); `SPOLOCNE.md` to zapisuje v oddiele „Zistené mimo

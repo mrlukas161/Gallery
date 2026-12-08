@@ -12,7 +12,7 @@ povolenými fotkami (R10), takže číslo nič o zámku neprezradí.
 Cesty sú v <scratchpad>/.
 1. `zadania69/SPOLOCNE.md` a `zadaniaTvare/SPOLOCNE.md` (dodatok línie; pri rozdiele platí dodatok).
 2. `diag/tvare-zamok/rozhodnutia-veduceho.md`: oddiel 0 (Z1, Z2), R10 (tam ešte „krok 6"; poradie krokov podľa
-   oddielu 4 a zmluvy je krok 8), oddiel 11 (T13 – počet mimo rozsahu sa nikde neukazuje; T17; „Zistené mimo
+   oddielu 5 a zmluvy je krok 8), oddiel 11 (T13 – počet mimo rozsahu sa nikde neukazuje; T17; „Zistené mimo
    línie", bod 2).
 3. `zadaniaTvare/zmluva.md`: oddiel 0, oddiel 2 (úvod a „Krok 8"), oddiel 11 („číslo, z ktorého sa dá vyčítať
    počet tvárí alebo fotiek v zámku").

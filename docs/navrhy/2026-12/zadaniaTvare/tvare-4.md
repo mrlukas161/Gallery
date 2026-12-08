@@ -82,7 +82,8 @@ sa v nej nezmení ani po zamknutí. Preto obnova rozsahu = NOVÁ inštancia, nie
    - `fun shownDone(done: Int, total: Int, inScope: Int): Int` (T13 – jedno pravidlo pre všetky ukazovatele
      priebehu línie, nahrádza O8): `inScope <= 0` → `total`; inak `(done.toLong() * total / inScope)` orezané do
      `0..total`. Na začiatku `0`, pri `done == inScope` `total`. Pevné číslo „hotové + mimo rozsahu" by v prvom
-     oznámení prezradilo počet fotiek v zámku; pomerné číslo nie. Použijú ju aj kroky 5 a 7.
+     oznámení prezradilo počet fotiek v zámku; pomerné číslo nezvýši čitateľa o počet v zámku (zvyšok rizika
+     je prijatý, T32). Použijú ju aj kroky 5 a 7.
    - `fun <T> rescoped(items: List<T>, pathOf: (T) -> String, every: Int, newScope: () -> ((String) -> Boolean)?,
      onUnreadable: () -> Unit): Sequence<T>` (T16 – obnova rozsahu po dávkach, tá istá pre kroky 4, 5 a 7):
      lenivá postupnosť. Pred položkou s indexom 0, `every`, 2·`every`, … zavolá `newScope()`. `null` →

@@ -147,8 +147,10 @@ Kontrola z kroku 2: telo `run` obsahuje `passAtAfterRun(` a neobsahuje `KEY_PASS
      `metaWork` nevolá – vyšlo by „všetko mimo").
      `skippedStored` čítaj cez `prefs.all[KEY_SKIPPED] as? String` (iný typ pod kľúčom = `null`, nie výnimka).
    - T19: nová tvár MIMO rozsahu (aj s `detectedAt` v budúcnosti po posune hodín) tak `RUN` nespúšťa; sleduje ju
-     odtlačok. Doslovné `minOf(detectedAt, now)` z T19 nepomôže: `face_meta_pass_at` je začiatok behu, vždy pred
-     „teraz", takže `minOf(D, now) > passAt` platí ďalej a `RUN` by sa opakoval. Vedúci to potvrdí (zmluva 12).
+     odtlačok. Tvár V ROZSAHU s `detectedAt` v budúcnosti spúšťa `RUN`, kým má neúplné údaje a kým ju hodiny
+     nedobehnú; pri nejasnom rámčeku (`box_space` ostane 0) to platí ako dnes (T31). Doslovné
+     `minOf(detectedAt, now)` z T19 nepomôže: `face_meta_pass_at` je začiatok behu, vždy pred „teraz", takže
+     `minOf(D, now) > passAt` platí ďalej a `RUN` by sa opakoval. Vedúci to potvrdil (T31).
    - `when (ScopeWork.metaDecision(scope.reliable, passAt, newNeedingMeta, skippedNow, skippedStored))`:
      `RUN` → `true`; `STORE_SKIPPED` → pod `synchronized(this)` zapíš `face_meta_skipped = skippedNow`, vráť
      `false`; `NOTHING` → `false`.
@@ -210,7 +212,8 @@ testoch skladaj z `helpers/VisibilityRules` ako v kroku 4 (zamknutý `/s/A`, fot
   (dnešné prekročenie po raste zoznamu kvality).
 
 `T/conventions/FaceScopeStaticTest.kt` a `FaceScopeAnalyzerTest.kt`:
-- dve medzery vymazané, strom bez hlásenia (Z1, N4); `WORK`/`RELIABLE` pre `isPending`;
+- tri medzery vymazané (`run`, `runAll`, `isPending`) a `KNOWN_GAPS_CAP` o 3 nižší, strom bez hlásenia
+  (Z1, N4); `WORK`/`RELIABLE` pre `isPending`;
 - samotest novej kontroly: umelý `runAll` s `FaceTakenAt.batch(meta.paths…)` pred slučkou → hlásenie; správna
   verzia → nič. Kontrolu 3.6 bod 17 stráži samotest z kroku 4; tu ju len zavolaj pre `runAll`.
 
@@ -279,5 +282,7 @@ Podľa dodatku (`zadaniaTvare/SPOLOCNE.md`, posledný oddiel) a navyše:
   - zmazanie zamknutej fotky s neúplnými údajmi zníži počet → jeden celý prechod navyše;
   - priečinok zamknutý počas behu: fotky do konca rozbehnutej dávky (najviac `RESCOPE_EVERY`) sa ešte
     prečítajú (T16, rovnako ako v krokoch 4 a 7);
+  - tvár v rozsahu s `detectedAt` v budúcnosti (posun hodín) alebo s nejasným rámčekom (`box_space`
+    ostane 0) spúšťa `RUN` opakovane ako dnes (T31, vedome);
 - `changelog` (jedna veta): Dopĺňanie údajov tvárí preskočí fotky v zamknutých a vylúčených priečinkoch;
   po zrušení zámku ich doplní samo pri najbližšom nabíjaní.

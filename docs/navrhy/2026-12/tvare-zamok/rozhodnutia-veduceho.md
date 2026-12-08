@@ -413,3 +413,36 @@ kóde som si overil v strome `6cde62900` (`FaceRelinker.relinkOne` a `transferAs
   a je to voľba medzi súkromím (záloha neprezradí, čo je v zámku) a úplnosťou zálohy. Rozhodne Lukáš; dovtedy sa
   nemení. Hlásenie počtu vynechaných vidí len ten, kto zálohu práve robí.
 - `updateFaceIndexingSummary` počíta aj tváre v zámku – preveriť pri kroku 8 (R10), či číslo neukazuje viac, než má.
+
+## 12. Rozhodnutia po dopracovaní zadaní (T31–T38, 8. 12. 11:15)
+
+Dopracovanie zapracovalo 15 zo 16 nálezov (jeden bol neplatný: R12 je vylúčené s dôvodom na viacerých
+miestach). Nezávislá kontrola dala verdikt „ok" a 11 drobných nálezov P3; tie som do zadaní zapísal sám, bez
+ďalšieho kola. K ôsmim otázkam pisateľa:
+
+| Č. | Vec | Rozhodnutie |
+|---|---|---|
+| T31 | T19 doslovne (`minOf(detectedAt, now) > face_meta_pass_at`) nepomôže – „teraz" je vždy neskôr než začiatok posledného behu | **Potvrdené riešenie pisateľa:** nové tváre sa rátajú len v rozsahu, novým dotazom `FaceDao.getPathsNewNeedingMeta(since)` filtrovaným cez `ScopeWork.metaWork` (len text dotazu, schéma sa nemení). Tvár v rozsahu s časom v budúcnosti spúšťa `RUN`, kým má neúplné údaje a kým ju hodiny nedobehnú; pri nejasnom rámčeku (`box_space` ostane 0) to platí ako dnes. Do rizík kroku 5. |
+| T32 | T13: pomerné `shownDone` prezradí počet tvárí v zámku tomu, kto pozná číslo PRED zamknutím aj PO ňom (K = total·(1 − s1/s2)) | **Prijaté zvyškové riziko.** Kto videl číslo pred zamknutím, videl vtedy aj samotné fotky; kto príde až po zamknutí, z jedného čísla nevyčíta nič. Zmluva 11 a tvare-4 to povedia presne: čitateľ sa zamknutím nezvýši o počet v zámku; pomer pred a po je prijatý. |
+| T33 | T10 menuje `FaceRelinker.relinkOne`, v strome je to súkromné `FaceRelinker.apply` | **Platí meno zo stromu (`apply`).** T10 sa číta s týmto menom. |
+| T34 | T16 chce test obnovy rozsahu pre každý dlhý beh; `RefreshFaces.run` a `FaceReembedV2.runRound` potrebujú modely tvárí, ktoré v Robolectricu nemusia bežať | **Povinné všade:** čistý test `ScopeWork.rescoped` a statická kontrola 3.6 bod 17. **Behový test** je povinný tam, kde beh modely nepotrebuje (`FaceMetaBackfill`, brány `catchUp`). Pri `RefreshFaces.run` a `FaceReembedV2.runRound` krok behový test skúsi; ak modely v Robolectricu nejdú, napíše to do `not_verified` (nie je to nesplnený bod). |
+| T35 | T7 pri obnove z Koša: `mtimeBefore` je čas súboru v Koši; ak presun do Koša čas nezachová, `carryKey` riadok neprenesie | **Prijaté** (známe obmedzenie 2). Nič sa nestratí: v rozsahu kľúč dopočíta bežný relinker z obsahu, v zámku tváre počkajú na odomknutie. Iné meranie by znamenalo zápis do Koša alebo nový stĺpec – mimo línie. |
+| T36 | Krok 8: `updateFaceIndexingSummary`, `getFaceCount` a `getPhotosWithFacesCount` rátajú aj tváre v zámku | **V línii sa nemenia.** Krok 8 ich len preverí a zapíše návrh. Súhrnné číslo samo počet v zámku neprezradí (rovnaký zvyšok ako T32) a rovnaké súčty majú aj iné úlohy spracovania – zmenia sa naraz po línii „zámok". |
+| T37 | Príloha B v tvare-1: `BundleBuilder.build` stráži rozsah cez vlastnú metódu `isAllowed` | **`BundleBuilder.isAllowed` sa zapíše ako brána (`GATED`)**, ak krok 1 overí, že pre každú cestu rozhoduje cez `IndexScope` / `Visibility` a nemá vlastnú výnimku. Ak má, je to nález do výsledku kroku 1, nie dôvod na zaradenie `build` medzi `PRIMITIVE`. |
+| T38 | Nové mená tohto kola: `ScopeWork.rescoped`, `EmbedVersionRules.V2Progress`, `RelinkPlanner.carryKey`, `MovedFile.mtimeBefore`, `MoveFacts.newMtime` / `keyMtime`, `FaceDao.getPathsNewNeedingMeta`, `restoreMessage` (v `PeopleBackupUi.kt`), `FaceIndexer.maybeRepairUnembedded` ako `internal`, `KNOWN_GAPS_CAP`, `T/ui/FaceRelinkTransferTest.kt` | **Potvrdené** (sú v zmluve). |
+
+K nálezom kontroly, ktoré menia viac než slovo:
+- **Vstupná podmienka línie (nález 7):** krok 1 vyžaduje `VERSION_NAME` 0.69.0 alebo vyššiu a commit zlúčenia
+  línie „zámok" v histórii (`git merge-base --is-ancestor <commit> HEAD`). Commit dá vedúci do kontextu línie;
+  bez neho krok 1 vráti „čaká na líniu zámok" a nič nevytvorí.
+- **`FaceMetaBackfill.isPending` (nález 5):** krok 1 ho zapíše do `WORK`, `RELIABLE` aj `KNOWN_GAPS` („krok 5");
+  krok 5 medzeru zavrie spolu s `run` a `runAll` – tri medzery, strop −3.
+- **Hromadné premenovanie vnútri zámku (nález 1):** osoba je skrytá, nie sivá; po zrušení zámku ju preklopí
+  relinker (P5).
+
+Tým sú zadania línie „tváre a zámky" uzavreté. Programovanie začne až po zlúčení línie „zámok" a po slove
+Lukáša k týždennému limitu; pred ním sa fakty zadaní overia proti stromu, z ktorého línia vyjde.
+
+**Doplnené 8. 12. 11:20:** zvyšných desať drobných opráv z kontroly (nálezy 2–11) a rozhodnutie T37 sú v zadaniach
+zapísané skriptom `nastroje/tvare-p3.py` (20 úprav v `zmluva.md` a `tvare-1`, `-3`, `-4`, `-5`, `-7`, `-8`; každé
+miesto sa muselo nájsť práve raz). Stav pred úpravou je v `zadaniaTvare/tmp/pred-p3/` (neukladá sa).

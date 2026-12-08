@@ -162,8 +162,8 @@ Kód, ktorý tento krok mení alebo volá:
       zapamätaj PRED kópiou. Po overenej kópii (`File(source).length() == copiedSize`) a len keď
       `destination != pôvodná` pridaj `MovedFile(pôvodná, destination, MOVE, copiedSize, mtimeKoša)`. Po
       slučke, pred `runOnUiThread { callback() }`, `FaceRelinker.followMoves(applicationContext, páry)` (P4).
-      Obnova na pôvodnú cestu = nič. Funkcia má predčasné `return@ensureBackgroundThread` (SAF dialóg); pred každým zavolaj `followMoves` s doteraz
-      zozbieranými pármi (tie fotky sú už obnovené).
+      Obnova na pôvodnú cestu = nič. Funkcia má predčasné `return@ensureBackgroundThread` (SAF dialóg);
+      pred každým zavolaj `followMoves` s doteraz zozbieranými pármi (tie fotky sú už obnovené).
    5. `K/sync/PcDeleter.kt` `PcBin.restore` (T5): pred `restoreOne` zapamätaj `item.binFile.lastModified()`;
       pri `dest != null && dest != item.origPath` pridaj `MovedFile(item.origPath, dest, MOVE, item.size,
       mtimeKoša)`; po slučke `FaceRelinker.followMoves(context, páry)` (P4). `restoreOne` sa nemení.
@@ -360,5 +360,5 @@ Podľa dodatku (`zadaniaTvare/SPOLOCNE.md`, posledný oddiel) a navyše:
   commons volá callback presunu aj pri čiastočnom zlyhaní; `File.setLastModified` cez FUSE pri presune na iné
   úložisko; trvanie statu na UI vlákne pri presune tisícov fotiek; správanie na telefóne celkovo;
 - `changelog`: „Keď fotku s menami presunieš, premenuješ alebo obnovíš z Koša v Galérii+, mená idú s ňou hneď,
-  aj do zamknutého priečinka." a veta z T1 (dodatok, „Známe obmedzenia línie", bod 1): „Fotky presúvaj do
-  zamknutého priečinka v Galérii+; po presune iným správcom súborov sa osoba ukáže sivo, kým zámok nezrušíš."
+  aj do zamknutého priečinka." Známe obmedzenie z T1 (dodatok, „Známe obmedzenia línie", bod 1) do zoznamu
+  zmien neprepisuj; prenesie ho vedúci.
