@@ -81,3 +81,20 @@ položil sedem otázok. Rozhodnutia sú záväzné pre zadania H2-1 až H2-7 rov
 | R28 | Samokontrola potrebuje JPEG ako súbor | Kopíruje sa do `cacheDir/clip2-selfcheck/`, po kontrole sa priečinok zmaže vo `finally`; zvyšky po páde sa zmažú na začiatku ďalšej kontroly. Nič sa nepíše do úložiska fotiek ani do `filesDir`. |
 | R29 | Brána línie pre testy nad skutočnými súbormi | Premenné prostredia `SIGLIP2_MODEL_DIR` a `SIGLIP2_TOK_DIR` ukazujú na priečinok so súbormi. Nová premenná **`SIGLIP2_REQUIRE=1`** mení „súbory chýbajú → test preskočený" na **zlyhanie**. Brána línie beží vždy s `SIGLIP2_REQUIRE=1`; bez premenných (zostavenie vydania, cudzí stroj) sa tieto testy preskočia a zostavenie prejde. Všetky tri premenné musia byť v `app/build.gradle.kts` zapísané ako **vstupy testovacej úlohy** (cez `providers.environmentVariable`), inak Gradle po zmene premennej vráti starý výsledok z medzipamäte. Test na to: beh bez premenných a hneď po ňom beh s premennými sa nesmie skončiť ako „UP-TO-DATE" – programátor to overí ručne a zapíše do `verification`. |
 | R30 | Skripty výroby modelov (`tools/make/`) | Commitujú sa už v H2-1 do `tools/siglip2/make/` (dokumentujú pôvod súborov, váhy v nich nie sú). `LICENSE`/`NOTICE` k váham ide až s H2-0. |
+
+## 6. Stanovisko vedúceho k voľbám zjednoteného návrhu (`zadaniaH2/navrh-v2.md`, 8. 12.)
+
+Redaktor zjednoteného návrhu spravil 13 volieb tam, kde rozhodnutia mlčali. Vedúci ich prečítal (časti A.4, B, C)
+a **všetkých 13 prijíma**. Dve spresnenia sú záväzné pre zadania:
+
+| Č. | Vec | Rozhodnutie |
+|---|---|---|
+| R31 | Kontrola zdravia indexu (B.3 bod 6, B.5) | Podmienka „priemerný kosínus 200 náhodných dvojíc < 0,90" sa vyhodnocuje **len keď má nový index aspoň 200 vektorov**. Pod 200 platí len kontrola konečných hodnôt a normy 1 ± 0,02. Dôvod: malá knižnica takmer rovnakých fotiek (napríklad 30 záberov tej istej tabule) by inak ostala navždy v stave TRANSITION, hoci je v poriadku; správnosť enkodéra už stráži samokontrola. Test: 30 takmer rovnakých vektorov → zdravé; 300 rovnakých vektorov → nezdravé. |
+| R32 | „Spracovať všetko" v stave NONE a NEW bez modelu (voľba 1) | V jadre platí voľba redaktora: služba nový model sama nesťahuje a nehlási chybu. **Pre H2-8 je to záväzná úloha, nie voľná poznámka:** potvrdenie pred spracovaním (`IndexStartFlow` z línie E2a) v týchto stavoch ponúkne stiahnutie **nového** modelu rovnakým dialógom ako dnes starého (na mobilných dátach s voľbou „Spustiť bez hľadania predmetov"). Bez toho by sa človek po novej inštalácii k hľadaniu predmetov cez „Spracovať všetko" nedostal. Zapísať do časti G.2 (zoznam pre H2-8), ak tam už nie je. |
+
+Ostatné voľby bez zmeny: prechod bez starého modelu obrazu plní rovno nový index; pri BROKEN pred prepnutím sa
+súbory nového modelu mažú; `LoadGuard` stráži len vytvorenie sessie a prvý beh (krátke okno), preto sa ako pád ráta
+aj ukončenie pre nedostatok pamäte; nová inštalácia s BROKEN ostáva bez hľadania predmetov; návrat maže nový model
+aj celý nový index; prázdne prepnutie bez kritéria pokrytia; ručný štart jednej úlohy rieši H2-8; rodina v stave NONE
+vektory neposiela ani neprijíma; opätovné stiahnutie len ručne; `helpers/NetworkInfo`; `golden_mismatch` je chyba
+zostavenia, nie súborov.
