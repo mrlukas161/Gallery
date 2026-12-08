@@ -12,6 +12,8 @@ import org.fossify.commons.dialogs.*
 import org.fossify.commons.extensions.*
 import org.fossify.commons.helpers.*
 import org.fossify.commons.models.RadioItem
+import org.fossify.gallery.activities.main.MainTab
+import org.fossify.gallery.activities.main.titleRes
 import org.fossify.gallery.BuildConfig
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.ActivitySettingsBinding
@@ -1391,21 +1393,18 @@ class SettingsActivity : SimpleActivity() {
         }
     }
 
-    // Ktorá zo štyroch stránok sa otvorí po spustení appky (predvolene Priečinky = ako doteraz).
+    // Ktorá zo štyroch kariet sa otvorí po spustení appky (predvolene Priečinky = ako doteraz). Úvodnú kartu
+    // číta spoločná funkcia MainTab.readStartTab (tá istá ako v MainActivity), zápis ukladá aj starú start_page.
     private fun setupStartPage() {
         updateStartPageSummary()
         binding.settingsStartPageHolder.setOnClickListener {
-            val prefs = getSharedPreferences("galeria_faces", android.content.Context.MODE_PRIVATE)
-            val cur = prefs.getInt("start_page", 1).coerceIn(0, 3)
-            // Fossify vzor namiesto surového AlertDialog.Builder — dialóg sa prefarbí podľa témy
-            val items = arrayListOf(
-                RadioItem(0, getString(R.string.nav_home)),
-                RadioItem(1, getString(R.string.nav_folders)),
-                RadioItem(2, getString(R.string.nav_recent)),
-                RadioItem(3, getString(R.string.nav_explore)),
-            )
-            RadioGroupDialog(this, items, cur, R.string.start_page_title) {
-                prefs.edit().putInt("start_page", it as Int).apply()
+            val prefs = getSharedPreferences(MainTab.PREFS, android.content.Context.MODE_PRIVATE)
+            val cur = MainTab.readStartTab(prefs)
+            // Fossify vzor namiesto surového AlertDialog.Builder — dialóg sa prefarbí podľa témy;
+            // voľby majú tie isté texty ako spodná lišta
+            val items = ArrayList(MainTab.entries.map { RadioItem(it.ordinal, getString(it.titleRes), it) })
+            RadioGroupDialog(this, items, cur.ordinal, R.string.start_page_title) {
+                MainTab.writeStartTab(prefs, it as MainTab)
                 updateStartPageSummary()
             }
         }
@@ -1413,16 +1412,8 @@ class SettingsActivity : SimpleActivity() {
 
     private fun updateStartPageSummary() {
         if (isDestroyed) return
-        val cur = getSharedPreferences("galeria_faces", android.content.Context.MODE_PRIVATE)
-            .getInt("start_page", 1)
-        binding.settingsStartPageSummary.text = getString(
-            when (cur) {
-                0 -> R.string.nav_home
-                2 -> R.string.nav_recent
-                3 -> R.string.nav_explore
-                else -> R.string.nav_folders
-            }
-        )
+        val tab = MainTab.readStartTab(getSharedPreferences(MainTab.PREFS, android.content.Context.MODE_PRIVATE))
+        binding.settingsStartPageSummary.text = getString(tab.titleRes)
     }
 
     private fun setupIndexOverview() {
