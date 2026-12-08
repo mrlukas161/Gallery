@@ -28,6 +28,16 @@ class MainStateThreadTest {
         assertTrue("onInvalidated neobnovuje kartu", handlers.all { "refreshShownTab()" in it })
     }
 
+    // skrytie priečinka pri vypnutom zobrazení skrytých ohlási DirectoryAdapter len cez updateDirectories:
+    // podpis viditeľnosti sa porovná aj tam, a len na hlavnom vlákne (volá sa aj z vlákna na pozadí)
+    @Test
+    fun updateDirectoriesPorovnaPodpisNaHlavnomVlakne() {
+        val body = MapSources.functionBody(MapSources.text("activities/MainActivity.kt"), "updateDirectories")
+        assertTrue("MainActivity nemá updateDirectories", body.isNotEmpty())
+        assertTrue("updateDirectories neporovná podpis viditeľnosti", "runOnUiThread { syncVisibility() }" in body)
+        assertEquals("updateDirectories: stav mimo runOnUiThread", emptyList<String>(), stateOutsideUiThread(body))
+    }
+
     // poistka poistky: stav z 0.69.0 (r. 442 a 2296) stráž nájde, opravený nie
     @Test
     fun strazNajdePovodnyKod() {

@@ -120,6 +120,29 @@ class VisibilityChangeSmokeTest {
         SmokeEnv.assertNoBackgroundCrash("skrytie na Priečinkoch")
     }
 
+    // (c2) to isté skrytie BEZ prepnutia karty: susednú kartu Fotky vidno pri potiahnutí skôr, než sa vyberie,
+    // preto starý zoznam zmizne hneď po skrytí (DirectoryAdapter.hideFolder ohlási len updateDirectories)
+    @Test
+    fun skrytieNaPriecinkochSusedneFotkyHnedBezPrepnutia() {
+        val library = LibraryFixtures(withMemory = false).install()
+        val folder = library.folders[1] // Screenshots
+        onPhotos(library) { scenario ->
+            scenario.onActivity { activity ->
+                tab(activity, MainTab.FOLDERS)
+                hideOnFolders(activity, folder)
+                assertTrue("priečinok sa neskryl", File(folder, NOMEDIA).exists())
+                assertGone(activity, folder, "skrytie, susedná karta bez prepnutia")
+                assertTrue("skrytie: Fotky sa nezneplatnili", state(activity).photos.invalidated)
+                tab(activity, MainTab.PHOTOS)
+            }
+            SmokeEnv.settle()
+            scenario.onActivity { activity ->
+                assertBack(activity, library, folder, "skrytie bez prepnutia, po výpočte")
+            }
+        }
+        SmokeEnv.assertNoBackgroundCrash("skrytie na Priečinkoch bez prepnutia karty")
+    }
+
     // (d) zmena knižnice (nová fotka, zmazanie) starý zoznam do výsledku nechá – žiadne bliknutie
     @Test
     fun zmenaKnizniceStaryZoznamNecha() {

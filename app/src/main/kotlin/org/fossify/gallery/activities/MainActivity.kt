@@ -2325,7 +2325,11 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         }
     }
 
+    // DirectoryAdapter po skrytí priečinka pri vypnutom zobrazení skrytých (hideFolder) ohlási len toto, nie
+    // refreshItems: podpis viditeľnosti sa porovná hneď, nech susedná karta Fotky pri potiahnutí neukáže starý
+    // zoznam skôr, než sa vyberie. Volá sa aj z vlákna na pozadí – stav sa mení len na hlavnom vlákne.
     override fun updateDirectories(directories: ArrayList<Directory>) {
+        runOnUiThread { syncVisibility() }
         ensureBackgroundThread {
             storeDirectoryItems(directories)
             removeInvalidDBDirectories()
