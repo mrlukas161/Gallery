@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_launcher_name">Galéria</string>
+    <string name="app_launcher_name">Galéria+</string>
     <string name="edit">Upraviť</string>
     <string name="open_camera">Otvoriť fotoaparát</string>
     <string name="hidden">(skryté)</string>
@@ -27,7 +27,7 @@
     <string name="dates_fixed_successfully">Dátumy vytvorenia boli úspešne opravené</string>
     <string name="no_date_takens_found">Nenašli sa žiadne dátumy vytvorenia</string>
     <string name="share_resized">Zdieľať verziu so zmenenou veľkosťou</string>
-    <string name="switch_to_file_search">Prepnúť na vyhľadávanie súborov vo všetkých viditeľných priečinkoch</string>
+    <string name="switch_to_file_search">Hľadať v celej knižnici</string>
     <string name="set_as_default_folder">Nastaviť ako predvolený priečinok</string>
     <string name="unset_as_default_folder">Odobrať predvolený priečinok</string>
     <string name="reorder_by_dragging">Zmeniť poradie priečinkov presunutím</string>
@@ -154,7 +154,7 @@
     <string name="black_background_at_fullscreen">Čierne pozadie pri médiách na celú obrazovku</string>
     <string name="scroll_thumbnails_horizontally">Prehliadať miniatúry vodorovne</string>
     <string name="hide_system_ui_at_fullscreen">Automaticky skrývať systémové lišty pri celoobrazovkových médiách</string>
-    <string name="delete_empty_folders">Odstrániť prázdne priečinky po vymazaní ich obsahu</string>
+    <string name="delete_empty_folders">Vymazať prázdne priečinky po vymazaní ich obsahu</string>
     <string name="allow_photo_gestures">Povoliť ovládanie jasu fotiek vertikálnymi ťahmi</string>
     <string name="allow_video_gestures">Povoliť ovládanie hlasitosti a jasu videí vertikálnymi ťahmi</string>
     <string name="show_media_count">Zobraziť počet médií v priečinku na hlavnej obrazovke</string>
@@ -201,7 +201,7 @@
     <string name="alternative_media_access">Ako alternatívu môžeš povoliť prístup iba k fotkám a videám. Vtedy ale nebudeš môcť pracovať so skrytými súbormi.</string>
     <string name="media_only">Iba médiá</string>
     <string name="all_files">Všetky súbory</string>
-    <string name="search_all_files">Vyhľadávať medzi všetkými súbormi namiesto priečinkov na hlavnej obrazovke</string>
+    <string name="search_all_files">Na karte Priečinky hľadať v celej knižnici (inak pole filtruje priečinky)</string>
     <string name="show_all_folders">Zobraziť tlačidlo na menu pre rýchle prepínanie zobrazovania obsahu všetkých priečinkov</string>
     <string name="thumbnails">Náhľady</string>
     <string name="fullscreen_media">Celoobrazovkový režim</string>

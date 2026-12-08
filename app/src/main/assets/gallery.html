@@ -567,7 +567,7 @@
 <div class="ov" id="login" role="dialog" aria-modal="true" aria-labelledby="lT" tabindex="-1">
   <div class="center"><div class="card">
     <h2 id="lT">Galéria+ Sync</h2>
-    <p>Zadaj PIN, ktorý ukazuje mobil v notifikácii servera (Nastavenia → PC server).</p>
+    <p>Zadaj PIN, ktorý ukazuje mobil v notifikácii servera (Nastavenia → Server pre PC).</p>
     <form id="lForm" autocomplete="off">
       <label class="sr" for="lPin">PIN</label>
       <input type="password" id="lPin" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required>
@@ -1997,7 +1997,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   function setLost(on) {
     var b = $("#connLost");
     if (!on) { b.hidden = true; return; }
-    $("#connLostT").textContent = "Mobil neodpovedá – server pre PC je vypnutý (po 30 min nečinnosti sa vypne sám) alebo telefón nie je " +
+    $("#connLostT").textContent = "Mobil neodpovedá – Server pre PC je vypnutý (po 30 min nečinnosti sa vypne sám) alebo telefón nie je " +
       "na tej istej sieti / kábli. Spusti server v mobile znova a zadaj nový PIN z notifikácie; stránka sa potom pripojí sama.";
     b.hidden = false;
   }

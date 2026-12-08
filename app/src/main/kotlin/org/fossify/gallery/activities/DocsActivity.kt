@@ -174,7 +174,7 @@ class DocsActivity : SimpleActivity() {
             items.add(RadioItem(i, "$name ($cnt)"))
         }
         val current = kinds.indexOfFirst { it.first == filter }.coerceAtLeast(0)
-        RadioGroupDialog(this, items, current, R.string.filter_media) {
+        RadioGroupDialog(this, items, current, R.string.e2a_filter_docs) {
             filter = kinds[it as Int].first
             applyFilter()
         }

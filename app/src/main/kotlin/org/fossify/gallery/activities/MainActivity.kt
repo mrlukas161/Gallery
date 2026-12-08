@@ -1728,6 +1728,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     }
 
     override fun deleteFolders(folders: ArrayList<File>) {
+        // poistka: automatický album (Videá, GIFy, RAW) nie je priečinok a nikdy sa nemaže (E2a)
+        folders.removeAll { it.path in SMART_ALBUM_PATHS }
         val fileDirItems = folders
             .asSequence()
             .filter { it.isDirectory }

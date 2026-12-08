@@ -17,6 +17,25 @@ object ClipModelPolicy {
     fun modelDownloadOk(modelPresent: Boolean, metered: Boolean, allowMetered: Boolean): Boolean =
         modelPresent || allowMetered || !metered
 
+    /** Čo s hľadaním predmetov pri ručnom „Spracovať všetko" ([manualClip]). */
+    enum class ManualClip { RUN, SKIP_QUIETLY, SKIP_WITH_REASON }
+
+    // Ručné „Spracovať všetko" (IndexingService.allTasks): ľahký profil hľadanie predmetov nespúšťa vôbec a vedomá
+    // voľba „Spustiť bez hľadania predmetov" (IndexStartFlow, [withoutObjects]) ho v tomto behu vynechá potichu –
+    // ani jedno nie je chyba. Inak beží, ak smie sťahovať model ([modelDownloadOk]); chýbajúci model na mobilných
+    // dátach bez potvrdenia sa nesťahuje a dôvod sa ukáže (a3_clip_metered_skipped).
+    fun manualClip(
+        light: Boolean,
+        withoutObjects: Boolean,
+        modelPresent: Boolean,
+        metered: Boolean,
+        allowMetered: Boolean,
+    ): ManualClip = when {
+        light || withoutObjects -> ManualClip.SKIP_QUIETLY
+        modelDownloadOk(modelPresent, metered, allowMetered) -> ManualClip.RUN
+        else -> ManualClip.SKIP_WITH_REASON
+    }
+
     // zapnuté hľadanie po slovensky, ktorého model chýba (napr. zmazaný Košom vo verzii 0.67.4): automatický
     // beh ho stiahne znova len na nemeranej sieti; prítomný model sa automaticky nesťahuje ani neaktualizuje
     fun autoRestoreMl(enabled: Boolean, modelPresent: Boolean, metered: Boolean): Boolean =

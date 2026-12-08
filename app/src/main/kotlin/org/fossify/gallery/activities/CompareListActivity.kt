@@ -36,6 +36,7 @@ import org.fossify.gallery.helpers.CompareKind
 import org.fossify.gallery.helpers.CompareRepository
 import org.fossify.gallery.helpers.HiddenGroups
 import org.fossify.gallery.helpers.PathTransfer
+import org.fossify.gallery.helpers.UNDO_BAR_MS
 
 // Zoznam skupín „Podobné a duplikáty“: záložky Série / Presné kópie / Podobné (s počtom skupín), zoradenie,
 // skryté skupiny, výberový režim a „Ďalšia skupina ›“ po návrate z porovnávača.
@@ -416,7 +417,7 @@ class CompareListActivity : SimpleActivity(), CompareGroupsAdapter.Listener, Com
             binding.compareListUndoText.text = getString(R.string.pw_done_bin, photos, bytes.formatSize())
             binding.compareListUndoRow.beVisible()
             handler.removeCallbacks(undoTimeout)
-            handler.postDelayed(undoTimeout, UNDO_MS)
+            handler.postDelayed(undoTimeout, UNDO_BAR_MS)
         } else {
             toast(getString(R.string.pw_done_permanent, photos, bytes.formatSize()))
         }
@@ -477,7 +478,6 @@ class CompareListActivity : SimpleActivity(), CompareGroupsAdapter.Listener, Com
         private const val TAB_UNSELECTED_ALPHA = 179 // ~70 %
         private const val MAX_QUEUE = 200
         private const val MAX_SAVED_QUEUE_CHARS = 50_000
-        private const val UNDO_MS = 10_000L
         private const val RESCAN_RELOAD_MS = 3_000L
 
         private val TAB_TITLES = intArrayOf(R.string.pb_tab_bursts, R.string.pb_tab_exact, R.string.pb_tab_similar)

@@ -190,7 +190,8 @@ class IndexingService : Service() {
                 // jedným ťukom rozbehni VŠETKO naraz (podľa perf režimu paralelne/postupne);
                 // ľahký profil z toho nechá len tváre a polohu
                 val allowMetered = intent?.getBooleanExtra(EXTRA_ALLOW_METERED, false) == true
-                val tasks = applyPolicy(allTasks(allowMetered), ProcessingPolicy.Trigger.MANUAL)
+                val withoutObjects = intent?.getBooleanExtra(EXTRA_WITHOUT_OBJECTS, false) == true
+                val tasks = applyPolicy(allTasks(allowMetered, withoutObjects), ProcessingPolicy.Trigger.MANUAL)
                 IndexLimitNotice.clear(this)
                 launch(tasks, sequential = !IndexPerf.parallel(this), Launch(false, allowMetered, stopGen.get()))
             }
@@ -233,21 +234,20 @@ class IndexingService : Service() {
         return list
     }
 
-    private fun allTasks(allowMetered: Boolean): List<String> {
+    private fun allTasks(allowMetered: Boolean, withoutObjects: Boolean): List<String> {
         val list = arrayListOf(TASK_FACES, TASK_GEO, TASK_QR, TASK_OCR, TASK_PHASH)
-        // ľahký profil CLIP nespúšťa — netreba ani sťahovať model, ani hlásiť chybu na mobilných dátach
-        if (currentProfile() == ProcessingPolicy.Profile.LIGHT) return list
         // CLIP vždy — ak model chýba, stiahne sa (inak „hľadanie predmetov" nikdy nefunguje
         // a používateľ nevie prečo). Na mobilných dátach sa ale model (~150 MB) bez
         // výslovného potvrdenia NESŤAHUJE — namiesto tichého míňania dát sa zapíše
-        // viditeľná chyba; Nastavenia posielajú potvrdenie cez EXTRA_ALLOW_METERED.
-        if (org.fossify.gallery.clip.ClipModels.bothPresent(this) ||
-            allowMetered ||
-            !org.fossify.gallery.clip.ClipModels.isMeteredNetwork(this)
-        ) {
-            list.add(TASK_CLIP)
-        } else {
-            fail(TASK_CLIP, getString(R.string.a3_clip_metered_skipped))
+        // viditeľná chyba; Nastavenia posielajú potvrdenie cez EXTRA_ALLOW_METERED. Ľahký profil
+        // a vedomá voľba „Spustiť bez hľadania predmetov" (EXTRA_WITHOUT_OBJECTS) ho vynechajú bez chyby.
+        val modelPresent = org.fossify.gallery.clip.ClipModels.bothPresent(this)
+        val metered = !modelPresent && org.fossify.gallery.clip.ClipModels.isMeteredNetwork(this)
+        val light = currentProfile() == ProcessingPolicy.Profile.LIGHT
+        when (ClipModelPolicy.manualClip(light, withoutObjects, modelPresent, metered, allowMetered)) {
+            ClipModelPolicy.ManualClip.RUN -> list.add(TASK_CLIP)
+            ClipModelPolicy.ManualClip.SKIP_QUIETLY -> Unit
+            ClipModelPolicy.ManualClip.SKIP_WITH_REASON -> fail(TASK_CLIP, getString(R.string.a3_clip_metered_skipped))
         }
         return list
     }
@@ -1030,6 +1030,10 @@ class IndexingService : Service() {
 
         const val EXTRA_TASK = "task"
         const val EXTRA_ALLOW_METERED = "allow_metered"
+
+        // „Spracovať všetko" s vedomou voľbou „Spustiť bez hľadania predmetov" (IndexStartFlow): TASK_CLIP sa v tomto
+        // behu vynechá bez chyby; chýba = false (správanie ako predtým)
+        const val EXTRA_WITHOUT_OBJECTS = "without_objects"
         const val TASK_AUTO = "auto"
         const val TASK_ALL = "all"
         const val TASK_FACES = "faces"
@@ -1151,13 +1155,19 @@ class IndexingService : Service() {
         }
 
         // false = službu sa nepodarilo spustiť (napr. z pozadia na Androide 12+)
-        fun start(context: Context, task: String, allowMetered: Boolean = false): Boolean {
+        fun start(
+            context: Context,
+            task: String,
+            allowMetered: Boolean = false,
+            withoutObjects: Boolean = false,
+        ): Boolean {
             return try {
                 ContextCompat.startForegroundService(
                     context,
                     Intent(context, IndexingService::class.java)
                         .putExtra(EXTRA_TASK, task)
-                        .putExtra(EXTRA_ALLOW_METERED, allowMetered),
+                        .putExtra(EXTRA_ALLOW_METERED, allowMetered)
+                        .putExtra(EXTRA_WITHOUT_OBJECTS, withoutObjects),
                 )
                 true
             } catch (ignored: Throwable) {

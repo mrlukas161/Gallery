@@ -12,6 +12,7 @@ import com.squareup.picasso.Picasso
 import org.fossify.commons.extensions.baseConfig
 import org.fossify.gallery.BuildConfig
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.helpers.TemporaryToggles
 import org.junit.Assert.fail
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowDialog
@@ -67,6 +68,8 @@ object SmokeEnv {
         app.config.checkForAppUpdates = false
         app.config.wereFavoritesMigrated = true
         app.baseConfig.lastVersion = BuildConfig.VERSION_CODE // bez dialógu „Čo je nové"
+        // dočasné prepínače žijú v pamäti procesu (statický stav prežíva medzi testami) – každý test ako nový proces
+        TemporaryToggles.reset()
         blockNetwork()
         catchBackgroundCrashes()
     }

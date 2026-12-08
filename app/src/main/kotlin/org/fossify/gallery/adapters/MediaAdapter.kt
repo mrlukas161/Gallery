@@ -51,13 +51,14 @@ import org.fossify.commons.helpers.sumByLong
 import org.fossify.commons.models.FileDirItem
 import org.fossify.commons.views.MyRecyclerView
 import org.fossify.gallery.R
+import org.fossify.gallery.activities.SearchActivity
 import org.fossify.gallery.activities.ViewPagerActivity
 import org.fossify.gallery.databinding.PhotoItemGridBinding
 import org.fossify.gallery.databinding.PhotoItemListBinding
 import org.fossify.gallery.databinding.ThumbnailSectionBinding
 import org.fossify.gallery.databinding.VideoItemGridBinding
 import org.fossify.gallery.databinding.VideoItemListBinding
-import org.fossify.gallery.dialogs.DeleteWithRememberDialog
+import org.fossify.gallery.dialogs.DeleteConfirmation
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.fixDateTaken
 import org.fossify.gallery.family.FamilySend
@@ -81,6 +82,8 @@ import org.fossify.gallery.extensions.tryCopyMoveFilesTo
 import org.fossify.gallery.extensions.updateDBMediaPath
 import org.fossify.gallery.extensions.updateFavorite
 import org.fossify.gallery.extensions.updateFavoritePaths
+import org.fossify.gallery.helpers.DeletePolicy
+import org.fossify.gallery.helpers.DeletePolicy.FileScreen
 import org.fossify.gallery.helpers.PATH
 import org.fossify.gallery.helpers.RECYCLE_BIN
 import org.fossify.gallery.helpers.ROUNDED_CORNERS_BIG
@@ -545,14 +548,13 @@ class MediaAdapter(
         }
     }
 
+    // výzva MANAGE_MEDIA → heslo na mazanie (ak je zapnuté) → VŽDY potvrdenie → akcia (OD-12, D4)
     private fun checkDeleteConfirmation() {
         activity.handleMediaManagementPrompt {
             if (config.isDeletePasswordProtectionOn) {
                 activity.handleDeletePasswordProtection {
-                    deleteFiles(config.tempSkipRecycleBin)
+                    askConfirmDelete()
                 }
-            } else if (config.tempSkipDeleteConfirmation || config.skipDeleteConfirmation) {
-                deleteFiles(config.tempSkipRecycleBin)
             } else {
                 askConfirmDelete()
             }
@@ -580,19 +582,17 @@ class MediaAdapter(
         }
 
         val isRecycleBin = firstPath.startsWith(activity.recycleBinPath)
-        val baseString =
-            if (config.useRecycleBin && !config.tempSkipRecycleBin && !isRecycleBin) org.fossify.commons.R.string.move_to_recycle_bin_confirmation else org.fossify.commons.R.string.deletion_confirmation
-        val question = String.format(resources.getString(baseString), itemsAndSize)
-        val showSkipRecycleBinOption = config.useRecycleBin && !isRecycleBin
-
-        DeleteWithRememberDialog(activity, question, showSkipRecycleBinOption) { remember, skipRecycleBin ->
-            config.tempSkipDeleteConfirmation = remember
-
-            if (remember) {
-                config.tempSkipRecycleBin = skipRecycleBin
-            }
-
-            deleteFiles(skipRecycleBin)
+        // Kôš alebo natrvalo rozhoduje DeletePolicy; MediaActivity aj Hľadanie dostanú rozhodnutie cez skipRecycleBin
+        val decision = DeletePolicy.forFiles(
+            screen = if (activity is SearchActivity) FileScreen.SEARCH else FileScreen.ALBUM,
+            count = itemsCnt,
+            useRecycleBin = config.useRecycleBin,
+            inRecycleBin = isRecycleBin,
+            deleteEmptyFolders = config.deleteEmptyFolders,
+            emptiesFolder = listener?.deletesWholeFolder(getSelectedPaths()) == true,
+        )
+        DeleteConfirmation.show(activity, decision, itemsAndSize) {
+            deleteFiles(decision.skipRecycleBin)
         }
     }
 

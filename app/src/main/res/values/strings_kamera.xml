@@ -11,7 +11,7 @@
     <string name="kamera_perm_button">Povoliť fotoaparát</string>
     <string name="kamera_failed">Fotoaparát sa nepodarilo spustiť. Zavri appky, ktoré ho práve používajú, a otvor túto obrazovku znova.</string>
     <string name="kamera_server_off">Server pre PC nebeží. Spusti ho tlačidlom nižšie – na PC potom otvor adresu, ktorú ukáže.</string>
-    <string name="kamera_server_start">Spustiť server pre PC</string>
+    <string name="kamera_server_start">Spustiť Server pre PC</string>
     <string name="kamera_switch">Prepnúť fotoaparát</string>
     <string name="kamera_no_address">(adresu ukáže notifikácia servera)</string>
     <string name="kamera_open_on_pc">Na PC v Chrome otvor Galéria+ Sync a klikni na 📷 Fotoaparát:\n%1$s</string>
