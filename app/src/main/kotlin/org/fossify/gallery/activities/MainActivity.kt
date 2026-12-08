@@ -484,8 +484,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         mPages[tab]?.onShown(first = mShownTabs.add(tab))
     }
 
-    // Zamknutie, vylúčenie, zahrnutie či skrytie priečinka mimo hlavnej obrazovky (Nastavenia, album, skrytie na
-    // Priečinkoch) nikto neohlási: podpis viditeľnosti sa porovná pri návrate a pri prepnutí karty. Vypnuté
+    // Zamknutie, vylúčenie, zahrnutie či skrytie priečinka mimo hlavnej obrazovky (Nastavenia, album) nikto
+    // neohlási: podpis viditeľnosti sa porovná pri návrate a pri prepnutí karty. Skrytie priečinka na
+    // Priečinkoch ohlási DirectoryAdapter cez updateDirectories a podpis sa porovná hneď. Vypnuté
     // zobrazenie skrytých sa porovná tu tiež, nech starý obsah zmizne skôr, než susednú kartu vidno pri potiahnutí.
     private fun syncVisibility() {
         mState.syncVisibility(Visibility.signature(this))

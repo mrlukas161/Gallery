@@ -54,8 +54,9 @@ class Visibility(context: Context) {
 
         /**
          * Podpis toho, čo sa smie ukázať, z TÝCH ISTÝCH nastavení ako [build] (zamknuté, vylúčené a zahrnuté
-         * priečinky) a počítadla zmien `.nomedia` ([NoMediaChanges]). Hlavná obrazovka ho porovná pri návrate a pri
-         * prepnutí karty – zmenu v Nastaveniach, v albume alebo skrytie priečinka tak nepremešká. Bez prístupu na
+         * priečinky) a počítadla zmien `.nomedia` ([NoMediaChanges]). Hlavná obrazovka ho porovná
+         * pri návrate, pri prepnutí karty a po skrytí priečinka na Priečinkoch – zmenu v Nastaveniach, v albume
+         * alebo skrytie priečinka tak nepremešká. Bez prístupu na
          * disk (volá sa z hlavného vlákna). Zobrazenie skrytých sem nepatrí (to porovnáva `syncShowHidden`).
          * null = nastavenia sa nedajú prečítať; berie sa ako zmena.
          */
