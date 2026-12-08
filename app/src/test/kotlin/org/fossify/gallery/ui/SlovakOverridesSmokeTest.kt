@@ -51,7 +51,7 @@ class SlovakOverridesSmokeTest {
         // ostrá appka „Galéria+“ (values-sk); skúšobná kópia má vlastné prekrytie v app/src/debug/res/values-sk
         val launcher = if (TestCopy.isLive(context.packageName)) "Galéria+" else "Galéria+ skúška"
         assertEquals(launcher, shown["app_launcher_name"])
-        assertEquals("Hľadať v celej knižnici", shown["switch_to_file_search"])
+        assertEquals("Hľadať v knižnici", shown["switch_to_file_search"])
     }
 
     @Test

@@ -7,8 +7,8 @@
     <string name="e1a_tab_more">Viac</string>
 
     <!-- nápoveda poľa v hornej lište -->
-    <string name="e1a_search_hint_library">Hľadať v celej knižnici</string>
-    <string name="e1a_search_hint_search_tab">Hľadať osobu, text, miesto alebo predmet…</string>
+    <string name="e1a_search_hint_library">Hľadať v knižnici</string>
+    <string name="e1a_search_hint_search_tab">Osoba, miesto, text alebo predmet</string>
 
     <!-- Fotky: pás nad mriežkou a veta o strope -->
     <string name="e1a_photos_memories_all">Všetky ›</string>

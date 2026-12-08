@@ -17,10 +17,10 @@ object MainScreenRules {
 
     /** Nápoveda poľa v hornej lište. */
     enum class SearchHint {
-        /** „Hľadať v celej knižnici" */
+        /** „Hľadať v knižnici" (A43) */
         LIBRARY,
 
-        /** „Hľadať osobu, text, miesto alebo predmet…" (karta Hľadať) */
+        /** „Osoba, miesto, text alebo predmet" (karta Hľadať, A43) */
         SEARCH_TAB,
 
         /** commons „Vyhľadať priečinky" (pole filtruje priečinky) */
@@ -43,7 +43,7 @@ object MainScreenRules {
         else -> SearchHint.LIBRARY
     }
 
-    /** Odkaz pod poľom („Hľadať v celej knižnici") je len pri filtrovaní s neprázdnym textom, nikdy pri výbere. */
+    /** Odkaz pod poľom („Hľadať v knižnici") je len pri filtrovaní s neprázdnym textom, nikdy pri výbere. */
     fun showSwitchToSearch(text: String, pickMode: Boolean): Boolean = text.isNotEmpty() && !pickMode
 
     /** Veta o strope Fotiek (A24, A39): len keď je strop dosiahnutý A mriežka je posunutá na koniec. */
