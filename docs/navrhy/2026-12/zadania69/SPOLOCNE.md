@@ -7,8 +7,12 @@ karty a zjednocuje ovládanie. Používateľ Lukáš: Xiaomi 15 (HyperOS 3, Andr
 Lukáš sa sťažuje: „appka je nejednotná, veľa obrazoviek a preklikov". Cieľ: každý cieľ má jedno miesto.
 
 ## Záväzné podklady (čítaj v tomto poradí; pri rozpore platí skorší)
-1. <scratchpad>/plan-wt/docs/navrhy/2026-12/ux/rozhodnutia-ui.md — rozhodnutia vedúceho (OD-1…14, D1…14, poradie vydaní).
-2. <scratchpad>/diag/ui-069/audit.md — audit kódu po zlúčení 0.68 (aktuálne čísla riadkov, čo už platí inak). Vznikne v línii e0.
+1. <scratchpad>/plan-wt/docs/navrhy/2026-12/ux/rozhodnutia-ui.md — rozhodnutia vedúceho (OD-1…14, D1…14, poradie vydaní) a na konci oddiel „Rozhodnutia po audite kódu" (A1–A30, nález N1). Kde sa oddiel po audite líši od starších rozhodnutí, platí oddiel po audite.
+2. <scratchpad>/diag/ui-069/audit.md — audit kódu po zlúčení 0.68 (HOTOVÝ, commit 2c765834b; vetva rel-0.69 má navyše len zmenu changelog.html, čísla riadkov sedia).
+   Súhrn pre línie: kap. 2 desať zistení, kap. 3 čo sa môže stratiť (C1–C48), kap. 4 čo z plánu neplatí, kap. 5 rozpory, kap. 6 zmeny zadaní (už zapracované).
+   Podrobnosti v častiach v tom istom priečinku: audit-1-mapa.md (vstupy hlavnej obrazovky, externé vstupy X1–X23, spúšťače v Nastaveniach S1–S30),
+   audit-2-presun.md (funkcie MainActivity podľa kariet, zdieľaný stav, riziká B1–B16), audit-3-plan.md (plán proti kódu; kap. B kľúčové voľby, kap. C poistka),
+   audit-4-mazanie-dialogy.md (všetky cesty mazania, dialógy), audit-5-texty.md (texty). Otázky Q1–Q10 z kap. 7 sú ROZHODNUTÉ v rozhodnutia-ui.md (A1–A10).
 3. <scratchpad>/plan-wt/docs/navrhy/2026-12/ux/plan-kritika.md — oponentúra (Z1–Z3, D1–D14, d1–d8).
 4. <scratchpad>/plan-wt/docs/navrhy/2026-12/ux/plan-etapy.md — realizačný plán (kap. 1 cieľový stav, 1.4 tabuľka „dnes → potom", 2.2 návrh kariet, etapy).
    Čísla riadkov v pláne sú spred línií 0.68 — neplatia, ber ich z auditu alebo si ich nájdi.
@@ -34,6 +38,8 @@ Lukáš sa sťažuje: „appka je nejednotná, veľa obrazoviek a preklikov". Ci
    widget, odkaz na priečinok na ploche, notifikácie, dialóg z PC pri onResume, `galeriaplus://family/pair`.
 9. Nové texty daj do VLASTNÉHO súboru línie app/src/main/res/values/strings_<kľúč línie>.xml (existujúce upravuj
    na mieste). Texty Galérie+ sú v `values/strings_*.xml` (slovensky ako predvolené), nie v values-sk.
+   Výnimka: PREPIS textu z knižnice commons (rovnaký kľúč) musí byť vo `values-sk/` (súbor `strings_commons_sk.xml`) – na slovenskom
+   telefóne vyhráva `values-sk` z knižnice nad `values` appky – a pre ostatné jazyky aj vo `values/`.
 
 ## Poistka (testy z 0.68, musia ostať zelené a rásť s tebou)
 - Statické testy pravidiel: app/src/test/kotlin/org/fossify/gallery/conventions/ (bežia vždy).

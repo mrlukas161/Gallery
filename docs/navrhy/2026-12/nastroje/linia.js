@@ -5,6 +5,7 @@ export const meta = {
     { title: 'Implementácia', detail: 'kroky línie za sebou na jednej vetve' },
     { title: 'Kontrola', detail: 'nezávislý recenzent číta diff vetvy', model: 'claude-opus-5-5' },
     { title: 'Dopracovanie', detail: 'oprava nálezov recenzenta a záverečné overenie' },
+    { title: 'Kontrola dopracovania', detail: 'druhý nezávislý recenzent číta len opravy', model: 'claude-opus-5-5' },
   ],
 }
 
@@ -124,4 +125,25 @@ ${short(steps.map(s => ({ summary: s.summary, changelog: s.changelog, not_done: 
   log(`Línia ${A.key}: recenzent nenašiel nálezy (${review ? review.verdict : 'bez výsledku kontroly'}).`)
 }
 
-return { key: A.key, branch: A.branch, steps, review, fix }
+// Opravy z dopracovania číta druhý nezávislý recenzent (inak by išli do zlúčenia nepreverené).
+let recheck = null
+const lastStep = steps[steps.length - 1]
+if (fix && fix.commit && lastStep && lastStep.commit && fix.commit !== lastStep.commit) {
+  phase('Kontrola dopracovania')
+  recheck = await agent(
+    `Si nezávislý recenzent kódu Android appky „Galéria+" (Kotlin). Línia „${A.key}" (vetva ${A.branch}, pracovná kópia ${WT}) po prvej kontrole opravovala nálezy. Tvoja úloha je preveriť LEN tieto opravy, skôr než sa vetva zlúči do vydania ${VER}. Appka sa nedá vyskúšať na telefóne a používateľ v nej má nenahraditeľné dáta.
+1. Prečítaj ${RULES} (pravidlá) a zadania línie: ${files}.
+2. Prejdi diff opráv: \`git -C ${WT} diff ${lastStep.commit}..HEAD\` (a \`git -C ${WT} log --oneline ${lastStep.commit}..HEAD\`). Ku každej zmenenej funkcii si prečítaj okolie a volajúcich.
+3. Over: (a) každý nález prvej kontroly (JSON nižšie) je naozaj opravený, nie len zamaskovaný, a oprava má test, ktorý by bez nej zlyhal; (b) opravy nezaviedli novú chybu ani regresiu (súbeh, životný cyklus, otočenie, null, vstupy z iných appiek); (c) železné pravidlá: \`git -C ${WT} status --short app/schemas\` prázdny, žiadna zmena gradle.properties / changelog.html / detekt-baseline.xml / lint-baseline.xml / .github, žiadny zoznam ani počet bez filtra viditeľnosti; (d) nálezy, ktoré programátor odmietol ako neplatné (not_done), sú odmietnuté právom.
+4. Každý nález musí mať súbor:riadok, konkrétny scenár a návrh opravy. Nehlás štýl ani vkus, nehlás to, čo si neoveril v kóde. Kód NEMEŇ a nič necommituj; cielené testy smieš spustiť cez ${SP}/tools/gw.sh ${WT} … (na pozadí, čakaj).${CTX}
+Nálezy prvej kontroly:
+${short(review, 12000)}
+Čo o opravách ohlásil programátor (neber to ako dôkaz):
+${short({ done: fix.done, not_done: fix.not_done, verification: fix.verification, not_verified: fix.not_verified, summary: fix.summary }, 8000)}
+Vráť verdikt: „ok" (dá sa zlúčiť), „opraviť" (ešte treba opravu) alebo „nezlúčiť".`,
+    { label: `${A.key}:kontrola2`, phase: 'Kontrola dopracovania', schema: REVIEW, model: 'claude-opus-5-5', effort: 'high' }
+  )
+  log(`Línia ${A.key}: kontrola dopracovania – ${recheck ? recheck.verdict + ', nálezov ' + (recheck.findings || []).length : 'bez výsledku'}.`)
+}
+
+return { key: A.key, branch: A.branch, steps, review, fix, recheck }
