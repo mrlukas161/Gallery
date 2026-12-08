@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Vektorové ikony namiesto zastaraných @android:drawable bitmap (líšili sa podľa OEM):
-     ic_folder/ic_clock sú z Fossify commons (merged resources), ic_home (domček) a ic_explore (kompas) sú vlastné. -->
+<!-- Štyri karty hlavnej obrazovky v poradí MainTab: Fotky · Priečinky · Hľadať · Viac.
+     ic_folder/ic_search sú vektory z Fossify commons, ic_nav_photos (obrázok) a ic_nav_more (tri čiary) sú vlastné. -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
-        android:id="@+id/nav_home"
-        android:icon="@drawable/ic_home_vector"
-        android:title="@string/nav_home" />
+        android:id="@+id/nav_photos"
+        android:icon="@drawable/ic_nav_photos_vector"
+        android:title="@string/e1a_tab_photos" />
     <item
         android:id="@+id/nav_folders"
         android:icon="@drawable/ic_folder_vector"
         android:title="@string/nav_folders" />
     <item
-        android:id="@+id/nav_recent"
-        android:icon="@drawable/ic_clock_vector"
-        android:title="@string/nav_recent" />
+        android:id="@+id/nav_search"
+        android:icon="@drawable/ic_search_vector"
+        android:title="@string/e1a_tab_search" />
     <item
-        android:id="@+id/nav_explore"
-        android:icon="@drawable/ic_explore_vector"
-        android:title="@string/nav_explore" />
+        android:id="@+id/nav_more"
+        android:icon="@drawable/ic_nav_more_vector"
+        android:title="@string/e1a_tab_more" />
 </menu>

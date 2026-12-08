@@ -6,11 +6,15 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Point
 import android.graphics.Rect
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.ViewGroup
+import org.robolectric.Shadows.shadowOf
 import java.io.File
 import java.io.FileOutputStream
+import java.time.Duration
 
 /**
  * Snímka obrazovky v Robolectricu (len s -Pui -Psnimky, `@GraphicsMode(NATIVE)`): všetky okná appky
@@ -24,6 +28,9 @@ object ScreenCapture {
     private const val PNG_QUALITY = 100
     private const val MAX_ALPHA = 255
 
+    // dlhšie ako prelínanie miniatúry z Glide (THUMBNAIL_FADE_DURATION_MS)
+    private const val TRANSITION_MS = 1000L
+
     val dir: File? get() = System.getProperty(DIR_PROPERTY)?.let(::File)
 
     fun save(activity: Activity, name: String): File {
@@ -31,6 +38,7 @@ object ScreenCapture {
         val metrics = activity.resources.displayMetrics
         val bitmap = Bitmap.createBitmap(metrics.widthPixels, metrics.heightPixels, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        finishLayoutAnimations(windows(), canvas)
         canvas.drawColor(Color.BLACK)
         val drawn = windows().map { (view, params) -> drawWindow(canvas, view, params) }
         val file = File(out, "$name.png")
@@ -38,6 +46,24 @@ object ScreenCapture {
         bitmap.recycle()
         println("SNÍMKA ${file.name}: okná ${drawn.joinToString()}")
         return file
+    }
+
+    // Mriežky priečinkov majú animáciu rozloženia (layoutAnimation) a miniatúry sa prelínajú (TransitionDrawable):
+    // obe sa rozbehnú až pri kreslení. Robolectric nekreslí cez ViewRootImpl – čas kreslenia ostáva 0 a animácia
+    // by na snímke ostala navždy na začiatku (dlaždice priehľadné, miniatúry čierne). Na telefóne dobehnú za
+    // zlomok sekundy – preto jedno kreslenie naprázdno, zastavenie animácií pohľadov a posun hodín pre prelínanie.
+    // Mení len pohľady v teste, nie appku.
+    private fun finishLayoutAnimations(windows: List<Pair<View, WindowManager.LayoutParams>>, canvas: Canvas) {
+        windows.forEach { (view, _) ->
+            view.draw(canvas)
+            clearAnimations(view)
+        }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(TRANSITION_MS))
+    }
+
+    private fun clearAnimations(view: View) {
+        if (view.animation != null) view.clearAnimation()
+        if (view is ViewGroup) (0 until view.childCount).forEach { clearAnimations(view.getChildAt(it)) }
     }
 
     // Okná appky zoradené podľa typu ako na telefóne (aktivita → dialóg → vyskakovacie menu); poradie pridania

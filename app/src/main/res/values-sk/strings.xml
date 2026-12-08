@@ -27,7 +27,7 @@
     <string name="dates_fixed_successfully">Dátumy vytvorenia boli úspešne opravené</string>
     <string name="no_date_takens_found">Nenašli sa žiadne dátumy vytvorenia</string>
     <string name="share_resized">Zdieľať verziu so zmenenou veľkosťou</string>
-    <string name="switch_to_file_search">Hľadať v celej knižnici</string>
+    <string name="switch_to_file_search">Hľadať v knižnici</string>
     <string name="set_as_default_folder">Nastaviť ako predvolený priečinok</string>
     <string name="unset_as_default_folder">Odobrať predvolený priečinok</string>
     <string name="reorder_by_dragging">Zmeniť poradie priečinkov presunutím</string>
@@ -201,7 +201,7 @@
     <string name="alternative_media_access">Ako alternatívu môžeš povoliť prístup iba k fotkám a videám. Vtedy ale nebudeš môcť pracovať so skrytými súbormi.</string>
     <string name="media_only">Iba médiá</string>
     <string name="all_files">Všetky súbory</string>
-    <string name="search_all_files">Na karte Priečinky hľadať v celej knižnici (inak pole filtruje priečinky)</string>
+    <string name="search_all_files">Na karte Priečinky hľadať v knižnici (inak pole filtruje priečinky)</string>
     <string name="show_all_folders">Zobraziť tlačidlo na menu pre rýchle prepínanie zobrazovania obsahu všetkých priečinkov</string>
     <string name="thumbnails">Náhľady</string>
     <string name="fullscreen_media">Celoobrazovkový režim</string>

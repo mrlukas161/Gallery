@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.69 línia E1a: štyri karty dole (Fotky · Priečinky · Hľadať · Viac) -->
+<resources>
+    <!-- spodná lišta (Priečinky majú existujúci kľúč nav_folders) -->
+    <string name="e1a_tab_photos">Fotky</string>
+    <string name="e1a_tab_search">Hľadať</string>
+    <string name="e1a_tab_more">Viac</string>
+
+    <!-- nápoveda poľa v hornej lište -->
+    <string name="e1a_search_hint_library">Hľadať v knižnici</string>
+    <string name="e1a_search_hint_search_tab">Osoba, miesto, text alebo predmet</string>
+
+    <!-- Fotky: pás nad mriežkou a veta o strope -->
+    <string name="e1a_photos_memories_all">Všetky ›</string>
+    <string name="e1a_photos_memories_link">Všetky spomienky ›</string>
+    <string name="e1a_photos_cap">Najnovších %1$s fotiek a videí. Staršie nájdeš v Priečinkoch.</string>
+
+    <!-- Priečinky: riadok Zbierky (čipy Obľúbené, Dokumenty, Špeciálne fotky, Sféry, Kôš) -->
+    <string name="e1a_collections">Zbierky</string>
+    <string name="e1a_collections_spheres">Sféry</string>
+    <!-- čip s počtom položiek priečinka: názov · počet -->
+    <string name="e1a_collections_count">%1$s · %2$d</string>
+    <!-- popis čipu pre čítačku obrazovky: názov a počet položiek -->
+    <plurals name="e1a_collections_items">
+        <item quantity="one">%1$s, %2$d položka</item>
+        <item quantity="few">%1$s, %2$d položky</item>
+        <item quantity="many">%1$s, %2$d položky</item>
+        <item quantity="other">%1$s, %2$d položiek</item>
+    </plurals>
+
+    <!-- Viac: riadky -->
+    <string name="e1a_more_settings">Nastavenia</string>
+    <string name="e1a_more_settings_sub">Vzhľad, správanie appky a spracovanie knižnice</string>
+    <string name="e1a_more_processing">Spracovanie knižnice</string>
+    <string name="e1a_more_section_library">Knižnica</string>
+    <string name="e1a_more_processing_detail">Rozpis podľa úloh</string>
+    <string name="e1a_more_processing_detail_sub">Čo je hotové pri jednotlivých úlohách</string>
+    <string name="e1a_more_processing_stop">Zastaviť spracovanie</string>
+    <string name="e1a_more_processing_stop_sub">Zastaví všetko, čo práve beží</string>
+    <string name="e1a_more_processing_stop_confirm">Zastaviť spracovanie knižnice? Čo je už spracované, ostane uložené. Zvyšok sa spracuje pri ďalšom spustení.</string>
+    <!-- spoločný popis riadkov, ktoré len otvoria Nastavenia na danom riadku (A40) -->
+    <string name="e1a_more_opens_in_settings">Otvorí sa v Nastaveniach</string>
+    <string name="e1a_more_section_cleanup">Upratovanie</string>
+    <string name="e1a_more_section_connections">Prepojenia</string>
+    <string name="e1a_more_section_photography">Fotenie</string>
+    <string name="e1a_more_section_backups">Zálohy</string>
+    <string name="e1a_more_section_app">Aplikácia</string>
+    <string name="e1a_more_pc_camera_sub">Živý obraz z mobilu a fotenie z počítača</string>
+    <string name="e1a_more_pairing_sub">Párovanie a prepojené telefóny</string>
+    <string name="e1a_more_battery_sub">Otvorí systémové nastavenia batérie</string>
+    <string name="e1a_more_fossify_apps_sub">Iné aplikácie od tých istých autorov</string>
+    <string name="e1a_more_sphere">Sféra</string>
+    <string name="e1a_more_sphere_sub">Nasnímaj guľovú fotku (360°)</string>
+    <string name="e1a_more_about">O aplikácii</string>
+    <string name="e1a_more_about_sub">Verzia, licencie a časté otázky</string>
+    <string name="e1a_more_whats_new">Čo je nové</string>
+    <string name="e1a_more_whats_new_sub">Zmeny v posledných verziách appky</string>
+
+    <!-- mazanie jedného priečinka do Koša (pri mazaní natrvalo ostáva deleting_folder) -->
+    <string name="e1a_deleting_folder_to_bin">Fotky a videá z priečinka „%s“ sa presúvajú do Koša</string>
+
+    <!-- jednorazový pás po aktualizácii -->
+    <string name="e1a_tabs_notice">Domov a Preskúmať sme rozdelili do kariet dole. Čo kde nájdeš, ukáže Čo je nové.</string>
+    <string name="e1a_tabs_notice_ok">Rozumiem</string>
+    <string name="e1a_tabs_notice_whats_new">Čo je nové</string>
+</resources>

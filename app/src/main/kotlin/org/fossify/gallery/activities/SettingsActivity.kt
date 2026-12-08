@@ -12,6 +12,8 @@ import org.fossify.commons.dialogs.*
 import org.fossify.commons.extensions.*
 import org.fossify.commons.helpers.*
 import org.fossify.commons.models.RadioItem
+import org.fossify.gallery.activities.main.MainTab
+import org.fossify.gallery.activities.main.titleRes
 import org.fossify.gallery.BuildConfig
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.ActivitySettingsBinding
@@ -40,7 +42,16 @@ class SettingsActivity : SimpleActivity() {
         private const val PICK_IMPORT_SOURCE_INTENT = 1
         private const val SELECT_EXPORT_FAVORITES_FILE_INTENT = 2
         private const val SELECT_IMPORT_FAVORITES_FILE_INTENT = 3
+
+        // riadok, na ktorý ukazuje karta Viac, ostane krátko zvýraznený (ms)
+        private const val FOCUS_HIGHLIGHT_MS = 1200L
+
+        // riadok sa posunie na tretinu výšky – pod ním ostane vidno aj susedné riadky (Importovať pod Exportovať)
+        private const val FOCUS_FROM_TOP_PARTS = 3
     }
+
+    // Destinations.EXTRA_FOCUS_ROW z karty Viac: použije sa raz (pri otočení obrazovky sa posun neopakuje)
+    private var pendingFocusRow: String? = null
 
     private var mRecycleBinContentSize = 0L
     private val binding by viewBinding(ActivitySettingsBinding::inflate)
@@ -68,14 +79,47 @@ class SettingsActivity : SimpleActivity() {
         setupMaterialScrollListener(binding.settingsNestedScrollview, binding.settingsAppbar)
         // jediný poslucháč na celý život obrazovky (setupSettingItems beží pri každom onResume)
         setupSettingsSearch()
+        if (savedInstanceState == null) {
+            pendingFocusRow = intent.getStringExtra(Destinations.EXTRA_FOCUS_ROW)
+        }
     }
 
     override fun onResume() {
         super.onResume()
         setupTopAppBar(binding.settingsAppbar, NavigationIcon.Arrow)
         setupSettingItems()
+        focusRequestedRow()
         binding.settingsIndexOverviewSummary.removeCallbacks(overviewPoll)
         binding.settingsIndexOverviewSummary.postDelayed(overviewPoll, 1500)
+    }
+
+    /**
+     * Karta Viac otvorí Nastavenia na riadku (`Destinations.EXTRA_FOCUS_ROW` = meno id riadku): riadok v zbalených
+     * „Pokročilých nástrojoch" ich najprv rozbalí, potom sa obsah posunie tak, aby bol riadok vidno, a riadok sa
+     * krátko zvýrazní. Neznáme id alebo skrytý riadok = Nastavenia ostanú navrchu ako vždy.
+     */
+    private fun focusRequestedRow() {
+        val rowName = pendingFocusRow ?: return
+        pendingFocusRow = null
+        val id = resources.getIdentifier(rowName, "id", packageName)
+        val row = if (id == 0) null else binding.settingsHolder.findViewById<View>(id)
+        if (row == null) return
+        if (row in advancedHolders() && row.visibility != View.VISIBLE) {
+            binding.settingsAdvToggleHolder.performClick()
+        }
+        if (row.visibility != View.VISIBLE) return
+        val scroll = binding.settingsNestedScrollview
+        scroll.post {
+            var top = 0
+            var view: View? = row
+            while (view != null && view !== scroll) {
+                top += view.top
+                view = view.parent as? View
+            }
+            scroll.scrollTo(0, maxOf(0, top - scroll.height / FOCUS_FROM_TOP_PARTS))
+            row.isPressed = true
+            row.postDelayed({ row.isPressed = false }, FOCUS_HIGHLIGHT_MS)
+        }
     }
 
     override fun onPause() {
@@ -1394,21 +1438,18 @@ class SettingsActivity : SimpleActivity() {
         }
     }
 
-    // Ktorá zo štyroch stránok sa otvorí po spustení appky (predvolene Priečinky = ako doteraz).
+    // Ktorá zo štyroch kariet sa otvorí po spustení appky (predvolene Priečinky = ako doteraz). Úvodnú kartu
+    // číta spoločná funkcia MainTab.readStartTab (tá istá ako v MainActivity), zápis ukladá aj starú start_page.
     private fun setupStartPage() {
         updateStartPageSummary()
         binding.settingsStartPageHolder.setOnClickListener {
-            val prefs = getSharedPreferences("galeria_faces", android.content.Context.MODE_PRIVATE)
-            val cur = prefs.getInt("start_page", 1).coerceIn(0, 3)
-            // Fossify vzor namiesto surového AlertDialog.Builder — dialóg sa prefarbí podľa témy
-            val items = arrayListOf(
-                RadioItem(0, getString(R.string.nav_home)),
-                RadioItem(1, getString(R.string.nav_folders)),
-                RadioItem(2, getString(R.string.nav_recent)),
-                RadioItem(3, getString(R.string.nav_explore)),
-            )
-            RadioGroupDialog(this, items, cur, R.string.start_page_title) {
-                prefs.edit().putInt("start_page", it as Int).apply()
+            val prefs = getSharedPreferences(MainTab.PREFS, android.content.Context.MODE_PRIVATE)
+            val cur = MainTab.readStartTab(prefs)
+            // Fossify vzor namiesto surového AlertDialog.Builder — dialóg sa prefarbí podľa témy;
+            // voľby majú tie isté texty ako spodná lišta
+            val items = ArrayList(MainTab.entries.map { RadioItem(it.ordinal, getString(it.titleRes), it) })
+            RadioGroupDialog(this, items, cur.ordinal, R.string.start_page_title) {
+                MainTab.writeStartTab(prefs, it as MainTab)
                 updateStartPageSummary()
             }
         }
@@ -1416,16 +1457,8 @@ class SettingsActivity : SimpleActivity() {
 
     private fun updateStartPageSummary() {
         if (isDestroyed) return
-        val cur = getSharedPreferences("galeria_faces", android.content.Context.MODE_PRIVATE)
-            .getInt("start_page", 1)
-        binding.settingsStartPageSummary.text = getString(
-            when (cur) {
-                0 -> R.string.nav_home
-                2 -> R.string.nav_recent
-                3 -> R.string.nav_explore
-                else -> R.string.nav_folders
-            }
-        )
+        val tab = MainTab.readStartTab(getSharedPreferences(MainTab.PREFS, android.content.Context.MODE_PRIVATE))
+        binding.settingsStartPageSummary.text = getString(tab.titleRes)
     }
 
     private fun setupIndexOverview() {
@@ -1682,26 +1715,9 @@ class SettingsActivity : SimpleActivity() {
     // a Server pre PC je pomalý — krátka pomoc s cestou do nastavení batérie (bez povolenia
     // REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: detail appky, náhradne zoznam optimalizácie batérie)
     private fun setupPcServerBattery() {
-        val pm = getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
-        val restricted = pm != null && !pm.isIgnoringBatteryOptimizations(packageName)
-        binding.settingsPcServerBatteryHolder.beVisibleIf(restricted)
+        // podmienka aj akcia sú spoločné s kartou Viac (helpers/BatterySettings.kt)
+        binding.settingsPcServerBatteryHolder.beVisibleIf(isBatteryRestricted())
         binding.settingsPcServerBatteryHolder.setOnClickListener { openBatterySettings() }
-    }
-
-    private fun openBatterySettings() {
-        val details = Intent(
-            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            android.net.Uri.fromParts("package", packageName, null),
-        )
-        val list = Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-        for (intent in listOf(details, list)) {
-            try {
-                startActivity(intent)
-                return
-            } catch (ignored: android.content.ActivityNotFoundException) {
-            }
-        }
-        toast(org.fossify.commons.R.string.system_service_disabled, android.widget.Toast.LENGTH_LONG)
     }
 
     // Rodinné prepojenie (F2): párovanie a prepojené telefóny na samostatnej obrazovke

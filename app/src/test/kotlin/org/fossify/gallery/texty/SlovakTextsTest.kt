@@ -183,8 +183,11 @@ class SlovakTextsTest {
             "loading" to "Načítavam…",
             "search" to "Hľadať",
             "search_folders" to "Hľadať priečinky",
-            "switch_to_file_search" to "Hľadať v celej knižnici",
-            "search_all_files" to "Na karte Priečinky hľadať v celej knižnici (inak pole filtruje priečinky)",
+            "switch_to_file_search" to "Hľadať v knižnici",
+            "search_all_files" to "Na karte Priečinky hľadať v knižnici (inak pole filtruje priečinky)",
+            // A43: nápoveda poľa v hornej lište
+            "e1a_search_hint_library" to "Hľadať v knižnici",
+            "e1a_search_hint_search_tab" to "Osoba, miesto, text alebo predmet",
             "map_title" to "Miesta",
             "map_action" to "Zobraziť na mape",
             "e2a_filter_docs" to "Druh dokumentu",

@@ -55,17 +55,12 @@
     <item
         android:id="@+id/set_as_default_folder"
         android:showAsAction="never"
-        android:title="@string/set_as_default_folder"
+        android:title="@string/unset_as_default_folder"
         app:showAsAction="never" />
     <item
         android:id="@+id/create_new_folder"
         android:showAsAction="never"
         android:title="@string/create_new_folder"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/open_recycle_bin"
-        android:showAsAction="never"
-        android:title="@string/open_the_recycle_bin"
         app:showAsAction="never" />
     <item
         android:id="@+id/column_count"
@@ -81,10 +76,5 @@
         android:id="@+id/about"
         android:icon="@drawable/ic_info_vector"
         android:title="@string/about"
-        app:showAsAction="ifRoom" />
-    <item
-        android:id="@+id/more_apps_from_us"
-        android:icon="@drawable/ic_google_play_vector"
-        android:title="@string/more_fossify_apps"
         app:showAsAction="ifRoom" />
 </menu>

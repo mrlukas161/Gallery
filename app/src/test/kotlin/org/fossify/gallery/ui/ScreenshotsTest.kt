@@ -20,16 +20,21 @@ import org.fossify.gallery.activities.PeopleActivity
 import org.fossify.gallery.activities.SearchActivity
 import org.fossify.gallery.activities.SettingsActivity
 import org.fossify.gallery.activities.ViewPagerActivity
+import org.fossify.gallery.activities.main.MainScreenState
 import org.fossify.gallery.dialogs.DeleteConfirmation
 import org.fossify.gallery.family.PairingActivity
 import org.fossify.gallery.helpers.DIRECTORY
 import org.fossify.gallery.helpers.DeletePolicy
+import org.fossify.gallery.helpers.Destinations
 import org.fossify.gallery.helpers.PATH
 import org.fossify.gallery.pccamera.PcCameraActivity
+import org.fossify.gallery.safety.TestCopy
+import org.fossify.gallery.services.IndexingService
 import org.fossify.gallery.sphere.SphereCaptureActivity
 import org.fossify.gallery.sphere.SphereViewerActivity
 import org.junit.After
 import org.junit.Assert.fail
+import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -46,6 +51,8 @@ import org.robolectric.annotation.GraphicsMode
 // Beží len s -Pui -Psnimky; výstup app/build/snimky/<nn>-<obrazovka>-<svetla|tmava>.png.
 // Displej približne Xiaomi 15 (411 × 915 dp, xxhdpi), slovenčina ako na Lukášovom telefóne (texty z commons sú
 // inak anglické), svetlá aj tmavá téma systému (appka má dynamické farby).
+// Okno „Skúšobná kópia" je označené ako videné (vlastná snímka 00-skusobna-kopia), hlavná obrazovka má naplnenú
+// knižnicu (LibraryFixtures: fotky v štyroch priečinkoch, video a spomienka „Pred rokom").
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "sk-rSK-w411dp-h915dp-xxhdpi")
@@ -63,30 +70,62 @@ class ScreenshotsTest(private val theme: String) {
         RuntimeEnvironment.setQualifiers(if (theme == DARK) "+night" else "+notnight")
         app = ApplicationProvider.getApplicationContext()
         SmokeEnv.setUp(app)
+        app.getSharedPreferences(TEST_COPY_PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(TEST_COPY_NOTICE_SHOWN, true).commit()
         fixtures = SmokeFixtures(tmp.root)
     }
 
     @After
-    fun tearDown() = SmokeEnv.tearDown()
+    fun tearDown() {
+        IndexingService.liveProgress = ""
+        SmokeEnv.tearDown()
+    }
+
+    // okno „Skúšobná kópia" pri prvom spustení (len v skúšobnej kópii; ostatné snímky ho majú za sebou)
+    @Test
+    fun skusobnaKopia() {
+        assumeFalse("okno je len v skúšobnej kópii", TestCopy.isLive(app.packageName))
+        app.getSharedPreferences(TEST_COPY_PREFS, Context.MODE_PRIVATE).edit().clear().commit()
+        shoot(Intent(app, MainActivity::class.java)) { save(it, "00-skusobna-kopia") }
+    }
 
     @Test
-    fun hlavnaObrazovka() = shoot(Intent(app, MainActivity::class.java)) { activity ->
-        val pages = listOf(
-            R.id.nav_home to "01-hlavna-domov",
-            R.id.nav_folders to "02-hlavna-priecinky",
-            R.id.nav_recent to "03-hlavna-posledne",
-            R.id.nav_explore to "04-hlavna-preskumat",
-        )
-        for ((id, name) in pages) {
-            activity.findViewById<View>(id).performClick()
+    fun hlavnaObrazovka() {
+        LibraryFixtures().install()
+        shoot(Intent(app, MainActivity::class.java)) { activity ->
+            settleLibrary()
+            // Priečinky sa fotia až PO ponuke ⋮ (05): pri prvom zobrazení má dlaždica čierny náhľad, po ponuke nie
+            page(activity, R.id.nav_photos, "01-hlavna-fotky")
+            menu(activity, R.id.nav_folders, "05-hlavna-menu-priecinky")
+            page(activity, R.id.nav_folders, "02-hlavna-priecinky")
+            page(activity, R.id.nav_search, "03-hlavna-hladat")
+            page(activity, R.id.nav_more, "04-hlavna-viac-1-vrch")
+            val more = activity.findViewById<NestedScrollView>(R.id.page_more)
+            more.fullScroll(View.FOCUS_DOWN)
             settle()
-            save(activity, name)
+            save(activity, "04-hlavna-viac-2-koniec")
+            menu(activity, R.id.nav_photos, "05-hlavna-menu-fotky")
         }
-        activity.findViewById<View>(R.id.nav_folders).performClick()
-        settle()
-        activity.findViewById<MySearchMenu>(R.id.main_menu).requireToolbar().showOverflowMenu()
-        settle()
-        save(activity, "05-hlavna-menu")
+    }
+
+    // A42: popisy lišty pri mierke písma 1,3 a bodka na „Viac" počas spracovania
+    @Test
+    fun listaPismo13() {
+        RuntimeEnvironment.setFontScale(FONT_SCALE_LARGE)
+        IndexingService.liveProgress = RUNNING
+        shoot(Intent(app, MainActivity::class.java)) { activity ->
+            activity.findViewById<View>(R.id.nav_more).performClick()
+            SmokeEnv.settle(minFakeMs = 2 * MainScreenState.HOME_STATUS_TICK)
+            save(activity, "22-lista-pismo-1-3")
+        }
+    }
+
+    // bod 6 zadania e1a-3: Nastavenia otvorené z Viac posunuté na riadok (Server pre PC, Exportovať nastavenia)
+    @Test
+    fun nastaveniaNaRiadku() {
+        for ((row, name) in FOCUS_ROWS) {
+            shoot(Destinations.App.settingsAt(app, row)) { save(it, name) }
+        }
     }
 
     @Test
@@ -145,7 +184,10 @@ class ScreenshotsTest(private val theme: String) {
     @Test
     fun priecinokAPrehliadac() {
         val folder = Intent(app, MediaActivity::class.java).putExtra(DIRECTORY, fixtures.dir.absolutePath)
-        shoot(folder) { save(it, "18-priecinok") }
+        shoot(folder) {
+            settleLibrary()
+            save(it, "18-priecinok")
+        }
         val viewer = Intent(app, ViewPagerActivity::class.java).putExtra(PATH, fixtures.photo.absolutePath)
         shoot(viewer) { activity ->
             save(activity, "19-prehliadac")
@@ -162,6 +204,23 @@ class ScreenshotsTest(private val theme: String) {
 
     private fun save(activity: Activity, name: String) = ScreenCapture.save(activity, "$name-$theme")
 
+    private fun page(activity: Activity, tab: Int, name: String) {
+        activity.findViewById<View>(tab).performClick()
+        settleLibrary()
+        save(activity, name)
+    }
+
+    private fun menu(activity: Activity, tab: Int, name: String) {
+        activity.findViewById<View>(tab).performClick()
+        settle()
+        val toolbar = activity.findViewById<MySearchMenu>(R.id.main_menu).requireToolbar()
+        toolbar.showOverflowMenu()
+        settle()
+        save(activity, name)
+        toolbar.hideOverflowMenu()
+        settle()
+    }
+
     private fun shoot(intent: Intent, block: (Activity) -> Unit) {
         ActivityScenario.launch<Activity>(intent).use { scenario ->
             settle()
@@ -174,6 +233,11 @@ class ScreenshotsTest(private val theme: String) {
     // Nechá dobehnúť načítanie na pozadí (Glide, ensureBackgroundThread) a animácie (hodiny hlavného vlákna).
     private fun settle() {
         SmokeEnv.settle(minFakeMs = SETTLE_MIN_FAKE_MS)
+    }
+
+    // mriežky s miniatúrami z naplnenej knižnice: prvé načítanie priečinkov trvá dlhšie ako bežné čakanie
+    private fun settleLibrary() {
+        SmokeEnv.settle(minFakeMs = SETTLE_MIN_FAKE_MS, timeoutMs = LIBRARY_TIMEOUT_MS)
     }
 
     // poloha pohľadu v obsahu rolovacieho pohľadu (súčet top cez rodičov)
@@ -191,10 +255,19 @@ class ScreenshotsTest(private val theme: String) {
         private const val LIGHT = "svetla"
         private const val DARK = "tmava"
         private const val SETTLE_MIN_FAKE_MS = 900L
+        private const val LIBRARY_TIMEOUT_MS = 15_000L
         private const val SETTINGS_SECTION_SHOTS = 3
         private const val PAGE_PERCENT = 90
         private const val PERCENT = 100
         private const val BYTES_PER_KB = 1024
+        private const val FONT_SCALE_LARGE = 1.3f
+        private const val RUNNING = "Tváre 12 / 48"
+        private const val TEST_COPY_PREFS = "galeria_test_copy"
+        private const val TEST_COPY_NOTICE_SHOWN = "notice_shown"
+        private val FOCUS_ROWS = listOf(
+            "settings_pc_server_holder" to "21-nastavenia-na-riadku-server",
+            "settings_export_holder" to "21-nastavenia-na-riadku-export",
+        )
 
         @JvmStatic
         @Parameters(name = "{0}")

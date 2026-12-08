@@ -5,8 +5,10 @@ import android.content.Intent
 import android.provider.MediaStore
 import org.fossify.commons.helpers.FAVORITES
 import org.fossify.gallery.activities.CompareListActivity
+import org.fossify.gallery.activities.main.MainTab
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.DIRECTORY
+import org.fossify.gallery.helpers.Destinations
 import org.fossify.gallery.helpers.GET_ANY_INTENT
 import org.fossify.gallery.helpers.GET_IMAGE_INTENT
 import org.fossify.gallery.helpers.GET_VIDEO_INTENT
@@ -20,6 +22,10 @@ import org.fossify.gallery.ui.NavigationMap.Trigger.CallSite
  * Mapa vstupov hlavnej obrazovky, ktoré otvárajú inú obrazovku: vstup → očakávaná aktivita a kľúčové extras.
  * Riadky = audit 0.69 `audit-1-mapa.md` tab. 1 (stĺpec [Row.audit] = číslo riadku) a vstup X23.
  *
+ * Od E1a krok 1 sú riadky na štyroch kartách (Fotky, Priečinky, Hľadať, Viac); riadky, ktoré podľa dodatku e1a-1
+ * zanikli (r. 24, 31, 35, 52, 53), nahrádza iný vstup – poznámka pri ňom. Od kroku 2 vedú Kôš (r. 16), Dokumenty
+ * (r. 28, 50), Obľúbené (r. 32) a Špeciálne fotky (r. 51) z čipov riadku Zbierky na Priečinkoch a pribudol čip Sféry.
+ *
  * Stráži, že sa pri prestavbe navigácie nič nestratí: dymový test `NavigationMapTest.everyEntry_startsExpectedActivity`
  * ťukne na každý vstup a overí spustenú aktivitu (dynamické riadky [Trigger.Handler] volá cez obsluhu), statický test
  * `conventions.NavigationMapStaticTest` (beží vždy) overí, že id vstupu existuje a kód ho obsluhuje, a pri
@@ -30,29 +36,30 @@ import org.fossify.gallery.ui.NavigationMap.Trigger.CallSite
  */
 object NavigationMap {
 
-    /** Kde je vstup dnes (pre čitateľa tabuľky a výpis testu). */
+    /** Kde je vstup (pre čitateľa tabuľky a výpis testu). */
     enum class Place(val title: String) {
         TOOLBAR("horná lišta / ⋮"),
-        HOME("Domov"),
+        PHOTOS("Fotky"),
         FOLDERS("Priečinky"),
-        RECENT("Posledné"),
-        EXPLORE("Preskúmať"),
+        SEARCH("Hľadať"),
+        MORE("Viac"),
         MEDIA("priečinok v režime „Zobraziť všetko“ (MediaActivity)"),
     }
 
     sealed interface Trigger {
-        /** Obrazovka, na ktorej je vstup ([MAIN] = MainActivity, [MEDIA_SHOW_ALL] = MediaActivity so `showAll`). */
+        /** Obrazovka (a súbor s obsluhou), na ktorej je vstup ([Screen.MAIN] = MainActivity). */
         val screen: Screen get() = Screen.MAIN
 
         /** Položka menu v hornej lište (id z `res/menu/menu_main.xml`) cez `performIdentifierAction`. */
         data class Menu(val id: String) : Trigger
 
-        /** Ťuk (`performClick`) na pohľad s týmto id. */
-        data class Click(val id: String) : Trigger
+        /** Ťuk (`performClick`) na pohľad s týmto id; obsluha je v súbore [screen] (napr. karta). */
+        data class Click(val id: String, override val screen: Screen = Screen.MAIN) : Trigger
 
         /**
          * Dynamický vstup (riadok zoznamu, dlaždica mriežky), ktorý v Robolectricu bez fotiek v MediaStore nevznikne:
-         * test zavolá obsluhu [method] MainActivity s argumentom z [arg] – tú istú, ktorú volá poslucháč riadku.
+         * test zavolá obsluhu [method] MainActivity (pri [screen] s kartou obsluhu tej karty) s argumentom z [arg] –
+         * tú istú, ktorú volá poslucháč riadku.
          * Že ťuk na riadok naozaj vedie do [method], dymový test neoverí – stráži to statický test cez [callSites]:
          * aspoň jedno miesto musí obsahovať volanie `method(` (poslucháč riadku), ďalšie môžu strážiť, odkiaľ sa
          * riadok berie (napr. virtuálne priečinky Obľúbené a Kôš pridané do mriežky).
@@ -60,6 +67,7 @@ object NavigationMap {
         data class Handler(
             val method: String,
             val callSites: List<CallSite>,
+            override val screen: Screen = Screen.MAIN,
             val arg: (SmokeFixtures) -> String,
         ) : Trigger
 
@@ -71,13 +79,32 @@ object NavigationMap {
             override val screen: Screen get() = Screen.MEDIA_SHOW_ALL
         }
 
+        /**
+         * Pole hľadania v hornej lište na karte [tab] pri nastavení „Hľadať vo všetkých súboroch“
+         * ([searchAllFilesByDefault]): ťuk na pole; pri [typedText] sa do poľa napíše text a ťukne sa na odkaz pod
+         * ním (`directories_switch_searching`). Dymový test overí aj to, že sa karta neprepla.
+         */
+        data class SearchField(
+            val tab: MainTab,
+            val searchAllFilesByDefault: Boolean,
+            val typedText: String? = null,
+        ) : Trigger
+
         /** V Robolectricu sa vstup nedá vyvolať ([why]); stráži ho len statický test: [needles] v súbore [file]. */
         data class Static(val why: String, val file: String, val needles: List<String>) : Trigger
     }
 
-    enum class Screen(val handlerFile: String) {
+    /** Súbor s obsluhou vstupu; [tab] = obsluha je v objekte karty (`MainActivity.mPages`), nie v aktivite. */
+    enum class Screen(val handlerFile: String, val tab: MainTab? = null) {
         MAIN("activities/MainActivity.kt"),
         MEDIA_SHOW_ALL("activities/MediaActivity.kt"),
+        PHOTOS_TAB("activities/main/PhotosTab.kt", MainTab.PHOTOS),
+        MEMORY_STRIP("activities/main/MemoryStrip.kt", MainTab.PHOTOS),
+        SEARCH_TAB("activities/main/SearchTab.kt", MainTab.SEARCH),
+        MORE_TAB("activities/main/MoreTab.kt", MainTab.MORE),
+
+        /** riadok Zbierky na Priečinkoch (čipy) */
+        COLLECTIONS_ROW("activities/main/CollectionsRow.kt"),
     }
 
     /**
@@ -102,6 +129,8 @@ object NavigationMap {
         val trigger: Trigger,
         val target: Target,
         val note: String = "",
+        /** Dáta appky pred spustením obrazovky (napr. priečinok, ktorý má načítanie Priečinkov nájsť). */
+        val prepare: (Context, SmokeFixtures) -> Unit = { _, _ -> },
     )
 
     private const val APP = "org.fossify.gallery"
@@ -123,9 +152,28 @@ object NavigationMap {
         forResult = true,
     )
 
+    private val searchScreen = screen("SearchActivity")
+
+    // pole v hornej lište (OD-3, A38): Fotky, Hľadať a Viac vždy Hľadanie; Priečinky podľa nastavenia
+    private val searchField = listOf(
+        Row("r. 1", Place.TOOLBAR, "Pole hľadania na Fotkách", Trigger.SearchField(MainTab.PHOTOS, true),
+            searchScreen, note = "kartu neprepne"),
+        Row("r. 1", Place.TOOLBAR, "Pole hľadania na Hľadať", Trigger.SearchField(MainTab.SEARCH, true),
+            searchScreen, note = "kartu neprepne"),
+        Row("r. 1", Place.TOOLBAR, "Pole hľadania vo Viac", Trigger.SearchField(MainTab.MORE, true),
+            searchScreen, note = "kartu neprepne"),
+        Row("r. 1", Place.TOOLBAR, "Pole hľadania na Priečinkoch (hľadať vo všetkých súboroch)",
+            Trigger.SearchField(MainTab.FOLDERS, true), searchScreen,
+            note = "pri vypnutom nastavení pole filtruje priečinky – r. 2"),
+        Row("r. 2", Place.TOOLBAR, "Odkaz pod filtrom priečinkov (nastavenie vypnuté, napísaný text)",
+            Trigger.SearchField(MainTab.FOLDERS, false, typedText = "pes"), searchScreen,
+            note = "pri výbere pre inú appku je odkaz skrytý (MainScreenSmokeTest)"),
+    )
+
     private val toolbar = listOf(
         Row("r. 3", Place.TOOLBAR, "Otvoriť fotoaparát", Trigger.Menu("open_camera"),
-            Target(action = MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)),
+            Target(action = MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
+            note = "ikona na Fotkách a Priečinkoch; nahrádza aj dlaždicu Fotoaparát (r. 31)"),
         Row("r. 4", Place.TOOLBAR, "Zobraziť obsah všetkých priečinkov", Trigger.Menu("show_all"),
             Target(
                 activity = "$APP.activities.MediaActivity",
@@ -134,60 +182,71 @@ object NavigationMap {
                 state = "config.showAll = true (trvalý režim, OD-5)" to { c: Context -> c.config.showAll },
             ),
             note = "MainActivity sa zavrie (finish); späť vedie X23"),
-        Row("r. 10", Place.TOOLBAR, "Guľová fotka 360° (Sféra)", Trigger.Menu("sphere_capture"),
-            Target(activity = "$APP.sphere.SphereCaptureActivity", onlyListedExtras = true)),
-        Row("r. 16", Place.TOOLBAR, "Otvoriť Kôš", Trigger.Menu("open_recycle_bin"),
-            screen("MediaActivity", DIRECTORY to RECYCLE_BIN),
-            note = "viditeľné len pri zapnutom Koši, ktorý nie je pripnutý v mriežke"),
-        Row("r. 17", Place.TOOLBAR, "Nastavenia", Trigger.Menu("settings"), screen("SettingsActivity")),
-        Row("r. 18", Place.TOOLBAR, "O aplikácii", Trigger.Menu("about"),
-            Target(activity = "org.fossify.commons.activities.AboutActivity")),
-        Row("r. 19", Place.TOOLBAR, "Ďalšie aplikácie Fossify", Trigger.Menu("more_apps_from_us"),
-            Target(action = Intent.ACTION_VIEW),
-            note = "vo variante foss skrytá (hide_google_relations), obsluha ostáva"),
+        Row("r. 10", Place.TOOLBAR, "⋮ Guľová fotka 360° (Sféra) – núdzový režim", Trigger.Menu("sphere_capture"),
+            Target(activity = "$APP.sphere.SphereCaptureActivity", onlyListedExtras = true),
+            note = "v ⋮ len v núdzovom režime (A35), inak riadok Sféra vo Viac"),
+        Row("r. 17", Place.TOOLBAR, "⋮ Nastavenia – núdzový režim", Trigger.Menu("settings"),
+            screen("SettingsActivity"), note = "v ⋮ len v núdzovom režime (A35), inak prvý riadok Viac"),
+        Row("r. 18", Place.TOOLBAR, "⋮ O aplikácii – núdzový režim", Trigger.Menu("about"),
+            Target(activity = "org.fossify.commons.activities.AboutActivity"),
+            note = "v ⋮ len v núdzovom režime (A35), inak riadok vo Viac"),
     )
 
-    private val home = listOf(
-        Row("r. 24", Place.HOME, "Hľadať osobu, text, miesto alebo predmet…", Trigger.Click("home_search"),
-            screen("SearchActivity")),
-        Row("r. 25", Place.HOME, "Na upratanie (s indexom podobných)",
-            Trigger.Static(
-                why = "poslucháč sa nastaví až po výpočte HomeStats a v Robolectricu nie je pHash index",
-                file = Screen.MAIN.handlerFile,
-                needles = listOf("stats.hasPhashIndex", "Destinations.similar(this, stats.preferredTab)"),
-            ),
-            Target(activity = "$APP.activities.CompareListActivity"),
-            note = "s extra CompareListActivity.EXTRA_TAB = záložka s najviac skupinami (preferredTab); " +
-                "bez indexu spustí spracovanie – FunctionMap"),
-        Row("r. 26", Place.HOME, "Karta Spomienka (len pri nájdenej spomienke)",
-            Trigger.Static(
-                why = "karta sa ukáže len keď Memories.build niečo nájde – v Robolectricu nie sú fotky v MediaStore",
-                file = Screen.MAIN.handlerFile,
-                needles = listOf("page.homeMemories.setOnClickListener", "startActivity(Destinations.memories(this))"),
-            ),
-            screen("MemoriesActivity")),
-        Row("r. 27", Place.HOME, "Dlaždica Ľudia", Trigger.Click("home_tile_people"), screen("PeopleActivity")),
-        Row("r. 28", Place.HOME, "Dlaždica Dokumenty", Trigger.Click("home_tile_docs"), screen("DocsActivity")),
-        Row("r. 29", Place.HOME, "Dlaždica Miesta", Trigger.Click("home_tile_places"), screen("MapActivity")),
-        Row("r. 30", Place.HOME, "Dlaždica Spomienky (vždy, aj bez spomienok)", Trigger.Click("home_tile_memories"),
-            screen("MemoriesActivity")),
-        Row("r. 31", Place.HOME, "Dlaždica Fotoaparát", Trigger.Click("home_tile_camera"),
-            Target(action = MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)),
-        Row("r. 32", Place.HOME, "Dlaždica Obľúbené", Trigger.Click("home_tile_favorites"), folder(FAVORITES),
-            note = "itemClicked(FAVORITES): kontrola zámku a výsledok výberu – Destinations ho nenahrádza"),
-        Row("r. 35", Place.HOME, "Riadok priečinka v zozname Domova",
+    private val photos = listOf(
+        Row("r. 26", Place.PHOTOS, "Karta Spomienka v páse nad mriežkou (len pri nájdenej spomienke)",
+            Trigger.Click("photos_memory_card", Screen.MEMORY_STRIP), screen("MemoriesActivity"),
+            note = "karta je vidieť len keď Memories.build niečo nájde; poslucháč sa nastaví vždy v bind()"),
+        Row("r. 47", Place.PHOTOS, "„Všetky ›“ v riadku karty Spomienka",
+            Trigger.Click("photos_memories_all", Screen.MEMORY_STRIP), screen("MemoriesActivity"),
+            note = "nahrádza kartu Spomienky z Preskúmať"),
+        Row("r. 30", Place.PHOTOS, "Odkaz „Všetky spomienky ›“ (bez spomienky)",
+            Trigger.Click("photos_memories_link", Screen.MEMORY_STRIP), screen("MemoriesActivity"),
+            note = "nahrádza dlaždicu Spomienky z Domova"),
+        Row("r. 43", Place.PHOTOS, "Ťuk na fotku vo Fotkách",
             Trigger.Handler(
-                "itemClicked",
-                listOf(CallSite("refreshHomeFolders", listOf("item.setOnClickListener { itemClicked(dir.path) }"))),
-            ) { it.dir.absolutePath },
-            folder(FIXTURE_DIR),
-            note = "riadky sú dynamické (home_folders_list), poslucháč volá itemClicked(dir.path)"),
+                "openRecentPhoto",
+                listOf(
+                    CallSite("showPhotos", listOf("onClick = { path -> openRecentPhoto(path) }")),
+                    CallSite("openRecentPhoto", listOf("PathTransfer.forViewer = state.recentPaths")),
+                ),
+                Screen.PHOTOS_TAB,
+            ) { it.photo.absolutePath },
+            Target(
+                activity = "$APP.activities.ViewPagerActivity",
+                extras = mapOf(PATH to FIXTURE_PHOTO, SKIP_AUTHENTICATION to true, SHOW_ALL to false),
+                onlyListedExtras = true,
+            ),
+            note = "listovanie ostane v zozname Fotky (PathTransfer.forViewer)"),
     )
 
     // ťuk na dlaždicu mriežky Priečinkov: DirectoryAdapter v setupAdapter → itemClicked(path)
     private val gridTap = CallSite("setupAdapter", listOf("DirectoryAdapter(", "itemClicked(path)"))
 
-    private val pages = listOf(
+    // riadok Zbierky (E1a krok 2, A25): čipy nad mriežkou Priečinkov
+    private val collections = listOf(
+        Row("r. 32", Place.FOLDERS, "Čip Obľúbené (keď Obľúbené nie sú v mriežke)",
+            Trigger.Click("collections_favorites", Screen.COLLECTIONS_ROW), folder(FAVORITES),
+            note = "itemClicked(FAVORITES) cez MainActivity (A36): kontrola zámku a výsledok výberu; " +
+                "pri 0 obľúbených je vidno"),
+        Row("r. 28", Place.FOLDERS, "Čip Dokumenty (bývalá dlaždica Domova)",
+            Trigger.Click("collections_docs", Screen.COLLECTIONS_ROW), screen("DocsActivity"), note = "vždy"),
+        Row("r. 50", Place.FOLDERS, "Čip Dokumenty (bývalá karta Preskúmať)",
+            Trigger.Click("collections_docs", Screen.COLLECTIONS_ROW), screen("DocsActivity"),
+            note = "bez čísla (počet ide mimo Visibility, A16)"),
+        Row("r. 51", Place.FOLDERS, "Čip Špeciálne fotky",
+            Trigger.Click("collections_special", Screen.COLLECTIONS_ROW), screen("SpecialActivity"),
+            note = "vždy; bez čísla (A31)"),
+        Row("A25", Place.FOLDERS, "Čip Sféry (skratka na priečinok Pictures/Sfera)",
+            Trigger.Click("collections_spheres", Screen.COLLECTIONS_ROW), folder(FIXTURE_SPHERE_DIR),
+            note = "len keď je priečinok v zozname Priečinkov a nie je zamknutý; priečinok v mriežke ostáva",
+            prepare = { context, fixtures -> CollectionsFixtures.sphereFolder(context, fixtures.sphere) }),
+        Row("r. 16", Place.FOLDERS, "Čip Kôš (keď Kôš nie je v mriežke)",
+            Trigger.Click("collections_recycle_bin", Screen.COLLECTIONS_ROW),
+            screen("MediaActivity", DIRECTORY to RECYCLE_BIN),
+            note = "openRecycleBin; len pri zapnutom Koši, aj pri prázdnom; z ⋮ zmizol"),
+    )
+
+    private val folders = listOf(
         Row("r. 37", Place.FOLDERS, "Ťuk na priečinok v mriežke",
             Trigger.Handler("itemClicked", listOf(gridTap)) { it.dir.absolutePath }, folder(FIXTURE_DIR),
             note = "mriežka (directories_grid) je dynamická, DirectoryAdapter volá itemClicked(path)"),
@@ -203,34 +262,70 @@ object NavigationMap {
                 listOf(gridTap, CallSite("gotDirectories", listOf("path = RECYCLE_BIN", "dirs.add(0, recycleBin)"))),
             ) { RECYCLE_BIN },
             folder(RECYCLE_BIN)),
-        Row("r. 43", Place.RECENT, "Ťuk na fotku v Posledných",
-            Trigger.Handler(
-                "openRecentPhoto",
-                listOf(
-                    CallSite("loadRecentPage", listOf("onClick = { path -> openRecentPhoto(path) }")),
-                    CallSite("openRecentPhoto", listOf("PathTransfer.forViewer = mRecentPaths")),
-                ),
-            ) { it.photo.absolutePath },
-            Target(
-                activity = "$APP.activities.ViewPagerActivity",
-                extras = mapOf(PATH to FIXTURE_PHOTO, SKIP_AUTHENTICATION to true, SHOW_ALL to false),
-                onlyListedExtras = true,
-            ),
-            note = "listovanie ostane v zozname Posledné (PathTransfer.forViewer)"),
     )
 
-    private val explore = listOf(
-        Row("r. 47", Place.EXPLORE, "Karta Spomienky", Trigger.Click("explore_memories"), screen("MemoriesActivity")),
-        Row("r. 48", Place.EXPLORE, "Karta Ľudia", Trigger.Click("explore_people"), screen("PeopleActivity")),
-        Row("r. 49", Place.EXPLORE, "Karta Miesta", Trigger.Click("explore_places"), screen("MapActivity")),
-        Row("r. 50", Place.EXPLORE, "Karta Dokumenty", Trigger.Click("explore_docs"), screen("DocsActivity")),
-        Row("r. 51", Place.EXPLORE, "Karta Špeciálne fotky", Trigger.Click("explore_special"),
-            screen("SpecialActivity")),
-        Row("r. 52", Place.EXPLORE, "Karta Podobné a duplikáty", Trigger.Click("explore_similar"),
-            screen("CompareListActivity").copy(absent = setOf(CompareListActivity.EXTRA_TAB)),
-            note = "bez záložky: otvorí naposledy uloženú (CompareListActivity PREF_TAB)"),
-        Row("r. 53", Place.EXPLORE, "Karta Hľadať čokoľvek", Trigger.Click("explore_search"), screen("SearchActivity")),
+    // karty Hľadať: bývalé dlaždice Domova (r. 27, 29) a karty Preskúmať (r. 48, 49) na jednom mieste
+    private val search = listOf(
+        Row("r. 27", Place.SEARCH, "Karta Ľudia (bývalá dlaždica Domova)",
+            Trigger.Click("search_people", Screen.SEARCH_TAB), screen("PeopleActivity")),
+        Row("r. 48", Place.SEARCH, "Karta Ľudia (bývalá karta Preskúmať)",
+            Trigger.Click("search_people", Screen.SEARCH_TAB), screen("PeopleActivity")),
+        Row("r. 29", Place.SEARCH, "Karta Miesta (bývalá dlaždica Domova)",
+            Trigger.Click("search_places", Screen.SEARCH_TAB), screen("MapActivity")),
+        Row("r. 49", Place.SEARCH, "Karta Miesta (bývalá karta Preskúmať)",
+            Trigger.Click("search_places", Screen.SEARCH_TAB), screen("MapActivity")),
     )
+
+    private val more = listOf(
+        Row("r. 17", Place.MORE, "Nastavenia (prvý riadok)", Trigger.Click("more_settings", Screen.MORE_TAB),
+            screen("SettingsActivity")),
+        Row("r. 25", Place.MORE, "Podobné a duplikáty (s indexom podobných)",
+            Trigger.Static(
+                why = "záložka sa vyberie až po výpočte HomeStats a v Robolectricu nie je pHash index",
+                file = Screen.MORE_TAB.handlerFile,
+                needles = listOf("stats.hasPhashIndex", "Destinations.similar(activity, stats.preferredTab)"),
+            ),
+            Target(activity = "$APP.activities.CompareListActivity"),
+            note = "s extra CompareListActivity.EXTRA_TAB = záložka s najviac skupinami (preferredTab); " +
+                "bez indexu spustí spracovanie – FunctionMap"),
+        Row("r. 25", Place.MORE, "Podobné a duplikáty pred výpočtom počtov",
+            Trigger.Click("more_similar", Screen.MORE_TAB),
+            screen("CompareListActivity").copy(absent = setOf(CompareListActivity.EXTRA_TAB)),
+            note = "bez záložky: otvorí naposledy uloženú (CompareListActivity PREF_TAB); nahrádza aj r. 52"),
+        Row("r. 10", Place.MORE, "Sféra", Trigger.Click("more_sphere", Screen.MORE_TAB),
+            Target(activity = "$APP.sphere.SphereCaptureActivity", onlyListedExtras = true)),
+        Row("r. 18", Place.MORE, "O aplikácii", Trigger.Click("more_about", Screen.MORE_TAB),
+            Target(activity = "org.fossify.commons.activities.AboutActivity")),
+        Row("A40", Place.MORE, "Čo je nové", Trigger.Click("more_whats_new", Screen.MORE_TAB),
+            screen("ChangelogActivity"), note = "nový riadok (ako Čo je nové v Nastaveniach)"),
+        Row("r. 19", Place.MORE, "Ďalšie aplikácie Fossify", Trigger.Click("more_fossify_apps", Screen.MORE_TAB),
+            Target(action = Intent.ACTION_VIEW),
+            note = "riadok vo Viac len pri !hide_google_relations (A17; vo variante foss skrytý, obsluha ostáva); " +
+                "z ⋮ odstránená"),
+        Row("A40", Place.MORE, "Fotoaparát pre PC", Trigger.Click("more_pc_camera", Screen.MORE_TAB),
+            Target(activity = "$APP.pccamera.PcCameraActivity", onlyListedExtras = true),
+            note = "riadok len s kamerou (ako v Nastaveniach)"),
+        Row("A40", Place.MORE, "Prepojený telefón", Trigger.Click("more_pairing", Screen.MORE_TAB),
+            Target(activity = "$APP.family.PairingActivity", onlyListedExtras = true)),
+        Row("A40", Place.MORE, "Pomoc s batériou", Trigger.Click("more_battery", Screen.MORE_TAB),
+            Target(action = android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS),
+            note = "riadok len pri obmedzenom behu appky; náhradne zoznam optimalizácie batérie (BatterySettings.kt)"),
+    ) + settingsLinks()
+
+    // A40, D11: riadky, ktoré v 0.69.0 len otvoria Nastavenia posunuté na svoj riadok (Destinations.EXTRA_FOCUS_ROW);
+    // Skontrolovať aktualizácie sa v skúšobnej kópii ťuknúť nedá – stráži FunctionMap (Inspect) a MoreTabSmokeTest
+    private fun settingsLinks(): List<Row> = listOf(
+        "more_pc_server" to "settings_pc_server_holder",
+        "more_people_backup" to "settings_people_backup_holder",
+        "more_people_restore" to "settings_people_restore_holder",
+        "more_auto_backup" to "settings_auto_backup_holder",
+        "more_auto_restore" to "settings_auto_restore_holder",
+        "more_picasa_import" to "settings_picasa_import_holder",
+        "more_export_settings" to "settings_export_holder",
+    ).map { (id, row) ->
+        Row("A40", Place.MORE, "Odkaz do Nastavení: $row", Trigger.Click(id, Screen.MORE_TAB),
+            screen("SettingsActivity", Destinations.EXTRA_FOCUS_ROW to row))
+    }
 
     private val external = listOf(
         Row("X23", Place.MEDIA, "⋮ Zobraziť priečinky (návrat zo „Zobraziť všetko“)", Trigger.MediaMenu("folder_view"),
@@ -242,9 +337,10 @@ object NavigationMap {
             note = "spúšťa NOVÚ MainActivity (tá sa pri „Zobraziť všetko“ zavrela); samotný finish by zavrel appku"),
     )
 
-    val rows: List<Row> = toolbar + home + pages + explore + external
+    val rows: List<Row> = searchField + toolbar + photos + collections + folders + search + more + external
 
     // zástupné hodnoty, ktoré test nahradí skutočnou cestou z SmokeFixtures
     const val FIXTURE_DIR = "<SmokeFixtures.dir>"
     const val FIXTURE_PHOTO = "<SmokeFixtures.photo>"
+    const val FIXTURE_SPHERE_DIR = "<CollectionsRow.spherePath>"
 }

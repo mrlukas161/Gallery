@@ -10,7 +10,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
-    <!-- stránkovač so 4 stránkami: Domov · Priečinky · Posledné · Preskúmať -->
+    <!-- stránkovač so štyrmi kartami v poradí MainTab: Fotky · Priečinky · Hľadať · Viac
+         (stránky sú pevné deti pagera, preto offscreenPageLimit = počet kariet - 1) -->
     <org.fossify.commons.views.MyViewPager
         android:id="@+id/main_pager"
         android:layout_width="match_parent"
@@ -18,8 +19,8 @@
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <include
-            android:id="@+id/page_home"
-            layout="@layout/page_home" />
+            android:id="@+id/page_recent"
+            layout="@layout/page_recent" />
 
         <RelativeLayout
             android:id="@+id/directories_holder"
@@ -36,11 +37,66 @@
                 android:text="@string/switch_to_file_search"
                 android:visibility="gone" />
 
+            <!-- riadok Zbierky (E1a krok 2): pevný nad mriežkou, posúva sa len vodorovne; čipy a ich poradie
+                 riadi CollectionsRow. Skrytý pri výbere pre inú appku, otvorenom filtri a v podpriečinku. -->
+            <org.fossify.gallery.views.CollectionsScrollView
+                android:id="@+id/collections_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_below="@+id/directories_switch_searching"
+                android:clipToPadding="false"
+                android:contentDescription="@string/e1a_collections"
+                android:paddingStart="@dimen/normal_margin"
+                android:paddingEnd="@dimen/normal_margin"
+                android:scrollbars="none"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/collections_chips"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/collections_favorites"
+                        style="@style/CollectionsChip"
+                        android:text="@string/a1_tile_favorites"
+                        android:visibility="gone"
+                        app:chipIcon="@drawable/ic_star_vector" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/collections_docs"
+                        style="@style/CollectionsChip"
+                        android:text="@string/docs_title"
+                        app:chipIcon="@drawable/ic_article_vector" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/collections_special"
+                        style="@style/CollectionsChip"
+                        android:text="@string/special_title"
+                        app:chipIcon="@drawable/ic_special_photos_vector" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/collections_spheres"
+                        style="@style/CollectionsChip"
+                        android:text="@string/e1a_collections_spheres"
+                        android:visibility="gone"
+                        app:chipIcon="@drawable/ic_sphere_vector" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/collections_recycle_bin"
+                        style="@style/CollectionsChip"
+                        android:text="@string/recycle_bin"
+                        android:visibility="gone"
+                        app:chipIcon="@drawable/ic_delete_vector" />
+                </LinearLayout>
+            </org.fossify.gallery.views.CollectionsScrollView>
+
             <org.fossify.commons.views.MyTextView
                 android:id="@+id/directories_empty_placeholder"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_below="@+id/directories_switch_searching"
+                android:layout_below="@+id/collections_row"
                 android:alpha="0.8"
                 android:gravity="center_horizontal"
                 android:paddingStart="@dimen/activity_margin"
@@ -67,7 +123,7 @@
                 android:id="@+id/directories_refresh_layout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_below="@+id/directories_switch_searching">
+                android:layout_below="@+id/collections_row">
 
                 <com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
                     android:id="@+id/directories_fastscroller"
@@ -89,20 +145,73 @@
         </RelativeLayout>
 
         <include
-            android:id="@+id/page_recent"
-            layout="@layout/page_recent" />
+            android:id="@+id/page_search"
+            layout="@layout/page_search" />
 
         <include
-            android:id="@+id/page_explore"
-            layout="@layout/page_explore" />
+            android:id="@+id/page_more"
+            layout="@layout/page_more" />
 
     </org.fossify.commons.views.MyViewPager>
 
-    <com.google.android.material.bottomnavigation.BottomNavigationView
-        android:id="@+id/main_bottom_nav"
+    <!-- spodok obrazovky: jednorazový pás po aktualizácii (A41) tesne nad spodnou lištou -->
+    <LinearLayout
+        android:id="@+id/main_bottom_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        app:menu="@menu/menu_bottom_nav" />
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/main_tabs_notice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/activity_margin"
+            android:paddingTop="@dimen/normal_margin"
+            android:paddingEnd="@dimen/normal_margin"
+            android:visibility="gone">
+
+            <org.fossify.commons.views.MyTextView
+                android:id="@+id/main_tabs_notice_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="@string/e1a_tabs_notice" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:orientation="horizontal">
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/main_tabs_notice_whats_new"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:padding="@dimen/normal_margin"
+                    android:text="@string/e1a_tabs_notice_whats_new"
+                    android:textStyle="bold" />
+
+                <org.fossify.commons.views.MyTextView
+                    android:id="@+id/main_tabs_notice_ok"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:padding="@dimen/normal_margin"
+                    android:text="@string/e1a_tabs_notice_ok"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <com.google.android.material.bottomnavigation.BottomNavigationView
+            android:id="@+id/main_bottom_nav"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:labelVisibilityMode="labeled"
+            app:menu="@menu/menu_bottom_nav" />
+    </LinearLayout>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

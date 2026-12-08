@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.69 línia E1a: štýly štyroch kariet -->
+<resources>
+    <!-- čip riadku Zbierky na Priečinkoch; farby podľa témy appky nastavuje CollectionsRow -->
+    <style name="CollectionsChip" parent="Widget.Material3.Chip.Assist">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginEnd">@dimen/medium_margin</item>
+        <item name="chipIconSize">@dimen/e1a_chip_icon_size</item>
+    </style>
+</resources>

@@ -128,9 +128,14 @@ object FunctionMap {
     private const val CACHE_PROBE = "function-map-probe.txt"
     private const val INDEX_OVERVIEW = "settings_index_overview_holder"
     private const val FACE_ACCURACY = "FaceAccuracy.compute(this)"
+    private const val START_TAB = "start_tab"
+    private const val MORE_TAB = "activities/main/MoreTab.kt"
 
     // jeden dialóg pred ručným spustením spracovania (IndexStartFlow, A5, A11)
     private const val START_DIALOG = "e2a_index_start_title"
+
+    // živý priebeh služby = spracovanie beží (IndexStartFlow.isProcessingRunning); FunctionMapTest ho po riadku nuluje
+    private const val RUNNING_PROGRESS = "Tváre 10 %"
 
     private fun prefs(context: Context) = context.getSharedPreferences(FACES_PREFS, Context.MODE_PRIVATE)
 
@@ -158,20 +163,84 @@ object FunctionMap {
         activity.javaClass.getDeclaredField(name).apply { isAccessible = true }.set(activity, value)
     }
 
+    // e1a-1 bod 11 (A19): štartové a návratové volania ostávajú v MainActivity, nikdy v onShown karty – dialógy
+    // vyskočia na každej karte. Že nie sú v súboroch kariet, stráži conventions.MainTabStartupCallsTest.
+    private fun stays(audit: String, label: String, needle: String, inFunction: String) =
+        Row(audit, Screen.MAIN, label,
+            Trigger.Static(
+                why = "beží pri štarte / návrate do appky v MainActivity na každej karte (e1a-1 bod 11)",
+                file = Screen.MAIN.handlerFile,
+                needles = listOf(needle),
+                inFunction = inFunction,
+            ),
+            emptyList())
+
+    private val startupCalls = listOf(
+        stays("r. 59", "Novšie dáta – zablokovanie", "DataSafetyUi.blockIfNewerData(this)", "onCreate"),
+        stays("b. 11", "Dočasný priečinok pri štarte", "removeTempFolder()", "onCreate"),
+        stays("b. 11", "Kôš po 30 dňoch", "checkRecycleBinItems()", "onCreate"),
+        stays("r. 62", "Rodina pri štarte", "FamilyAutoSync.onAppStarted(this)", "onCreate"),
+        stays("r. 62", "Hlásenia o dátach pri štarte", "DataSafetyUi.onAppStarted(this)", "onCreate"),
+        stays("r. 61", "Čo je nové", "checkWhatsNewDialog()", "onCreate"),
+        stays("r. 56", "Aktualizácia", "checkForAppUpdate()", "onCreate"),
+        stays("r. 62", "OCR – upratanie", "OcrCleanup.runIfNeeded(this)", "onCreate"),
+        stays("r. 54", "Uvítanie (po oprávneniach)", "maybeShowIntro()", "onCreate"),
+        stays("r. 57", "Dialóg z PC", "checkPcMarkedDeletions()", "onResume"),
+        stays("r. 62", "Rodina pri návrate", "FamilyAutoSync.onAppResumed(this)", "onResume"),
+        stays("r. 58", "Hlásenia o dátach pri návrate", "DataSafetyUi.onResume(this)", "onResume"),
+        stays("b. 11", "Dočasný priečinok pri zavretí", "removeTempFolder()", "onDestroy"),
+    )
+
+    /** Nastaví pole spoločného stavu kariet (`MainActivity.mState`, trieda `MainScreenState`). */
+    fun setStateField(activity: Activity, name: String, value: Any) {
+        val state = activity.javaClass.getDeclaredField("mState").apply { isAccessible = true }.get(activity)
+        state.javaClass.getDeclaredField(name).apply { isAccessible = true }.set(state, value)
+    }
+
     private val processing = listOf(
-        Row("r. 33a", Screen.MAIN, "Riadok stavu spracovania (Domov)", Trigger.Click("home_status"),
-            listOf(Effect.Indexing(IndexingService.TASK_ALL, allowMetered = false)),
-            prepareActivity = { setField(it, "homeClipModelMissing", false) },
-            note = "bez potvrdenia; na mobilných dátach bez modelu sa CLIP vynechá (IS:244-250)"),
-        Row("r. 33b", Screen.MAIN, "Riadok stavu pri „spracované, chýba model“", Trigger.Click("home_status"),
-            listOf(Effect.Indexing(IndexingService.TASK_CLIP)),
+        Row("r. 33a", Screen.MAIN, "Viac → Spracovanie knižnice", Trigger.Click("more_processing"),
+            listOf(Effect.Dialog(START_DIALOG), Effect.Indexing(IndexingService.TASK_ALL, allowMetered = true)),
             confirm = true,
-            prepareActivity = { setField(it, "homeClipModelMissing", true) },
-            note = "SearchScreen.downloadClip: stiahne model a spracuje fotky; na mobilných dátach sa najprv pýta"),
-        Row("r. 25", Screen.MAIN, "Karta Na upratanie bez indexu podobných", Trigger.Click("home_cleanup"),
-            listOf(Effect.Indexing(IndexingService.TASK_PHASH)),
-            prepare = { prefs(it).edit().putInt("start_page", 0).commit() },
-            note = "poslucháč sa nastaví až po výpočte HomeStats (štart na Domove); s indexom → NavigationMap r. 25"),
+            prepareActivity = { setStateField(it, "clipModelMissing", false) },
+            handlerFile = MORE_TAB,
+            note = "E1a krok 3 (A5, A11): najprv jeden dialóg IndexStartFlow druhu „všetko“; Robolectric = mobilné " +
+                "dáta bez modelu → „Stiahnuť a spustiť“; bývalý riadok stavu na Domove"),
+        Row("r. 33b", Screen.MAIN, "Viac → Spracovanie knižnice pri „spracované, chýba model“",
+            Trigger.Click("more_processing"),
+            listOf(Effect.Dialog(START_DIALOG), Effect.Indexing(IndexingService.TASK_CLIP, allowMetered = true)),
+            confirm = true,
+            prepareActivity = { setStateField(it, "clipModelMissing", true) },
+            handlerFile = MORE_TAB,
+            note = "IndexStartFlow druhu „chýba len model“ (TASK_CLIP) – ako riadok v Nastaveniach (S1a)"),
+        Row("r. 25", Screen.MAIN, "Viac → Podobné a duplikáty bez indexu podobných", Trigger.Click("more_similar"),
+            listOf(Effect.Dialog(START_DIALOG), Effect.Indexing(IndexingService.TASK_PHASH)),
+            confirm = true,
+            prepare = { prefs(it).edit().putString(START_TAB, "more").commit() },
+            handlerFile = MORE_TAB,
+            note = "počty (HomeStats) sa rátajú až pri ukázaní karty Viac (štart na Viac); bez indexu jeden dialóg " +
+                "IndexStartFlow pre TASK_PHASH; s indexom → NavigationMap r. 25"),
+        Row("A34", Screen.MAIN, "Viac → podržanie Spracovania knižnice = rozpis podľa úloh",
+            Trigger.LongClick("more_processing"),
+            listOf(Effect.Dialog("index_detail_title"), Effect.NoIndexing),
+            handlerFile = MORE_TAB,
+            note = "ako podržanie riadku v Nastaveniach (S1b); ťuk počas behu → MoreTabSmokeTest"),
+        Row("A34", Screen.MAIN, "Viac → Rozpis podľa úloh", Trigger.Click("more_processing_detail"),
+            listOf(Effect.Dialog("index_detail_title"), Effect.NoIndexing),
+            handlerFile = MORE_TAB,
+            note = "spoločný IndexDetailDialog (E2a); „Spracovať všetko“ v ňom → IndexStartFlow"),
+        Row("A18", Screen.MAIN, "Viac → Zastaviť spracovanie (počas behu)", Trigger.Click("more_processing_stop"),
+            listOf(Effect.Dialog("e1a_more_processing_stop_confirm"), Effect.Indexing(IndexingService.TASK_STOP)),
+            confirm = true,
+            prepareActivity = { IndexingService.liveProgress = RUNNING_PROGRESS },
+            handlerFile = MORE_TAB,
+            note = "riadok je vidno len počas behu (IndexStartFlow.isProcessingRunning); po potvrdení " +
+                "IndexingService.start(ctx, TASK_STOP)"),
+        Row("A40", Screen.MAIN, "Viac → Skontrolovať aktualizácie", Trigger.Inspect("more_updates"),
+            listOf(Effect.Clickable(true)),
+            expectedInCopy = listOf(Effect.Clickable(false)),
+            prepare = { prefs(it).edit().putString(START_TAB, "more").commit() },
+            handlerFile = MORE_TAB,
+            note = "ostrá appka: odkaz na riadok v Nastaveniach; skúšobná kópia: verzia, nedá sa ťuknúť (ako S25)"),
         Row("r. 54", Screen.MAIN, "Uvítanie → Spustiť spracovanie", Trigger.FirstStart,
             listOf(Effect.Dialog("intro_message"), Effect.Indexing(IndexingService.TASK_ALL, allowMetered = false)),
             expectedInCopy = listOf(Effect.Dialog("skuska_notice_message"), Effect.NoIndexing),
@@ -179,7 +248,7 @@ object FunctionMap {
             note = "len ostrá appka; skúšobná kópia ukáže namiesto uvítania upozornenie a nič nespustí"),
         Row("–", Screen.MAIN, "Zastaviť spracovanie",
             Trigger.Static(
-                why = "na hlavnej obrazovke dnes nie je – len akcia „Zastaviť“ v notifikácii spracovania",
+                why = "stráž akcie „Zastaviť“ v notifikácii spracovania (notifikácia sa v Robolectricu neťuká)",
                 file = "services/IndexingService.kt",
                 needles = listOf(
                     ".addAction(0, getString(R.string.nt_stop), stopIntent())",
@@ -188,7 +257,7 @@ object FunctionMap {
                 ),
             ),
             emptyList(),
-            note = "IS:837, 850-855; vo Viac pribudne cez IndexingService.start(ctx, TASK_STOP) (A18)"),
+            note = "IS:837, 850-855; na hlavnej obrazovke od E1a kroku 3 riadok Viac → Zastaviť spracovanie (A18)"),
         Row("r. 62", Screen.MAIN, "Automatické spracovanie pri štarte (startAutoOnce)",
             Trigger.Static(
                 why = "musí ostať v MainActivity.onCreate, nie v karte (beží aj pri výbere pre inú appku)",
@@ -205,7 +274,7 @@ object FunctionMap {
                 inFunction = "onResume",
             ),
             emptyList()),
-    )
+    ) + startupCalls
 
     private fun configFlag(what: String, check: (Context) -> Boolean) = Effect.State(what, check)
 
@@ -232,6 +301,19 @@ object FunctionMap {
             listOf(configFlag("defaultFolder = \"\"") { it.config.defaultFolder.isEmpty() }),
             prepareActivity = { it.config.defaultFolder = it.cacheDir.absolutePath },
             note = "viditeľné len pri nastavenom predvolenom priečinku"),
+    )
+
+    // gestá hlavnej obrazovky bez novej obrazovky
+    private val gestures = listOf(
+        Row("r. 22", Screen.MAIN, "Potiahnutie na riadku Zbierky kartu neprepne (A2)",
+            Trigger.Static(
+                why = "gesto overuje dymový test CollectionsSmokeTest (ťahom cez Robolectric); tu len kľúčové miesto",
+                file = "views/CollectionsScrollView.kt",
+                needles = listOf("MotionEvent.ACTION_DOWN", "parent?.requestDisallowInterceptTouchEvent(true)"),
+                inFunction = "dispatchTouchEvent",
+            ),
+            emptyList(),
+            note = "mimo riadku potiahnutie medzi kartami funguje ďalej"),
     )
 
     private val settingsIndexing = listOf(
@@ -370,5 +452,5 @@ object FunctionMap {
             listOf(Effect.Screen(Intent.ACTION_GET_CONTENT))),
     )
 
-    val rows: List<Row> = processing + mainMenu + settingsIndexing + settingsTools
+    val rows: List<Row> = processing + mainMenu + gestures + settingsIndexing + settingsTools
 }

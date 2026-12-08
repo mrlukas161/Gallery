@@ -7,16 +7,21 @@ import android.os.Bundle
 import android.view.View
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.viewpager.widget.ViewPager
 import org.fossify.commons.views.MySearchMenu
 import org.fossify.gallery.R
 import org.fossify.gallery.activities.MainActivity
 import org.fossify.gallery.activities.MediaActivity
+import org.fossify.gallery.activities.main.CollectionsRow
+import org.fossify.gallery.activities.main.MainTab
+import org.fossify.gallery.activities.main.navId
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.DIRECTORY
 import org.fossify.gallery.ui.NavigationMap.Row
 import org.fossify.gallery.ui.NavigationMap.Target
 import org.fossify.gallery.ui.NavigationMap.Trigger
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -60,6 +65,7 @@ class NavigationMapTest {
             println("DYM nav ${row.audit} ${row.place.title} – ${row.label}: ${problem ?: "OK"}")
             if (problem != null) failures += "${row.audit} ${row.label}: $problem"
             app.config.showAll = false
+            app.config.searchAllFilesByDefault = true
         }
         if (failures.isNotEmpty()) fail("NavigationMap (${failures.size}):\n" + failures.joinToString("\n"))
     }
@@ -71,6 +77,7 @@ class NavigationMapTest {
             println("DYM nav ${row.audit}: len statická kontrola (NavigationMapStaticTest) – ${trigger.why}")
             return null
         }
+        row.prepare(app, fixtures)
         val started = when (trigger) {
             is Trigger.MediaMenu -> fireInShowAll(trigger.id)
             else -> fireOnMain(trigger)
@@ -87,6 +94,7 @@ class NavigationMapTest {
     }
 
     private fun fireOnMain(trigger: Trigger): List<Started> {
+        if (trigger is Trigger.SearchField) app.config.searchAllFilesByDefault = trigger.searchAllFilesByDefault
         var started: List<Started> = emptyList()
         ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java)).use { scenario ->
             SmokeEnv.settle()
@@ -112,11 +120,42 @@ class NavigationMapTest {
                 assertTrue("${trigger.id} nemá poslucháča ťuku", view.hasOnClickListeners())
                 view.performClick()
             }
-            is Trigger.Handler -> MainActivity::class.java.getDeclaredMethod(trigger.method, String::class.java)
-                .apply { isAccessible = true }
-                .invoke(activity, trigger.arg(fixtures))
+            is Trigger.Handler -> {
+                // obsluha v karte: objekt karty z MainActivity.mPages, inak priamo v aktivite
+                val owner: Any = trigger.screen.tab?.let { pageOf(activity, it) } ?: activity
+                owner.javaClass.getDeclaredMethod(trigger.method, String::class.java)
+                    .apply { isAccessible = true }
+                    .invoke(owner, trigger.arg(fixtures))
+            }
+            is Trigger.SearchField -> fireSearchField(activity, trigger)
             else -> error("nečakaný spúšťač $trigger")
         }
+    }
+
+    private fun pageOf(activity: MainActivity, tab: MainTab): Any {
+        val pages = MainActivity::class.java.getDeclaredField("mPages").apply { isAccessible = true }.get(activity)
+        return requireNotNull((pages as Map<*, *>)[tab]) { "karta $tab nie je nastavená" }
+    }
+
+    // karta ťukom na lištu, potom ťuk do poľa (fokus); pri napísanom texte ťuk na odkaz pod filtrom. Karta sa
+    // pritom nesmie prepnúť (A38)
+    private fun fireSearchField(activity: MainActivity, trigger: Trigger.SearchField) {
+        activity.findViewById<View>(trigger.tab.navId).performClick()
+        SmokeEnv.settle()
+        val pager = activity.findViewById<ViewPager>(R.id.main_pager)
+        assertEquals("karta pred ťukom do poľa", trigger.tab.ordinal, pager.currentItem)
+        val menu = activity.findViewById<MySearchMenu>(R.id.main_menu)
+        menu.focusView()
+        SmokeEnv.settle()
+        trigger.typedText?.let { text ->
+            menu.binding.topToolbarSearch.setText(text)
+            SmokeEnv.settle()
+            val link = activity.findViewById<View>(R.id.directories_switch_searching)
+            assertTrue("odkaz pod filtrom nie je vidieť", link.isShown)
+            link.performClick()
+            SmokeEnv.settle()
+        }
+        assertEquals("ťuk do poľa prepol kartu", trigger.tab.ordinal, pager.currentItem)
     }
 
     // režim „Zobraziť obsah všetkých priečinkov“: MediaActivity s prázdnym priečinkom a config.showAll
@@ -184,6 +223,7 @@ class NavigationMapTest {
             when (value) {
                 NavigationMap.FIXTURE_DIR -> fixtures.dir.absolutePath
                 NavigationMap.FIXTURE_PHOTO -> fixtures.photo.absolutePath
+                NavigationMap.FIXTURE_SPHERE_DIR -> CollectionsRow.spherePath()
                 else -> value
             }
         },
