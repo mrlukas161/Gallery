@@ -48,8 +48,11 @@ object MapSources {
     }
 
     /** Chýbajúce texty: [needles] v súbore [file], prípadne len v tele funkcie [inFunction]. */
-    fun missingNeedles(file: String, needles: List<String>, inFunction: String? = null): List<String> {
-        val code = text(file)
+    fun missingNeedles(file: String, needles: List<String>, inFunction: String? = null): List<String> =
+        missingIn(text(file), file, needles, inFunction)
+
+    /** To isté ako [missingNeedles] nad hotovým textom [code] ([file] je len pre výpis). */
+    fun missingIn(code: String, file: String, needles: List<String>, inFunction: String? = null): List<String> {
         val scope = if (inFunction == null) code else functionBody(code, inFunction)
         val where = if (inFunction == null) file else "$file › $inFunction()"
         return needles.filter { it !in scope }.map { "„$it“ nie je v $where" }

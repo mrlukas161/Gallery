@@ -32,6 +32,16 @@ class FunctionMapStaticTest {
         assertTrue("vo FunctionMap chýbajú vstupy spracovania: $missing", missing.isEmpty())
     }
 
+    // hlavná obrazovka: spracovanie (r. 33a/b, 25, 54, 62, X12), zastavenie („–“) a ⋮ položky bez novej obrazovky
+    @Test
+    fun pokryvaHlavnuObrazovku() {
+        val audits = FunctionMap.rows.map { it.audit }.toSet()
+        val expected = listOf("r. 33a", "r. 33b", "r. 25", "r. 54", "–", "r. 62", "X12") +
+            listOf(5, 6, 7, 8, 9, 11, 12, 13, 14, 15).map { "r. $it" }
+        val missing = expected.filter { it !in audits }
+        assertTrue("vo FunctionMap chýbajú riadky hlavnej obrazovky: $missing", missing.isEmpty())
+    }
+
     private fun problems(row: Row): List<String> {
         val code = MapSources.text(row.handlerFile)
         val trigger = row.trigger

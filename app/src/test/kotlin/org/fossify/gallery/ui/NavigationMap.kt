@@ -14,15 +14,18 @@ import org.fossify.gallery.helpers.PATH
 import org.fossify.gallery.helpers.RECYCLE_BIN
 import org.fossify.gallery.helpers.SHOW_ALL
 import org.fossify.gallery.helpers.SKIP_AUTHENTICATION
+import org.fossify.gallery.ui.NavigationMap.Trigger.CallSite
 
 /**
  * Mapa vstupov hlavnej obrazovky, ktoré otvárajú inú obrazovku: vstup → očakávaná aktivita a kľúčové extras.
  * Riadky = audit 0.69 `audit-1-mapa.md` tab. 1 (stĺpec [Row.audit] = číslo riadku) a vstup X23.
  *
  * Stráži, že sa pri prestavbe navigácie nič nestratí: dymový test `NavigationMapTest.everyEntry_startsExpectedActivity`
- * ťukne na každý vstup a overí spustenú aktivitu, statický test `conventions.NavigationMapStaticTest` (beží vždy)
- * overí, že id vstupu existuje a kód ho obsluhuje. Pri zmene navigácie (E1a) sa riadok len PREPÍŠE na nové miesto
- * ([Row.place], [Row.trigger]); cieľ ([Row.target]) sa mení len vtedy, keď sa mení aj správanie.
+ * ťukne na každý vstup a overí spustenú aktivitu (dynamické riadky [Trigger.Handler] volá cez obsluhu), statický test
+ * `conventions.NavigationMapStaticTest` (beží vždy) overí, že id vstupu existuje a kód ho obsluhuje, a pri
+ * dynamických riadkoch, že poslucháč riadku obsluhu naozaj volá ([Trigger.Handler.callSites]). Pri zmene navigácie
+ * (E1a) sa riadok len PREPÍŠE na nové miesto ([Row.place], [Row.trigger]); cieľ ([Row.target]) sa mení len vtedy,
+ * keď sa mení aj správanie.
  * Vstupy bez novej aktivity (služba, dialóg, prepínač) sú vo [FunctionMap].
  */
 object NavigationMap {
@@ -50,8 +53,18 @@ object NavigationMap {
         /**
          * Dynamický vstup (riadok zoznamu, dlaždica mriežky), ktorý v Robolectricu bez fotiek v MediaStore nevznikne:
          * test zavolá obsluhu [method] MainActivity s argumentom z [arg] – tú istú, ktorú volá poslucháč riadku.
+         * Že ťuk na riadok naozaj vedie do [method], dymový test neoverí – stráži to statický test cez [callSites]:
+         * aspoň jedno miesto musí obsahovať volanie `method(` (poslucháč riadku), ďalšie môžu strážiť, odkiaľ sa
+         * riadok berie (napr. virtuálne priečinky Obľúbené a Kôš pridané do mriežky).
          */
-        data class Handler(val method: String, val arg: (SmokeFixtures) -> String) : Trigger
+        data class Handler(
+            val method: String,
+            val callSites: List<CallSite>,
+            val arg: (SmokeFixtures) -> String,
+        ) : Trigger
+
+        /** Miesto v kóde obrazovky: všetky [needles] musia byť v tele funkcie [inFunction]. */
+        data class CallSite(val inFunction: String, val needles: List<String>)
 
         /** Položka ⋮ v MediaActivity otvorenej v režime „Zobraziť obsah všetkých priečinkov“. */
         data class MediaMenu(val id: String) : Trigger {
@@ -163,20 +176,41 @@ object NavigationMap {
         Row("r. 32", Place.HOME, "Dlaždica Obľúbené", Trigger.Click("home_tile_favorites"), folder(FAVORITES),
             note = "itemClicked(FAVORITES): kontrola zámku a výsledok výberu – Destinations ho nenahrádza"),
         Row("r. 35", Place.HOME, "Riadok priečinka v zozname Domova",
-            Trigger.Handler("itemClicked") { it.dir.absolutePath }, folder(FIXTURE_DIR),
+            Trigger.Handler(
+                "itemClicked",
+                listOf(CallSite("refreshHomeFolders", listOf("item.setOnClickListener { itemClicked(dir.path) }"))),
+            ) { it.dir.absolutePath },
+            folder(FIXTURE_DIR),
             note = "riadky sú dynamické (home_folders_list), poslucháč volá itemClicked(dir.path)"),
     )
 
+    // ťuk na dlaždicu mriežky Priečinkov: DirectoryAdapter v setupAdapter → itemClicked(path)
+    private val gridTap = CallSite("setupAdapter", listOf("DirectoryAdapter(", "itemClicked(path)"))
+
     private val pages = listOf(
         Row("r. 37", Place.FOLDERS, "Ťuk na priečinok v mriežke",
-            Trigger.Handler("itemClicked") { it.dir.absolutePath }, folder(FIXTURE_DIR),
+            Trigger.Handler("itemClicked", listOf(gridTap)) { it.dir.absolutePath }, folder(FIXTURE_DIR),
             note = "mriežka (directories_grid) je dynamická, DirectoryAdapter volá itemClicked(path)"),
         Row("r. 38", Place.FOLDERS, "Virtuálny priečinok Obľúbené v mriežke",
-            Trigger.Handler("itemClicked") { FAVORITES }, folder(FAVORITES)),
+            Trigger.Handler(
+                "itemClicked",
+                listOf(gridTap, CallSite("gotDirectories", listOf("path = FAVORITES", "dirs.add(0, favorites)"))),
+            ) { FAVORITES },
+            folder(FAVORITES)),
         Row("r. 38", Place.FOLDERS, "Virtuálny priečinok Kôš v mriežke",
-            Trigger.Handler("itemClicked") { RECYCLE_BIN }, folder(RECYCLE_BIN)),
+            Trigger.Handler(
+                "itemClicked",
+                listOf(gridTap, CallSite("gotDirectories", listOf("path = RECYCLE_BIN", "dirs.add(0, recycleBin)"))),
+            ) { RECYCLE_BIN },
+            folder(RECYCLE_BIN)),
         Row("r. 43", Place.RECENT, "Ťuk na fotku v Posledných",
-            Trigger.Handler("openRecentPhoto") { it.photo.absolutePath },
+            Trigger.Handler(
+                "openRecentPhoto",
+                listOf(
+                    CallSite("loadRecentPage", listOf("onClick = { path -> openRecentPhoto(path) }")),
+                    CallSite("openRecentPhoto", listOf("PathTransfer.forViewer = mRecentPaths")),
+                ),
+            ) { it.photo.absolutePath },
             Target(
                 activity = "$APP.activities.ViewPagerActivity",
                 extras = mapOf(PATH to FIXTURE_PHOTO, SKIP_AUTHENTICATION to true, SHOW_ALL to false),
