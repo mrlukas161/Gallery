@@ -63,3 +63,16 @@ Snímky `diag/snimky/069/krok2/01…05` (411 × 915 dp, skúšobná kópia). Čo
 - Pravidlo vedúceho: prednosť má 0.69.0 (kontrola a zlúčenie E2a, krok 3 E1a, brána, skúšobná kópia). Rozpísané
   zadania H2 a „tváre a zámky" dobehnú. Programovanie línií H2, „zámok" a „tváre a zámky" sa nespustí pred
   skúšobnou kópiou 0.69.0 a bez Lukášovho slova, koľko z limitu smie ísť na ne.
+
+## Stav 8. 12. 2026, 09:05 – E2a zlúčená, E1a beh B beží
+
+- E2a: nezávislá kontrola celej línie (kroky 1–3 + D1) – verdikt ok, v kóde 0 nálezov; jediný nález P3 sa týka
+  viet zoznamu zmien (rozhodnuté v changelog-069-podklady.md). Zlúčené do `rel-0.69` ako `6cde62900`
+  (strom zhodný s `f37a07281`, brána na ňom prešla: 1 088 testov, detekt, lint, dymové 150/0 v oboch režimoch).
+- E1a beh A: opravy `673f6cb08`, kontrola opráv ok, 0 nálezov.
+- E1a beh B (wf_aecc7adf-543): krok 1 = zlúčenie `rel-0.69` + karta Viac (`e1a-3.md` bez bodu 6), krok 2 = dodatok
+  vedúceho (`e1a-3-dodatok.md`: S1 popisy lišty, S2 „Hľadať v knižnici", S3 snímky s naplnenou knižnicou + bod 6).
+  Dôvod rozdelenia: krok „karta Viac" je sám najväčší krok línie; snímky s naplnenou knižnicou sú samostatná
+  úloha v testoch a zaslúžia si čistý kontext.
+- Pre bránu 0.69: neoverené miesta z E2a – čítanie príznaku `without_objects` z intentu v `onStartCommand`
+  (dymový test volá `allTasks` reflexiou); správanie na telefóne (mobilné dáta bez modelu).

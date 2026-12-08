@@ -36,7 +36,7 @@ zjednotia a anglické sa preložia.
 - Server pre PC má nový riadok „Kopírovať adresu", ktorý je vidieť, kým server beží.
 - V albume so zapnutým „Zobraziť obsah všetkých priečinkov" sa dajú v ponuke ⋮ dočasne zobraziť vylúčené priečinky (po hesle na vylúčené priečinky); po zavretí albumu sa to samo vypne. Zamknuté priečinky sa nezobrazia nikdy.
 
-## Dodatok vedúceho E2a-D1 (ešte nezadané)
+## Dodatok vedúceho E2a-D1 (f37a07281) – hotové
 
 - Keď na mobilných dátach spustíš spracovanie bez hľadania predmetov, appka to už neohlási ako chybu.
 
@@ -74,3 +74,21 @@ zjednotia a anglické sa preložia.
 - Popisy kariet v spodnej lište sú vidno stále (Fotky, Priečinky, Hľadať, Viac), nielen pod vybranou kartou.
 - Hľadanie v celej knižnici sa volá „Hľadať v knižnici" (kratšie, zmestí sa do poľa). Vety vyššie, ktoré hovoria
   „Hľadať v celej knižnici", treba pri písaní zoznamu zmien prepísať.
+
+## Rozhodnutia vedúceho po nezávislej kontrole celej línie E2a (8. 12., verdikt ok, v kóde bez nálezu)
+
+- Veta „Automatické albumy (Videá, GIFy, RAW) sa nedajú zmazať ako priečinok…" do zoznamu zmien NEJDE. Je to
+  poistka bez viditeľného účinku: dlaždicu automatického albumu v 0.69 nič nevytvára, Lukáš by čítal o funkcii,
+  ktorú nemá ako vyvolať.
+- Anglické vety kroku 2 sa nepoužijú (slovenský preklad je vyššie). Základ pre časť E2a = 13 viet kroku 3 bez vety
+  o automatických albumoch + veta D1.
+- Známe drobnosti pod prahom nálezu (do zoznamu zmien nejdú, ostávajú v poznámkach): riadok „Kopírovať adresu" sa
+  po zastavení servera môže pri otvorenom hľadaní v Nastaveniach ukázať ešte najviac 1,5 s; stará chyba hľadania
+  predmetov z predošlého behu ostane vidno aj po „Spustiť bez hľadania predmetov", kým sa hľadanie predmetov znova
+  nespustí.
+
+## E1a opravy po kontrole (673f6cb08) – nová veta oproti kroku 2
+
+- Po zamknutí priečinka alebo vypnutí skrytých sa na kartách nikdy neukáže starý zoznam, ani keď sa ešte načítavali.
+- (Veta o poli hore sa prepíše podľa A43: „Pole Hľadať hore otvorí hľadanie v knižnici z každej karty a nechá ťa
+  na tej istej karte.")

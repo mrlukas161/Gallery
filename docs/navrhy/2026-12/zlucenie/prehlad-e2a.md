@@ -1,5 +1,5 @@
 # Prehľad línie E2a pre krok 3 línie E1a (zjednotené ovládanie a texty)
-Stav: __STAV__ · zlúčenie do `rel-0.69`: __ZLUCENIE__ · posledný commit línie: __HEAD_E2A__
+Stav: hotová; nezávislá kontrola celej línie (kroky 1–3 + D1): verdikt ok, v kóde bez nálezu · zlúčenie do `rel-0.69`: `6cde62900` (zlučovací commit, 8. 12. 2026; strom zhodný s `f37a07281`) · posledný commit línie: `f37a07281`
 
 Čo E2a priniesla a čo z toho krok 3 línie E1a POUŽIJE (nekopíruje, nemení). Presné podpisy sú v KDoc pri kóde –
 pri rozpore platí kód.
@@ -18,7 +18,11 @@ pri rozpore platí kód.
 - `IndexStartFlow.confirmOnMetered(activity, sizeText, action)` – otázka pred sťahovaním modelu na mobilných dátach.
 - Rozpis podľa úloh: `dialogs/IndexDetailDialog.show(activity, onStarted = {})` – jeden spoločný dialóg, má
   tlačidlo „Spracovať všetko".
-__D1__
+- Dodatok D1 (commit f37a07281): voľba „Spustiť bez hľadania predmetov" posiela službe vlastný príznak
+  `IndexingService.EXTRA_WITHOUT_OBJECTS` (`IndexingService.start(context, task, allowMetered = false,
+  withoutObjects = false)`); o hľadaní predmetov pri „Spracovať všetko" rozhoduje čistá funkcia
+  `ClipModelPolicy.manualClip` (spustiť / vynechať potichu / vynechať s dôvodom). Krok 3 volá LEN
+  `IndexStartFlow.start(…)` – službu priamo s príznakom nespúšťa a nič z toho nekopíruje.
 
 ## 2. Mazanie – `helpers/DeletePolicy.kt`, `dialogs/DeleteConfirmation.kt`
 - Pravidlo: pri zapnutom Koši ide všetko do Koša; natrvalo len v Koši a pri vypnutom Koši; potvrdenie je vždy.

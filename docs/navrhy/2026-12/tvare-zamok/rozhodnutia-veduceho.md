@@ -8,8 +8,10 @@ Obe oponentúry: „zadať po úpravách". Tento súbor je tie úpravy. Kde sa l
 ## 0. Dve zásady, ktoré stoja nad všetkým
 
 **Z1 – Obsah súboru mimo rozsahu sa na pozadí nikdy nečíta.**
-„Mimo rozsahu" = cesta, ktorú nepustí `IndexScope.allows`: zamknutý priečinok (aj zamknutý predok),
-vylúčený priečinok, skrytá fotka, priečinok s `.nomedia`. Všade v textoch aj v kóde píš
+„Mimo rozsahu" = cesta, ktorú nepustí `IndexScope.allows`: zamknutý priečinok (aj zamknutý predok)
+alebo vylúčený priečinok – presne to, čo dnes rozhoduje `Visibility.allows`. Skryté priečinky (`.nomedia`)
+a skryté fotky do rozsahu PATRIA ako dnes; ich zobrazenie rieši `Visibility` (oprava 8. 12. podľa mapy mien,
+pôvodné znenie ich mylne rátalo mimo rozsahu – kód sa kvôli tomu nemení). Všade v textoch aj v kóde píš
 „zamknuté a vylúčené", nie len „zamknuté" (N6 – appka sama vylučuje napr. priečinok nálepiek).
 „Čítať obsah" = pixely, EXIF, hlavička (rozmery), bajty na kľúč. Úloha takú cestu preskočí bez zápisu.
 
@@ -84,10 +86,9 @@ platí rozsah (žiadna výnimka). Dôsledok pre obnovu → R9b.
   Počet takto čakajúcich operácií sa nikde neukazuje (prezradil by počet tvárí v zámku).
 - R9b – obnova zo zálohy (`PeopleBackup.restore`, `PeopleBackupExtras.plan`): prísne, bez výnimky.
   Pisateľ overí v kóde, čo z obnovy ide cez operácie (tie čakajú podľa R9a) a čo priamo (`missing()`,
-  bez opakovania). Pre priamu časť: do hlásenia po obnove pribudne veta **bez počtu**, a to vždy, keď
-  v čase obnovy existuje aspoň jeden zamknutý alebo vylúčený priečinok (nie podľa toho, či sa niečo
-  preskočilo): „Údaje k fotkám v zamknutých a vylúčených priečinkoch sa obnovia až po ich odomknutí
-  a zopakovaní obnovy." Ak sa ukáže, že aj priama časť sa dá lacno odložiť rovnakým čakaním ako R9a
+  bez opakovania). Pre priamu časť: do hlásenia po obnove pribudne veta **bez počtu** – podmienku
+  spresňuje M10 v oddiele 8 (len keď obnova naozaj niečo vynechala pre rozsah): „Údaje k fotkám
+  v zamknutých a vylúčených priečinkoch sa obnovia až po ich odomknutí a zopakovaní obnovy." Ak sa ukáže, že aj priama časť sa dá lacno odložiť rovnakým čakaním ako R9a
   (bez novej tabuľky a bez zmeny verzie), pisateľ to navrhne ako variant a rozhodnem pri kontrole zadaní.
 
 **R10 – počítadlo „Tváre" v `IndexStatus`: áno** (krok 6). K tomu N12: jeden menovateľ priebehu v2
@@ -202,7 +203,7 @@ zámkov – poradie zlúčenia určím podľa toho, ktorá línia bude hotová p
 1. **Základ, rohatka a osoba bez odtlačkov** – `Visibility.loaded`, `IndexScope.reliable`, `ScopeWork`,
    statický test (N4, N5, N8), R10a.
 2. **Preklopenie a kľúče** – relinker (rozsah na kandidátoch, R2), `precomputeKeys`, T1 (R8), nález 4,
-   nález 5, N11, **R12**.
+   nález 5, N11. (R12 padlo – oddiel 9, P1.)
 3. **Presun a premenovanie v appke** – R11.
 4. **Prepracovanie, fronta, denná oprava** – `RefreshFaces` (R6, R7, N10, N14).
 5. **Dopĺňanie údajov** – `FaceMetaBackfill` (R5, N15).
@@ -250,3 +251,85 @@ Bez odpovede platí prísny variant v celom rozsahu.
   mimo `faces/` sa z presunov nevolá nič z tvárí okrem `FaceRotation`.
 Neoverené (len telefón): stav prepnutia na oboch telefónoch; podiel tvárí, ktoré dobehnutie z uloženého
 rámčeka naozaj spočíta; či presun v appke medzi úložiskami zachová čas zmeny.
+
+## 8. Rozhodnutia k otázkam mapy mien (M1–M10, 8. 12. ráno)
+
+Mapa `zadaniaTvare/mapa-mena.md` položila desať otázok. Rozhodnutia sú záväzné rovnako ako R1–R13; kde sa líšia
+od oddielov 0–2, platí tento oddiel.
+
+| Č. | Otázka | Rozhodnutie |
+|---|---|---|
+| M1 | R10a, zmiešaný prípad: časť priradených fotiek chýba, časť je v rozsahu, ale bez odtlačku; žiadna viditeľná s odtlačkom, žiadna v zámku | **Riadok 4 tabuľky R10a:** osoba bez tvárí, BEZ „fotky sa nenašli" (aspoň jedna fotka existuje, veta by klamala). |
+| M2 | R9a – mechanizmus čakania | **Mechanizmus A:** `wait_key` s predponou `scope:`, `deferred_at = NULL`, `READY` pustí aj `scope:%`, `parkStale` ich neparkuje, `countFaceOpsWaiting` ich neráta. Len texty dotazov, žiadna zmena entity, stĺpca ani verzie family.db. **Poistka:** operácie čakajúce na rozsah nesmú zdržať ani vytlačiť bežné operácie – buď ich vyberá samostatný dotaz až po bežných, alebo ich spoločný dotaz radí na koniec; ak má výber limit, čakajúce na rozsah doň bežným nezasahujú. Test: 500 operácií čakajúcich na rozsah a jedna bežná → bežná sa použije v prvom prechode. Opakovanie čakajúcich nesmie samo spustiť ďalší prechod (žiadna slučka). |
+| M3 | Hlásenie po obnove a počty | Tváre mimo rozsahu sa NERÁTAJÚ do `r.deferred` ani do `e.missing`. Idú do samostatných polí `outOfScope`, ktoré sa nikde neukazujú a slúžia len na podmienku vety (M10). |
+| M4 | R9b – odložiť aj priamu časť obnovy (automatické priradenia, „nie je to on", ignorované) novým typom operácie | **Nie.** V tejto línii len veta. Nový typ operácie by menil formát, ktorý si telefóny posielajú. |
+| M5 | R13 – rozšíriť výber dobehnutia | **Áno.** Dobieha sa tvár bez odtlačku, v rozsahu, so súborom na disku, ktorá je v `faces_v2.db` ako `STATE_MISSING`, nikdy neskúsená (`tries = 0`), alebo zlyhaná s `tries < MAX_TRIES`; a tiež tvár BEZ riadku v `faces_v2.db` s `detectedAt < switchedAt`. Každý pokus sa zapíše do `faces_v2.db` (riadok sa pri prvom pokuse založí), takže `MAX_TRIES` prácu ohraničí. Žiadna zmena entít. |
+| M6 | R13 – rozpočet 300 fotiek na batérii | **Áno**, rovnako ako prepočet v2 a `precomputeKeys`; pri nabíjaní bez limitu. |
+| M7 | N12 – menovateľ priebehu | **Menovateľ = všetky tváre, čitateľ = hotové + mimo rozsahu.** Zamknutie priečinka tak číslo nezmení a nedá sa z neho vyčítať, koľko tvárí je v zámku. Čitateľ nikdy neprekročí menovateľ (test). |
+| M8 | Fotka sa dostala do zámku skôr, než mala obsahový kľúč; operácia čaká na kľúč a po 90 dňoch sa zaparkuje | **Neostane to len zdokumentované.** Pred `parkStale` pribudne dotaz, ktorý ODPARKUJE nepoužité operácie, ktorých `wait_key` sa medzitým objavil v `content_keys` (po odomknutí kľúče dopočíta `precomputeKeys`). Len text dotazu. Pisateľ overí, že staršia operácia sa po odparkovaní rieši rovnakými pravidlami `FaceRules` ako operácia odložená kratšie než 90 dní; ak nie, napíše prečo a prípad sa zdokumentuje ako nepokrytý. Test: zaparkovaná operácia + kľúč pribudne → použije sa. |
+| M9 | Z1 a skryté / `.nomedia` | Opravený text Z1 (oddiel 0): rozsah je presne `IndexScope.allows` = zamknuté a vylúčené. Kód sa nemení. |
+| M10 | R9b – veta po obnove by sa pri predvolene vylúčenom priečinku nálepiek ukazovala každému, vždy | **Veta sa ukáže len vtedy, keď obnova aspoň jeden záznam naozaj vynechala preto, že jeho cesta je mimo rozsahu** (pole `outOfScope` > 0 v ktorejkoľvek časti obnovy). Stále BEZ počtu. Mení pôvodné znenie R9b („vždy, keď existuje zamknutý alebo vylúčený priečinok"): cesty sú v samotnej zálohe, veta teda neprezradí nič, čo by v nej nebolo. Rozhoduje sa len podľa ciest, obsah súborov sa nečíta. |
+
+Poznámky z mapy, ktoré beriem na vedomie bez rozhodnutia: tváre v zámku po prepnutí na v2 vypadnú z modelu
+rozpoznávania až do odomknutia a dobehnutia (dôsledok R3 + R13, je to zámer); T3/T5 ostávajú mimo línie.
+
+## 9. Rozhodnutia k otázkam mapy presunov (P1–P7, 8. 12. ráno) – R12 PADÁ
+
+Mapa `zadaniaTvare/mapa-presuny.md` preverila R12 a švík pre R11. Rozhodnutia sú záväzné; kde sa líšia od
+oddielov 0–5, platí tento oddiel.
+
+**P1 – R12 (zhoda podľa mena, veľkosti a času pre súbory mimo rozsahu) sa NEROBÍ.**
+Mapa našla prípad, keď by R12 spojilo dva rôzne súbory a natrvalo pripísalo mená k nesprávnym rámčekom (kópia
+v zámku so zachovaným časom, originál otočený cez EXIF a potom zmazaný), a ďalšie riziká (zmazanie do Koša vyzerá
+ako presun; pri nespoľahlivom rozsahu by sa párovala celá knižnica). Upravené R12 s piatimi podmienkami, overením
+po návrate do rozsahu a vracaním preklopenia je priveľa nového trvalého stavu pre okrajový prípad. Mená sú
+nenahraditeľné – nesprávne preklopenie je horšie než dočasne sivá osoba. Platí preto náhradný plán z R12:
+- **Presun mimo appky do zamknutého alebo vylúčeného priečinka:** záznamy tvárí ostanú na starej ceste. Osoba,
+  ktorá tým príde o všetky viditeľné tváre, sa ukáže sivo „fotky sa nenašli" (N2, prvá možnosť). Po zrušení zámku
+  ju bežný relinker podľa kľúča vráti. Je to ZNÁME OBMEDZENIE: patrí do dokumentácie línie, do zoznamu zmien
+  (rada: fotky do zamknutého priečinka presúvaj v Galérii+) a do „čo línia nepokrýva".
+- **N3 v `tallyOf` (krok 7):** tvár, ktorej súbor chýba, ale MediaStore má v zamknutom alebo vylúčenom priečinku
+  obrázok s rovnakým menom súboru a veľkosťou (`RelinkData.queryImagesWithSize` + `allows`; súbor sa NEČÍTA, len
+  metadáta), sa pri sčítaní pred prepnutím ráta ako `outOfScope`, nie `missing`. Je to len počítanie – nič sa
+  nikam nezapisuje a žiadny záznam sa nepresúva, takže nesprávna zhoda nemôže pokaziť mená. Test `readyToSwitch`
+  pre tento prípad.
+- Z kroku 2 vypadáva všetko k R12 (`NewKey.Verify`, prefs `faces_relink_unverified` / `faces_relink_rejected`,
+  druhý prechod relinkera). V zozname testov oddielu 5 sa riadok „presun správcom súborov do zámku" mení na:
+  „osoba sivo, po zrušení zámku sa vráti s menom; mená sa nikam nepreklopia".
+- Kontrola zadaní overí, že R12 v žiadnom zadaní neostalo.
+
+**P2 – Z1 a skryté / `.nomedia`:** vyriešené v M9 (opravený text Z1, kód bez zmeny).
+
+**P3 – kam zavesiť R11.** Jedna funkcia `followMoves(páry stará → nová cesta)` vedľa `FaceRelinker`, volaná
+z dvoch miest:
+- (b) obal v `tryCopyMoveFilesTo` pre PRESUN (nie kópiu): zdroje sa pred presunom zmerajú (stat), po presune sa
+  páry odovzdajú `followMoves`. Pokryje aj presun z dlaždíc priečinkov;
+- `updateDBMediaPath` pre premenovanie jedného súboru a skrytie / odkrytie (dnešných 5 volaní).
+Premenovanie priečinka ide cez `followFolderRename(starý, nový)`.
+Poistky: funkcia je idempotentná (druhé volanie pre ten istý pár nič nespraví); stráž na disku pred zápisom –
+stará cesta neexistuje, nová existuje a veľkosť sedí s tým, čo sa zmeralo pred presunom alebo s `content_keys`;
+cesta sa NIKDY neháda – pri konflikte „ponechať obe" alebo pri neznámom cieľovom mene sa nespraví nič.
+`followMoves` robí len Move s preneseným kľúčom (`Carry`); keď by `decide` chcel Transfer (na novej ceste už tváre
+sú), nezapíše sa nič a pár ostane bežnému relinkeru. Presun do Koša sa nenasleduje (cesta v Koši je súkromná
+a `allows` by ju pustil). Každý zo 17 riadkov tabuľky mapy dostane v zadaní verdikt: pokrytý ktorým volaním, alebo
+`KNOWN_GAPS` s dôvodom; statický test stráži miesta volania.
+
+**P4 – obnova z Koša na inú cestu** (`restoreRecycleBinPaths`, `PcDeleter.restoreOne`): **pokryť**, len keď cieľ
+nie je pôvodná cesta; rovnaké poistky ako P3.
+
+**P5 – hromadné premenovania** (`RenameDialog` pre súbory, `RenameItemsDialog` pre priečinky; cesty nevracajú):
+**známa medzera** (`KNOWN_GAPS` s dôvodom). V rozsahu ich dobehne bežný relinker podľa kľúča; v zamknutom priečinku
+ostanú záznamy na starých cestách – osoba sa neukáže (staré cesty sú stále v zamknutom priečinku), meno ostane
+v databáze. Prestavba dialógov knižnice do tejto línie nepatrí.
+
+**P6 – nález 5, súbeh fronty:** `FaceRefreshQueue.rename` je povinné a má byť pod tým istým zámkom ako ostatné
+zmeny fronty. Sprísnenie `RefreshFaces.refreshAll` („chýbajúca cesta je vybavená, len keď na nej už nie sú tváre")
+len vtedy, keď pisateľ ukáže, že nevytvorí položku, ktorá vo fronte ostane natrvalo (zmazaná fotka s tvárami).
+Inak len `rename` a súbeh opísať v rizikách. Žiadna slučka, žiadna trvalá položka.
+
+**P7 – N11:** **áno**, `FaceMetaBackfill.run` zapíše `face_meta_pass_at` len vtedy, keď sa hodnota od začiatku
+behu nezmenila (súbežné `markPending` sa neprepíše). Test súbehu čistou funkciou.
+
+Zistenie mapy, ktoré sa stáva pravidlom: dnes `Transfer` vráti `TRANSFERRED` aj vtedy, keď sa rozmery nedali
+prečítať, a pár sa už nezopakuje. R11 to nesmie zdediť (Transfer nerobí vôbec); oprava samotného relinkera patrí
+do kroku 2 len vtedy, ak je to zmena jednej podmienky s testom – inak do rizík.

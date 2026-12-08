@@ -1,5 +1,8 @@
 # Línia E1a — dodatok vedúceho ku kroku 3 (po pohľade na snímky kroku 2)
-Je súčasťou zadania `e1a-3.md`. Kde sa od neho líši, platí tento dodatok. Rozhodnutia A42 a A43 sú zapísané
+V druhom behu línie je tento dodatok SAMOSTATNÝ, posledný krok (po zadaní `e1a-3.md`): robíš S1, S2, S3 a bod 6
+„Snímky" zo zadania `e1a-3.md` (ten krok pred tebou vynechal). Karta Viac, zlúčenie `rel-0.69` a všetko ostatné
+z `e1a-3.md` je už hotové a commitnuté – nerob to znova, len na to nadväzuj. Kde sa dodatok od `e1a-3.md` líši,
+platí dodatok. Rozhodnutia A42 a A43 sú zapísané
 v <scratchpad>/plan-wt/docs/navrhy/2026-12/ux/rozhodnutia-ui.md (oddiel „Rozhodnutia po snímkach kroku 2").
 
 Podklad: snímky `<scratchpad>/diag/snimky/069/krok2/01…05-*.png` (411 × 915 dp, slovenčina, svetlá aj tmavá téma).
@@ -53,3 +56,13 @@ Podklad: snímky `<scratchpad>/diag/snimky/069/krok2/01…05-*.png` (411 × 915 
 ## Čo z kroku 2 ostáva bez zmeny
 Odkaz „Všetky spomienky ›" pri prázdnej knižnici (A13), čipy Zbierok, texty prázdnych stavov a obsah ⋮ na
 Priečinkoch som na snímkach videl a sú v poriadku.
+
+## Výsledok kroku
+- Čo si zmenil pri S1 a S2 (súbory, kľúče textov, testy) a zoznam všetkých miest, kde bolo „v celej knižnici".
+- Zoznam snímok s jednou vetou ku každej: čo je na nej vidno a čo si na nej skontroloval (orezané texty, prekrytie
+  lištou, nečitateľné farby, nejednotný vzhľad oproti Nastaveniam). Čo si opravil a čo ostáva ako riziko.
+- A39: koľko celých riadkov náhľadov je vidno s kartou Spomienka a koľko bez nej (čísla z testu).
+- `changelog` za CELÚ líniu E1a (vety z kroku pred tebou prevezmi a oprav podľa S2 – pole sa volá „Hľadať
+  v knižnici"); `not_verified` poctivo.
+- Záverečné overenie celej línie je na tebe (tri behy podľa `SPOLOCNE.md`, každý raz, všetko exit=0;
+  `git status --short app/schemas` prázdny). Snímky necommituj.
