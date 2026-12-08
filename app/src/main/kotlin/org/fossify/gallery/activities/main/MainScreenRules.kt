@@ -43,6 +43,44 @@ object MainScreenRules {
         else -> SearchHint.LIBRARY
     }
 
+    /** Čo urobí Späť na hlavnej obrazovke. */
+    enum class Back {
+        /** zavrie pole v hornej lište */
+        CLOSE_SEARCH,
+
+        /** Priečinky vyjdú zo skupiny podpriečinkov o úroveň vyššie */
+        SUBFOLDER_UP,
+
+        /** vráti sa na úvodnú kartu */
+        START_TAB,
+
+        /** appka skončí (zamkne sa) */
+        EXIT,
+    }
+
+    /**
+     * Späť: otvorené pole sa zavrie; otvorená skupina podpriečinkov ([inSubfolderGroup]) má prednosť, ale len keď
+     * sú Priečinky na obrazovke (pri výbere pre inú appku a v núdzovom režime sú len ony) – skupina na skrytej
+     * karte sa potichu nezatvára; inak sa iná karta vráti na úvodnú a úvodná karta appku zavrie. [tab] = karta na
+     * obrazovke (null = ešte žiadna).
+     */
+    fun back(
+        tab: MainTab?,
+        startTab: MainTab,
+        searchOpen: Boolean,
+        inSubfolderGroup: Boolean,
+        pickMode: Boolean,
+        emergency: Boolean,
+    ): Back {
+        val onlyFolders = pickMode || emergency
+        return when {
+            searchOpen -> Back.CLOSE_SEARCH
+            inSubfolderGroup && (tab == MainTab.FOLDERS || onlyFolders) -> Back.SUBFOLDER_UP
+            !onlyFolders && tab != startTab -> Back.START_TAB
+            else -> Back.EXIT
+        }
+    }
+
     /** Odkaz pod poľom („Hľadať v knižnici") je len pri filtrovaní s neprázdnym textom, nikdy pri výbere. */
     fun showSwitchToSearch(text: String, pickMode: Boolean): Boolean = text.isNotEmpty() && !pickMode
 

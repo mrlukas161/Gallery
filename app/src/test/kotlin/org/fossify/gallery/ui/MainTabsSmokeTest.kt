@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.os.Environment
 import android.view.View
 import android.view.ViewGroup
 import android.widget.RadioButton
@@ -13,6 +14,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.viewpager.widget.ViewPager
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import org.fossify.commons.adapters.MyRecyclerViewAdapter
 import org.fossify.commons.extensions.baseConfig
 import org.fossify.commons.views.MySearchMenu
 import org.fossify.gallery.R
@@ -22,6 +24,7 @@ import org.fossify.gallery.activities.main.MainScreenState
 import org.fossify.gallery.activities.main.MainTab
 import org.fossify.gallery.activities.main.navId
 import org.fossify.gallery.activities.main.titleRes
+import org.fossify.gallery.adapters.DirectoryAdapter
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.DIRECTORY
 import org.fossify.gallery.safety.TestCopy
@@ -39,6 +42,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowDialog
+import java.io.File
 
 // Štyri karty hlavnej obrazovky (E1a krok 1): úvodná karta, prepnutie (ťuk aj potiahnutie) volá onShown, otočenie
 // zachová kartu a jej obsah, predvolený priečinok a „Zobraziť všetko" pri studenom štarte, Späť, pole v lište,
@@ -165,6 +169,118 @@ class MainTabsSmokeTest {
             }
         }
     }
+
+    // brana069 bod 2: skupina podpriečinkov otvorená na Priečinkoch a karta prepnutá na úvodné Fotky – Späť nesmie
+    // potichu vyjsť o úroveň na skrytej karte, appka skončí (onBackPressedCompat = false) a skupina ostane
+    @Test
+    fun spatNaUvodnejKarteNevychadzaZPodpriecinkovSkrytejKarty() {
+        openedGroupOnFolders(startTab = MainTab.PHOTOS) { activity, prefix ->
+            activity.findViewById<View>(MainTab.PHOTOS.navId).performClick()
+            SmokeEnv.settle()
+            assertEquals(MainTab.PHOTOS.ordinal, pager(activity).currentItem)
+            assertFalse("Späť na úvodnej karte appku nezavrelo", backPressed(activity))
+            assertEquals("Späť zmenilo skupinu na skrytej karte Priečinky", prefix, currentPathPrefix(activity))
+        }
+    }
+
+    // opačne: na Priečinkoch v skupine Späť vyjde o úroveň (doterajšie správanie), karta ostane
+    @Test
+    fun spatNaPriecinkochVSkupineVyjdeOUroven() {
+        openedGroupOnFolders(startTab = MainTab.PHOTOS) { activity, _ ->
+            assertTrue("Späť v skupine nemá zavrieť appku", backPressed(activity))
+            assertEquals("Späť nevyšlo zo skupiny", "", currentPathPrefix(activity))
+            assertEquals("Späť v skupine prepol kartu", MainTab.FOLDERS.ordinal, pager(activity).currentItem)
+        }
+    }
+
+    // brana069 bod 4: prepnutie karty ukončí výber viacerých (FoldersTab/PhotosTab.onHidden → finishActMode)
+    @Test
+    fun prepnutieKartyUkonciVyberNaPriecinkoch() {
+        app.config.addIncludedFolder(SmokeFixtures(tmp.root).dir.absolutePath)
+        launch().use { scenario ->
+            scenario.onActivity { activity ->
+                SmokeEnv.dismissDialogs()
+                assertSelectionEndsOnTabSwitch(activity, activity.findViewById(R.id.directories_grid), "Priečinky")
+            }
+        }
+        SmokeEnv.assertNoBackgroundCrash("výber na Priečinkoch")
+    }
+
+    @Test
+    fun prepnutieKartyUkonciVyberNaFotkach() {
+        LibraryFixtures(withMemory = false).install()
+        setStartTab(MainTab.PHOTOS)
+        launch().use { scenario ->
+            scenario.onActivity { activity ->
+                SmokeEnv.dismissDialogs()
+                assertSelectionEndsOnTabSwitch(activity, grid(activity), "Fotky")
+            }
+        }
+        SmokeEnv.assertNoBackgroundCrash("výber na Fotkách")
+    }
+
+    private fun assertSelectionEndsOnTabSwitch(activity: MainActivity, grid: RecyclerView, name: String) {
+        val adapter = grid.adapter as? MyRecyclerViewAdapter ?: error("$name: mriežka bez adaptéra")
+        assertTrue("$name: mriežka je prázdna", adapter.itemCount > 0)
+        grid.scrollToPosition(0)
+        SmokeEnv.settle()
+        val item = grid.findViewHolderForAdapterPosition(0)?.itemView ?: error("$name: prvá položka nie je vykreslená")
+        item.performLongClick()
+        SmokeEnv.settle()
+        assertTrue("$name: dlhé podržanie nezačalo výber", actMode(adapter) != null)
+        assertTrue("$name: dlhé podržanie nič neoznačilo", selectedKeys(adapter).isNotEmpty())
+        activity.findViewById<View>(MainTab.SEARCH.navId).performClick()
+        SmokeEnv.settle()
+        assertEquals(MainTab.SEARCH.ordinal, pager(activity).currentItem)
+        println("DYM karty výber $name po prepnutí: ${selectedKeys(adapter).size} označených")
+        assertEquals("$name: výber ostal po prepnutí karty", null, actMode(adapter))
+        assertTrue("$name: po prepnutí karty ostalo niečo označené", selectedKeys(adapter).isEmpty())
+    }
+
+    private fun actMode(adapter: MyRecyclerViewAdapter): Any? = adapterField(adapter, "actMode")
+
+    private fun selectedKeys(adapter: MyRecyclerViewAdapter): Set<*> = adapterField(adapter, "selectedKeys") as Set<*>
+
+    private fun adapterField(adapter: MyRecyclerViewAdapter, name: String): Any? =
+        MyRecyclerViewAdapter::class.java.getDeclaredField(name).apply { isAccessible = true }.get(adapter)
+
+    // Pictures/Leto a Pictures/Zima, zapnuté zoskupovanie; na Priečinkoch otvorená skupina Pictures
+    private fun openedGroupOnFolders(startTab: MainTab, block: (MainActivity, String) -> Unit) {
+        @Suppress("DEPRECATION")
+        val pictures = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+        val fixtures = SmokeFixtures(tmp.root)
+        CollectionsFixtures.folder(app, File(pictures, "Leto"), fixtures.photos[0])
+        CollectionsFixtures.folder(app, File(pictures, "Zima"), fixtures.photos[1])
+        app.config.groupDirectSubfolders = true
+        setStartTab(startTab)
+        launch().use { scenario ->
+            scenario.onActivity { activity ->
+                SmokeEnv.dismissDialogs()
+                activity.findViewById<View>(MainTab.FOLDERS.navId).performClick()
+                SmokeEnv.settle()
+                val adapter = activity.findViewById<RecyclerView>(R.id.directories_grid).adapter as DirectoryAdapter
+                val group = adapter.dirs.firstOrNull { it.subfoldersCount > 1 }
+                assertNotNull("v mriežke nie je skupina podpriečinkov: ${adapter.dirs.map { it.path }}", group)
+                adapter.itemClick(group!!)
+                SmokeEnv.settle()
+                val prefix = currentPathPrefix(activity)
+                assertTrue("skupina sa neotvorila", prefix.isNotEmpty())
+                block(activity, prefix)
+            }
+        }
+        SmokeEnv.assertNoBackgroundCrash("Späť a podpriečinky")
+    }
+
+    private fun backPressed(activity: MainActivity): Boolean {
+        val result = MainActivity::class.java.getDeclaredMethod("onBackPressedCompat").apply { isAccessible = true }
+            .invoke(activity) as Boolean
+        SmokeEnv.settle()
+        return result
+    }
+
+    private fun currentPathPrefix(activity: MainActivity): String =
+        MainActivity::class.java.getDeclaredField("mCurrentPathPrefix").apply { isAccessible = true }
+            .get(activity) as String
 
     @Test
     fun poleNaPriecinkochPriVypnutomNastaveniFiltruje() {

@@ -884,37 +884,39 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     }
 
     override fun onBackPressedCompat(): Boolean {
-        // štandard spodnej navigácie: Späť na inej karte sa najprv vráti na úvodnú kartu,
-        // až ďalšie Späť appku zavrie (v núdzovom režime sú len Priečinky)
-        if (!mIsThirdPartyIntent && !mState.emergency && !binding.mainMenu.isSearchOpen) {
-            val start = MainTab.readStartTab(getSharedPreferences(MainTab.PREFS, MODE_PRIVATE))
-            // rozkliknuté podpriečinky („Skupina priamych podpriečinkov") majú prednosť: Späť najprv
-            // vyjde o úroveň vyššie, až potom sa vráti na úvodnú kartu
-            val inSubfolders = mShownTab == MainTab.FOLDERS
-                && config.groupDirectSubfolders
-                && mCurrentPathPrefix.isNotEmpty()
-            if (!inSubfolders && mShownTab != start) {
-                binding.mainPager.setCurrentItem(start.ordinal, true)
-                return true
+        // štandard spodnej navigácie: Späť na inej karte sa najprv vráti na úvodnú kartu, až ďalšie Späť appku
+        // zavrie; rozkliknuté podpriečinky („Skupina priamych podpriečinkov") majú na Priečinkoch prednosť
+        val start = MainTab.readStartTab(getSharedPreferences(MainTab.PREFS, MODE_PRIVATE))
+        val action = MainScreenRules.back(
+            tab = mShownTab,
+            startTab = start,
+            searchOpen = binding.mainMenu.isSearchOpen,
+            inSubfolderGroup = config.groupDirectSubfolders && mCurrentPathPrefix.isNotEmpty(),
+            pickMode = mIsThirdPartyIntent,
+            emergency = mState.emergency,
+        )
+        return when (action) {
+            MainScreenRules.Back.CLOSE_SEARCH -> {
+                binding.mainMenu.closeSearch()
+                true
             }
-        }
 
-        return if (binding.mainMenu.isSearchOpen) {
-            binding.mainMenu.closeSearch()
-            true
-        } else if (config.groupDirectSubfolders) {
-            if (mCurrentPathPrefix.isEmpty()) {
-                appLockManager.lock()
-                false
-            } else {
+            MainScreenRules.Back.SUBFOLDER_UP -> {
                 mOpenedSubfolders.removeAt(mOpenedSubfolders.lastIndex)
                 mCurrentPathPrefix = mOpenedSubfolders.last()
                 setupAdapter(mDirs)
                 true
             }
-        } else {
-            appLockManager.lock()
-            false
+
+            MainScreenRules.Back.START_TAB -> {
+                binding.mainPager.setCurrentItem(start.ordinal, true)
+                true
+            }
+
+            MainScreenRules.Back.EXIT -> {
+                appLockManager.lock()
+                false
+            }
         }
     }
 
