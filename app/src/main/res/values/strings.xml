@@ -169,7 +169,7 @@
     <!-- Server pre PC (lokálna sieť) -->
     <string name="pc_server_title">Server pre PC (Wi-Fi)</string>
     <string name="pc_server_tap_to_start">Vypnutý — ťuknutím spustíš server; adresa pre PC sa rovno skopíruje do schránky</string>
-    <string name="pc_server_running_at">Beží: %1$s\nŤuknutím zastavíš · podržaním znova skopíruješ adresu</string>
+    <string name="pc_server_running_at">Beží: %1$s\nŤuknutím zastavíš · adresu skopíruješ riadkom „Kopírovať adresu“</string>
     <string name="pc_server_link_copied">Adresa skopírovaná: %1$s — na PC prilep do prehliadača (Ctrl+V)</string>
     <string name="pc_marked_title">Fotky označené z PC</string>
     <string name="pc_marked_message">Z PC galérie je označených súborov na zmazanie: %1$d. Vymazať ich teraz z telefónu?</string>

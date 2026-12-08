@@ -134,6 +134,10 @@ class SlovakTextsTest {
             "e2a_delete_nothing_locked" to "Zamknuté priečinky sa hromadne nemažú. Vyber ich jednotlivo.",
             "e2a_delete_nothing_virtual_locked" to
                 "Kôš, Obľúbené a zamknuté priečinky sa hromadne nemažú. Vyber ich jednotlivo.",
+            // IndexStartFlow (A34): presná veta, keď spracovanie už beží
+            "e2a_index_already_running" to "Spracovanie už beží. Spustí sa len to, čo ešte nebeží.",
+            "e2a_index_detail_process_all" to "Spracovať všetko",
+            "e2a_pc_server_copy" to "Kopírovať adresu",
             "sort_by" to "Zoradiť",
             "create_new_folder" to "Vytvoriť nový priečinok",
             "about" to "O aplikácii",

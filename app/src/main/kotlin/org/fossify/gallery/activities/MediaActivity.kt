@@ -73,6 +73,7 @@ import org.fossify.gallery.extensions.emptyTheRecycleBin
 import org.fossify.gallery.extensions.favoritesDB
 import org.fossify.gallery.extensions.getCachedMedia
 import org.fossify.gallery.extensions.getHumanizedFilename
+import org.fossify.gallery.extensions.handleExcludedFolderPasswordProtection
 import org.fossify.gallery.extensions.isDownloadsFolder
 import org.fossify.gallery.extensions.launchAbout
 import org.fossify.gallery.extensions.launchCamera
@@ -309,9 +310,10 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     override fun onStop() {
         super.onStop()
 
-        if (config.temporarilyShowHidden) {
+        if (config.temporarilyShowHidden || config.temporarilyShowExcluded) {
             mTempShowHiddenHandler.postDelayed({
                 config.temporarilyShowHidden = false
+                config.temporarilyShowExcluded = false
             }, SHOW_TEMP_HIDDEN_DURATION)
         } else {
             mTempShowHiddenHandler.removeCallbacksAndMessages(null)
@@ -322,6 +324,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         super.onDestroy()
         if (config.showAll && !isChangingConfigurations) {
             config.temporarilyShowHidden = false
+            config.temporarilyShowExcluded = false
             unregisterFileUpdateListener()
             GalleryDatabase.destroyInstance()
         }
@@ -375,6 +378,9 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             findItem(R.id.temporarily_show_hidden).isVisible = !config.shouldShowHidden
             findItem(R.id.stop_showing_hidden).isVisible =
                 (!isRPlus() || isExternalStorageManager()) && config.temporarilyShowHidden
+            // vylúčené priečinky mení len „Zobraziť obsah všetkých priečinkov" (MediaFetcher.getFoldersToScan)
+            findItem(R.id.temporarily_show_excluded).isVisible = mShowAll && !config.temporarilyShowExcluded
+            findItem(R.id.stop_showing_excluded).isVisible = mShowAll && config.temporarilyShowExcluded
 
             findItem(R.id.set_as_default_folder).isVisible = !isDefaultFolder
             findItem(R.id.unset_as_default_folder).isVisible = isDefaultFolder
@@ -412,6 +418,8 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
                 R.id.open_recycle_bin -> openRecycleBin()
                 R.id.temporarily_show_hidden -> tryToggleTemporarilyShowHidden()
                 R.id.stop_showing_hidden -> tryToggleTemporarilyShowHidden()
+                R.id.temporarily_show_excluded -> tryToggleTemporarilyShowExcluded()
+                R.id.stop_showing_excluded -> tryToggleTemporarilyShowExcluded()
                 R.id.column_count -> changeColumnCount()
                 R.id.set_as_default_folder -> setAsDefaultFolder()
                 R.id.unset_as_default_folder -> unsetAsDefaultFolder()
@@ -875,6 +883,25 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     private fun toggleTemporarilyShowHidden(show: Boolean) {
         mLoadedInitialPhotos = false
         config.temporarilyShowHidden = show
+        getMedia()
+        refreshMenuItems()
+    }
+
+    // ako na hlavnej obrazovke: zapnutie len cez heslo vylúčených priečinkov, vypnutie bez hesla; zamknuté priečinky
+    // vyraďuje GetMediaAsynctask aj tak (isFolderProtected)
+    private fun tryToggleTemporarilyShowExcluded() {
+        if (config.temporarilyShowExcluded) {
+            toggleTemporarilyShowExcluded(false)
+        } else {
+            handleExcludedFolderPasswordProtection {
+                toggleTemporarilyShowExcluded(true)
+            }
+        }
+    }
+
+    private fun toggleTemporarilyShowExcluded(show: Boolean) {
+        mLoadedInitialPhotos = false
+        config.temporarilyShowExcluded = show
         getMedia()
         refreshMenuItems()
     }
