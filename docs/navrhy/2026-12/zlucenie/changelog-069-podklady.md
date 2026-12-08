@@ -1,0 +1,41 @@
+# Podklady k zoznamu zmien 0.69.0 (vety z krokov línií)
+
+Zbiera vedúci počas behu línií. Výsledný zoznam zmien píše vedúci po bráne; vety sa ešte skrátia,
+zjednotia a anglické sa preložia.
+
+## E1a krok 1 (a9d78661b) – štyri karty
+
+- Hlavná obrazovka má štyri karty: Fotky, Priečinky, Hľadať a Viac. Domov, Posledné a Preskúmať sú rozdelené medzi ne.
+- Na karte Fotky sú najnovšie fotky a videá celej knižnice a nad nimi spomienka dňa s odkazom „Všetky ›".
+- Karta Hľadať zoskupuje Ľudí, Miesta, Dokumenty, Špeciálne fotky a Obľúbené.
+- Karta Viac obsahuje Nastavenia, Spracovanie knižnice, Podobné a duplikáty, Sféru, O aplikácii a Čo je nové. Kým beží spracovanie, na „Viac" svieti bodka.
+- Pole hľadania hore na Fotkách, Hľadať a Viac vždy otvorí Hľadanie a nechá ťa na tej istej karte.
+- Pri výbere fotky pre inú aplikáciu pole hore len filtruje priečinky.
+- Späť z inej karty ťa najprv vráti na úvodnú kartu, až potom aplikácia skončí.
+- V Nastaveniach si vyberieš úvodnú kartu: Fotky, Priečinky, Hľadať alebo Viac.
+- Po otočení telefónu ostane otvorená tá istá karta a predvolený priečinok sa znova neotvorí.
+- Položka, ktorá ruší predvolený priečinok, sa volá „Odobrať predvolený priečinok".
+- Po aktualizácii sa raz nad spodnou lištou ukáže krátke vysvetlenie nových kariet s tlačidlom „Čo je nové".
+
+## E2a krok 1 (469f0b2ce) – mazanie
+
+- Mazanie fotiek a videí sa vždy potvrdí jedným jasným dialógom: pri zapnutom Koši „Naozaj chceš presunúť … do Koša?", natrvalo sa maže len v Koši alebo pri vypnutom Koši a dialóg to povie slovom „natrvalo".
+- Z dialógu mazania zmizli začiarknutia „Nepýtať sa už v tomto spustení" a „Vynechať Kôš a vymazať natrvalo"; staré nastavenie „Stále preskočiť potvrdenie vymazania súborov" už mazanie neobchádza.
+- Potvrdenie sa ukáže aj po zadaní hesla na mazanie.
+- Mazanie priečinka presne povie, čo sa stane: fotky a videá priamo v priečinku pôjdu do Koša, podpriečinky ostanú, zamknuté priečinky sa pri hromadnom mazaní vynechajú, prázdny priečinok sa potom vymaže (ak je to zapnuté).
+- „Zmazať" na priečinku Obľúbené teraz pravdivo ponúkne „Zrušiť označenie Obľúbené pri všetkých fotkách a videách? Súbory ostanú na mieste."
+- Oprava: keď je vybraný Kôš spolu s bežnými priečinkami, Kôš sa už nevysype (mohli sa stratiť aj práve presunuté fotky); Kôš a Obľúbené sa pri hromadnom mazaní vynechajú.
+- Dočasné zobrazenie skrytých a vylúčených priečinkov sa po reštarte appky už nikdy neobnoví zapnuté.
+
+## E2a krok 2 (1f78c2485) – potvrdenie pred spracovaním, Nastavenia (agent vrátil po anglicky, preložené)
+
+- Pred ručným spustením spracovania knižnice sa appka raz spýta: čo sa spracuje, či sa stiahne model a aký je veľký, a že spracovanie beží na pozadí a dá sa zastaviť.
+- Na mobilných dátach si môžeš vybrať spracovanie bez hľadania predmetov a model stiahnuť neskôr na Wi-Fi.
+- Kým spracovanie beží, ťuknutie na Spracovanie knižnice ukáže, čo je už hotové, s tlačidlom „Spracovať všetko".
+- „Vymazať cache" sa najprv spýta.
+- Server pre PC má nový riadok „Kopírovať adresu", ktorý je vidieť, kým server beží.
+- V albume so zapnutým „Zobraziť obsah všetkých priečinkov" sa dajú v ponuke ⋮ dočasne zobraziť vylúčené priečinky (po hesle na vylúčené priečinky); po zavretí albumu sa to samo vypne. Zamknuté priečinky sa nezobrazia nikdy.
+
+## Dodatok vedúceho E2a-D1 (ešte nezadané)
+
+- Keď na mobilných dátach spustíš spracovanie bez hľadania predmetov, appka to už neohlási ako chybu.

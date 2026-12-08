@@ -32,3 +32,13 @@ Tieto medzery existujú už v 0.67.4 aj 0.68.0 a majú vlastnú líniu. Brána i
   „preinštaluj appku". Doplniť, že mená osôb vráti záloha v `Documents/Galeria+/zalohy`, alebo radu zmeniť.
 - Otázky na Lukáša (nie sú blokujúce): má on alebo manželka zamknutý priečinok a pamätajú si zámok; chce cestu
   „zabudnutý zámok" cez zámok obrazovky telefónu.
+
+## Dodatok E2a-D1 (8. 12., po kroku 2)
+
+Krok 2 línie E2a sám uviedol riziko: po voľbe „Spustiť bez hľadania predmetov" služba zapíše chybu
+`a3_clip_metered_skipped`. Rozhodnutie vedúceho: vedomá voľba nie je chyba. Zadanie je v
+`zadania69/e2a-d1.md`. Krok 3 už bežal, keď sa na to prišlo, preto ide dodatok ako samostatný malý krok
+na vetve `ui069-e2a` po skončení línie (s nezávislou kontrolou), pred zlúčením do `rel-0.69`.
+
+Skúšobné zlúčenie E1a (a9d78661b) + E2a (1f78c2485) nanečisto: jediný konflikt je poznámka v jednom riadku
+`ui/FunctionMap.kt` (riadok o stiahnutí modelu) – berie sa znenie z E2a.
