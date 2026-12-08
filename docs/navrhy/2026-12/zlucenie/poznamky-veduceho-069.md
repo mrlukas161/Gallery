@@ -76,3 +76,8 @@ Snímky `diag/snimky/069/krok2/01…05` (411 × 915 dp, skúšobná kópia). Čo
   úloha v testoch a zaslúžia si čistý kontext.
 - Pre bránu 0.69: neoverené miesta z E2a – čítanie príznaku `without_objects` z intentu v `onStartCommand`
   (dymový test volá `allTasks` reflexiou); správanie na telefóne (mobilné dáta bez modelu).
+
+## Limit používania – merania 8. 12.
+- 08:29 3 %, 08:33 4 %, 08:41 5 % (sedem agentov), 08:58 7 %, 09:24 9 % (štyria agenti: ≈ 2 % za 26 min, ≈ 4,6 % za hodinu).
+- Obnova limitu 12. 12. 13:00. Pravidlo: 0.69.0 má prednosť; programovanie ďalších línií až po skúšobnej kópii
+  a slove Lukáša.

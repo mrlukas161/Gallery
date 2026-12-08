@@ -142,7 +142,7 @@ Tu je to, čo potrebovalo rozhodnutie. R44–R51 sú záväzné rovnako ako R1�
 | R50 | Každý dôvod zlyhania samokontroly okrem `golden_mismatch` vedie pred prepnutím k BROKEN a zmazaniu 285 MB – aj `jpeg_missing` (obrázok z assetu sa nepodarilo dekódovať, napr. prechodný nedostatok pamäte) | Zlyhané dekódovanie obrázka samokontroly nie je chyba súborov modelu: nič sa nemaže, BROKEN sa nenastaví, samokontrola sa zopakuje pri ďalšom behu. V správe je to `golden_mismatch` s `detail = asset_decode`. Test. |
 | R51 | Zmeny, ktoré prepínač `ENABLED` nevypína | Východisko: pri `ENABLED = false` sa appka správa presne ako 0.69. SPOLOCNE dostane oddiel „Zmeny, ktoré prepínač nevypína" s úplným zoznamom; každá položka má dôvod a test. Konkrétne: (a) stará cesta hľadania si pri vektore inej dĺžky zachová dnešné správanie (súčin cez kratšiu dĺžku), hľadanie nesmie spadnúť do chyby – `VectorMath.dot` s prísnou kontrolou dĺžky je len pre nový index; (b) kontrola dĺžky 2 048 B pri odosielaní starého vektora rodine je prijatá ako bezpečná zmena a ide do zoznamu; (c) ostatné nájdené položky rovnako: buď zachovať dnešné správanie, alebo zapísať do zoznamu s testom. |
 
-## 10. Rozhodnutia k otázkam redaktora po zapracovaní nálezov (R52–R56, 8. 12. 09:30)
+## 10. Rozhodnutia k otázkam redaktora po zapracovaní nálezov (R52–R56, 8. 12. 09:29)
 
 Redaktor zapracoval 24 z 25 nálezov (jeden platil len čiastočne) a položil päť otázok. Štyri nálezy druhej
 kontroly, ktoré mal v podklade odrezané (koniec behu po `s.broken`, `clipIndexed` ako `internal`, odkaz na
@@ -156,3 +156,16 @@ sú zapracované cez R43.
 | R54 | R41: `cancel` vracia `CancelResult` (DONE, NOT_ALLOWED, ALREADY_SWITCHED, TRY_AGAIN, DISABLED) namiesto `Boolean` zo zmluvy A.8 | **Áno**, zmluva A.8 sa mení. |
 | R55 | R50 a dôvod `shape` (zlá dĺžka alebo počet vektorov pri samokontrole) | Výnimku má naozaj len nedekódovaný obrázok samokontroly. `shape` sa správa ako ostatné zlyhania samokontroly: pred prepnutím BROKEN, po prepnutí zmazanie súborov; opätovné stiahnutie je len ručné, takže slučka sťahovania nevznikne. |
 | R56 | R15 v G.2: ako zapnúť jadro len v skúšobnej kópii | Úloha pre H2-8: jadro zapína funkcia, ktorá v ostrej appke vracia vždy `false` a v skúšobnej kópii (`BuildConfig.DEBUG`) hodnotu skrytého prepínača v Nastaveniach (predvolene vypnutý). Statický test stráži, že mimo `BuildConfig.DEBUG` sa hodnota nedá zapnúť. V ostrej appke sa jadro zapne až samostatným rozhodnutím vedúceho po meraní na telefóne (R15). |
+
+## 11. Rozhodnutia po kontrole dopracovania (R57–R60, 8. 12. 09:35)
+
+Kontrola dopracovania potvrdila, že všetky P1 a P2 z oboch kontrol sú v textoch naozaj opravené, a našla osem
+vecí (2× P2, 6× P3). Všetkých osem vedúci prijíma podľa návrhu opravy v náleze
+(`diag/siglip2/kontrola-dopracovania.json`). Kde nález ponúkal voľbu, platí toto:
+
+| Č. | Vec | Rozhodnutie |
+|---|---|---|
+| R57 | Kedy indexer uvoľní príznak `busy` – pred spätným volaním, alebo po ňom (zadania to mali dvojako) | **Jedno pravidlo pre všetky indexery: `busy = false` vo `finally` PRED volaním `onDone`/`onError`** – tak, ako dnes `ClipIndexer` uvoľňuje `isRunning`. Spätné volanie totiž môže hneď spustiť ďalšiu úlohu toho istého indexera (reťaz služby). Zapísať rovnako do A.10 aj A.11 a do h2-5 aj h2-6. |
+| R58 | Návrat (`cancelNow`) a reťaz služby, ktorá po zastavení spustí nový beh | `SearchTransition.cancelling` (`@Volatile`) sa nastaví na začiatku `cancelNow` a zruší vo `finally`; hneď na začiatku sa volá aj `invalidate()`. `SearchIndexer.index` pri nastavenom príznaku skončí cez `onDone(0)` bez akéhokoľvek čítania alebo zápisu (ani `getInstance`). Test: počas `cancelNow` sa nový beh nespustí a `search.db` po návrate neexistuje. |
+| R59 | Nadtyp výnimky `SiglipEncoder.LoadFailure` | `Exception`, nie `IllegalStateException` – v h2-2 aj v zmluve A.4. V h2-5 `runLoop` sa `LoadFailure` chytá výslovne a PRED všeobecným zachytením chyby jednej fotky. |
+| R60 | Model sa po oprave R42 načítal aj vtedy, keď nie je čo spracovať | Zoznam fotiek sa zistí PRED vytvorením enkodéra. Čistá funkcia `needsEncoder(selfCheckOk, todo) = !selfCheckOk \|\| todo > 0`; samokontrola beží aj pri prázdnom zozname (bez nej by sa nikdy neprepli). Tabuľkový test a statický test poradia. |
