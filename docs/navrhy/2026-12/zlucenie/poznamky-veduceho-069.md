@@ -42,3 +42,24 @@ na vetve `ui069-e2a` po skončení línie (s nezávislou kontrolou), pred zlúč
 
 Skúšobné zlúčenie E1a (a9d78661b) + E2a (1f78c2485) nanečisto: jediný konflikt je poznámka v jednom riadku
 `ui/FunctionMap.kt` (riadok o stiahnutí modelu) – berie sa znenie z E2a.
+
+## Snímky kroku 2 línie E1a – pohľad vedúceho (8. 12. ráno)
+
+Snímky `diag/snimky/069/krok2/01…05` (411 × 915 dp, skúšobná kópia). Čo z nich vyšlo:
+
+- **Popisy v spodnej lište** boli vidno len pod vybranou kartou → rozhodnutie A42 (vždy), robí krok 3 (dodatok S1).
+- **Text v hľadacom poli orezaný** („Hľadať v celej kniž…", „Hľadať osobu, text, miesto alebo pre…") → A43:
+  „Hľadať v knižnici" a „Osoba, miesto, text alebo predmet", robí krok 3 (dodatok S2).
+- **Snímky sa nedali použiť na A39** (okno „Skúšobná kópia" cez celú obrazovku, prázdna knižnica) → krok 3 pripraví
+  naplnenú knižnicu a tvrdenie „aspoň štyri celé riadky náhľadov" (dodatok S3). Brána má snímky kroku 3 dostať
+  v parametri `shots`; ak mriežka Fotiek ostane v Robolectricu prázdna, A39 ide do zoznamu „over na telefóne".
+- V poriadku: čipy Zbierok, prázdne stavy, ⋮ na Priečinkoch, odkaz „Všetky spomienky ›".
+
+## Týždenný limit používania (8. 12.)
+
+- 04:51 všetci pomocní agenti zastali na týždennom limite; od 08:24 znova bežia. Údaje relácie: príplatkové
+  používanie vypnuté, limit 3 % o 08:29, 4 % o 08:33, 5 % o 08:41 (sedem agentov naraz ≈ 1 % za 4–8 minút),
+  obnova 12. 12. o 13:00.
+- Pravidlo vedúceho: prednosť má 0.69.0 (kontrola a zlúčenie E2a, krok 3 E1a, brána, skúšobná kópia). Rozpísané
+  zadania H2 a „tváre a zámky" dobehnú. Programovanie línií H2, „zámok" a „tváre a zámky" sa nespustí pred
+  skúšobnou kópiou 0.69.0 a bez Lukášovho slova, koľko z limitu smie ísť na ne.

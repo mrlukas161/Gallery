@@ -98,3 +98,18 @@ aj ukončenie pre nedostatok pamäte; nová inštalácia s BROKEN ostáva bez h�
 aj celý nový index; prázdne prepnutie bez kritéria pokrytia; ručný štart jednej úlohy rieši H2-8; rodina v stave NONE
 vektory neposiela ani neprijíma; opätovné stiahnutie len ručne; `helpers/NetworkInfo`; `golden_mismatch` je chyba
 zostavenia, nie súborov.
+
+## 7. Rozhodnutia k otázkam pisateľa zadania H2-2 (R33–R39, 8. 12. ráno)
+
+Pisateľ zadaní SPOLOCNE, H2-1 a H2-2 položil sedem otázok. Rozhodnutia sú záväzné pre všetky zadania H2 rovnako ako
+R1–R32. Kde zadanie hovorí inak, opraví sa zadanie.
+
+| Č. | Otázka | Rozhodnutie |
+|---|---|---|
+| R33 | `SearchIndexDatabase` a jej schéma vznikajú už v H2-2, nie v H2-4 (LoadGuard zapisuje počítadlá pádov do `meta`) | **Áno.** Databázu presne podľa A.6 založí H2-2 aj s exportovanou schémou; rozdelenie súborov F.2 / F.4 sa tým mení. |
+| R34 | H2-4 čaká v `git status` nový priečinok schémy, ktorý už bude commitnutý | **H2-4 schému len overí.** Po H2-4 je `git status --short app/schemas` prázdny. Ak H2-4 zistí, že entitu treba zmeniť, verzia ostáva 1 a `1.json` sa prepíše v tom istom commite s dôvodom v správe – smie sa to LEN preto, že databáza ešte nikdy nebola v žiadnej zostave mimo tejto línie. `search.db` je index, ktorý sa dá postaviť znova; people.db, faces.db, extras.db a family.db sa línia nedotkne. |
+| R35 | Ukončenie procesu pri aktualizácii appky sa ráta ako pád pri načítaní | **Neráta sa.** Medzi „nie je pokus" pribúdajú `REASON_PACKAGE_UPDATED` (16), `REASON_PACKAGE_STATE_CHANGE` (15) a `REASON_FREEZER` (14). Ostatné ostáva podľa A.4: neznámy dôvod, `REASON_OTHER`, `REASON_SIGNALED`, `REASON_LOW_MEMORY` aj `REASON_CRASH_NATIVE` pokusom sú. `LoadGuardTest` má riadok pre každú konštantu. |
+| R36 | Odchýlky `SiglipEncoder` od zmluvy: `guardContext: Context?`, vnorená výnimka `LoadFailure`, čistá funkcia `ioProblem` | **Prijaté s poistkou.** `guardContext` nemá predvolenú hodnotu – kto volá, musí ju napísať. `null` smie odovzdať len test; `H2StaticTest` stráži, že v `app/src/main` sa `SiglipEncoder` s `null` nevytvára. |
+| R37 | `SelfCheck.run` nič neukladá; výsledok zapisuje `SelfCheck.record(store, report, stamp)` | **Áno.** Pre H2-5 je volanie `record` po každej samokontrole záväzná úloha s testom (samokontrola bez zápisu = zlyhaný test). Veta v h2-4 „výsledok zapisuje SelfCheck.kt" znamená `record`. |
+| R38 | `golden_mismatch` pre všetky tri chyby zostavenia (nečitateľný `selfcheck.bin`, iné SHA modelov v hlavičke, nesedí SHA assetu JPEG) | **Áno**, všetky tri sú chyba zostavenia appky: súbory modelu sa nemažú a `markBroken` ich ignoruje. Správa samokontroly nesie popri `reason` aj pole `detail` (`bin_unreadable`, `model_sha`, `asset_sha`) – len pre diagnostiku v H2-8, logika sa podľa neho nerozhoduje. |
+| R39 | Robolectric mimo `T/ui` | **Povolený len tam, kde ho krok výslovne žiada.** Taký test začína kontrolou JDK ≥ 21 a v bráne línie nesmie byť preskočený. Ak sa ukáže, že Robolectric s Room bez `-Pui` nebeží, test sa presunie do `T/ui/` (beží potom s dymovými testami v oboch režimoch); zostavovacie skripty sa kvôli nemu nemenia. |
