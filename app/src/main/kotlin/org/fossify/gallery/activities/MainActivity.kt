@@ -439,7 +439,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         )
         pages.values.forEach { it.bind() }
         mPages = pages
-        mState.onInvalidated = { refreshShownTab() }
+        // karta sa obnovuje len na hlavnom vlákne, aj keby udalosť prišla z vlákna na pozadí
+        mState.onInvalidated = { runOnUiThread { refreshShownTab() } }
 
         // po otočení tá istá karta, inak úvodná karta podľa Nastavení (predvolene Priečinky)
         val restored = MainTab.fromKey(savedInstanceState?.getString(STATE_TAB))
@@ -2292,10 +2293,12 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     }
 
     // DirectoryAdapter po skrytí, vylúčení, zamknutí, odomknutí, premenovaní a zmazaní priečinka:
-    // fotky zamknutého priečinka nesmú ostať na Fotkách ani v karte Spomienka do vypršania brzdy
+    // fotky zamknutého priečinka nesmú ostať na Fotkách ani v karte Spomienka do vypršania brzdy.
+    // Volá sa aj z vlákna na pozadí (premenovanie, vysypanie Koša, zrušenie Obľúbených): stav hlavnej
+    // obrazovky a karty sa menia len na hlavnom vlákne (na ňom runOnUiThread beží hneď)
     override fun refreshItems() {
         getDirectories()
-        mState.visibilityChanged()
+        runOnUiThread { mState.visibilityChanged() }
     }
 
     override fun recheckPinnedFolders() {
