@@ -3,7 +3,7 @@
 # Použitie: persist.sh "správa commitu"
 T="$(cd "$(dirname "$0")" && pwd)"; SP="$(dirname "$T")"; P="$SP/plan-wt"; D="$P/docs/navrhy/2026-12"
 mkdir -p "$D/nastroje" "$D/zlucenie" "$D/vysledok" "$D/zadania" "$D/zadania69" "$D/overenie" "$D/audit-069"
-mkdir -p "$D/zadania69/kritika" "$D/siglip2" "$D/zamok" "$D/zadaniaH2" "$D/tvare-zamok" "$D/zadaniaZamok"
+mkdir -p "$D/zadania69/kritika" "$D/siglip2" "$D/zamok" "$D/zadaniaH2" "$D/tvare-zamok" "$D/zadaniaZamok" "$D/zadaniaTvare"
 cp "$SP"/zadania/*.md "$SP"/zadania/*.json "$D/zadania/" 2>/dev/null
 cp "$SP"/zadania69/*.md "$D/zadania69/" 2>/dev/null
 cp "$SP"/zadania69/kritika/*.md "$D/zadania69/kritika/" 2>/dev/null
@@ -16,6 +16,8 @@ cp "$SP"/zadaniaH2/*.md "$D/zadaniaH2/" 2>/dev/null
 # tváre a zamknuté priečinky (prieskum), zadania línie „zámok"
 cp "$SP"/diag/tvare-zamok/*.md "$D/tvare-zamok/" 2>/dev/null
 cp "$SP"/zadaniaZamok/*.md "$D/zadaniaZamok/" 2>/dev/null
+# línia „tváre a zámky": doplnkové mapy, zmluva a zadania krokov
+cp "$SP"/zadaniaTvare/*.md "$D/zadaniaTvare/" 2>/dev/null
 # línia „zámok": mapy, návrh, oponentúry a rozhodnutia vedúceho
 cp "$SP"/diag/zamok-podpriecinky/*.md "$D/zamok/" 2>/dev/null
 cp "$SP"/merge/*.md "$SP"/merge/*.txt "$SP"/merge/*.html "$D/zlucenie/" 2>/dev/null
@@ -27,7 +29,7 @@ for f in "$SP"/tools/gate-*.out "$SP"/tools/ci17-*-fin*.out; do
 done
 cp "$SP"/diag/ui-069/*.md "$D/audit-069/" 2>/dev/null
 # cesty tohto kontajnera nahradiť značkami (podklady sú vo verejnom repozitári a majú byť čitateľné aj inde)
-find "$D/nastroje" "$D/zlucenie" "$D/vysledok" "$D/zadania" "$D/zadania69" "$D/overenie" "$D/audit-069" "$D/siglip2" "$D/zamok" "$D/zadaniaH2" "$D/tvare-zamok" "$D/zadaniaZamok" -type f \
+find "$D/nastroje" "$D/zlucenie" "$D/vysledok" "$D/zadania" "$D/zadania69" "$D/overenie" "$D/audit-069" "$D/siglip2" "$D/zamok" "$D/zadaniaH2" "$D/tvare-zamok" "$D/zadaniaZamok" "$D/zadaniaTvare" -type f \
   \( -name '*.md' -o -name '*.json' -o -name '*.js' -o -name '*.sh' -o -name '*.py' -o -name '*.txt' -o -name '*.out' -o -name '*.html' \) -print0 |
   xargs -0 sed -i -E -e "s#$SP#<scratchpad>#g" \
     -e 's#/tmp/claude-0/-home-user-gallery/[0-9a-f-]{36}#<session-tmp>#g' \

@@ -11,6 +11,9 @@ Tri súbory modelu (spolu 284 632 839 B) sa sťahujú mimo APK do `filesDir/clip
   **Beh B** = H2-5 úloha prepočtu, H2-6 hľadanie a upratanie, H2-7 rodina.
 - **UI (H2-8)** príde až po vydaní 0.69.0. Všetko, čo potrebuje obrazovky, menu, texty v existujúcich súboroch alebo
   `IndexStartFlow`, patrí do H2-8. **H2-0** (hosting súborov, `LICENSE`/`NOTICE`) čaká na súhlas Lukáša (R1, R2).
+- **R32 (záväzné pre H2-8, nie pre jadro).** V jadre „Spracovať všetko" (`TASK_ALL`) v stave NONE a v NEW bez súborov
+  nový model nesťahuje a nehlási chybu. Ponuku stiahnutia (dialóg ako dnes pre starý model, na mobilných dátach
+  s voľbou „Spustiť bez hľadania predmetov") doplní až H2-8 v `IndexStartFlow`. Jadro to nesmie riešiť samo.
 - Používateľ Lukáš: Xiaomi 15 (HyperOS 3, Android 16), manželka POCO F8. Telefón ani emulátor tu nie je.
 
 Skratky v zadaniach línie:
@@ -34,7 +37,8 @@ Ak zadanie a kód nesedia, nevymýšľaj náhradné API. Urob, čo sa dá, a roz
 ## Železné pravidlá (porušenie = práca sa nezlúči)
 1. **Nenahraditeľné dáta.** people.db, faces.db, extras.db a family.db (pomenované tváre) sa nemenia: žiadna zmena
    Room entít ani verzie žiadnej existujúcej databázy. V `app/schemas` smie pribudnúť LEN nový priečinok
-   `org.fossify.gallery.clip2.SearchIndexDatabase/` (H2-4) so súborom `1.json`. Existujúce priečinky ostanú bajtovo
+   `org.fossify.gallery.clip2.SearchIndexDatabase/` so súborom `1.json` (vzniká v H2-2, lebo do `search.db/meta`
+   zapisuje už `LoadGuard`; H2-4 ju overí a doplní). Existujúce priečinky ostanú bajtovo
    rovnaké. Kontrola (oba výstupy musia byť prázdne):
    ```sh
    git -C WT status --short app/schemas | grep -v 'app/schemas/org.fossify.gallery.clip2.SearchIndexDatabase/'
@@ -83,8 +87,12 @@ Ak zadanie a kód nesedia, nevymýšľaj náhradné API. Urob, čo sa dá, a roz
    binárneho formátu. `isMinifyEnabled` / `isShrinkResources` ostávajú false.
 9. **Unit testy nemajú `isReturnDefaultValues`.** Každé volanie `android.*` (aj `android.os.Process.myPid()`,
    `SystemClock`, `Log`) v čistom JUnit teste vyhodí výnimku. Logiku oddeľ do funkcií nad `File`, `ByteArray`,
-   `IntArray` a lambdami. Robolectric beží len v `T/ui/` s `-Pui` (CI má JDK 17, Robolectric pre SDK 36 chce 21),
-   preto ho mimo `T/ui/` nepoužívaj.
+   `IntArray` a lambdami. Robolectric pre SDK 36 chce JDK 21, CI má JDK 17. Dymové testy sú v `T/ui/` a bežia len
+   s `-Pui`. Mimo `T/ui/` použi Robolectric LEN tam, kde ho zadanie kroku výslovne žiada (navrh-v2 F.4, F.6, F.7:
+   Room v pamäti, `clip.db` v NEW a NONE, `writeClip`). Taký test začína `assumeTrue(Runtime.version().feature() >= 21)`
+   (v CI sa preskočí) a v kontajneri s JDK 21 sa preskočiť NESMIE (over v XML výsledku). Bez `-Pui` nie sú v teste
+   zdroje appky (`isIncludeAndroidResources = false`); test ich nesmie potrebovať. Že Robolectric mimo `T/ui/`
+   v tomto zostavení beží, je zatiaľ **neoverené** – prvý krok, ktorý ho použije (H2-4), to overí a zapíše.
 
 ## Git
 - Pracuješ VÝHRADNE v pracovnej kópii `WT` = `S/wt69/h2` na vetve `h2-siglip2`. Prvý krok línie ju vytvorí:
@@ -139,20 +147,23 @@ Testy nad skutočnými súbormi čítajú tri premenné prostredia, vždy cez je
   po ňom beh s premennými preto nesmie byť „UP-TO-DATE".
 
 ### Brána „preskočené = 0" (N9a)
-Testy tokenizéra a enkodéra sa v bráne NESMÚ preskočiť. Po behu testov s premennými spusti z koreňa `WT`:
+Testy nad skutočnými súbormi (tokenizér, enkodér, časti modelu) a Robolectric test novej databázy sa v bráne NESMÚ
+preskočiť. Po behu testov s premennými spusti z koreňa `WT`:
 ```sh
 python3 -I - <<'EOF'
 import sys, xml.etree.ElementTree as E
 d = 'app/build/test-results/testFossDebugUnitTest'; bad = 0
-for c in ['SiglipTokenizerTest', 'SiglipEncoderIntegrationTest']:
+for c in ['SiglipTokenizerTest', 'SiglipEncoderIntegrationTest', 'SearchModelsTest', 'SearchIndexRoomTest']:
     t = E.parse(f'{d}/TEST-org.fossify.gallery.clip2.{c}.xml').getroot()
     a = {k: int(t.get(k)) for k in ('tests', 'skipped', 'failures', 'errors')}
     print(c, a); bad |= a['tests'] == 0 or a['skipped'] > 0 or a['failures'] > 0 or a['errors'] > 0
 sys.exit(bad)
 EOF
 ```
-Exit musí byť 0. Chýbajúci XML súbor je tiež chyba. V H2-1 ešte nie je `SiglipEncoderIntegrationTest` – vtedy zo
-zoznamu vynechaj len jeho meno. V testoch týchto dvoch tried preto nesmie byť `@Ignore` ani `assume…` mimo `H2Files`.
+Exit musí byť 0. Chýbajúci XML súbor je tiež chyba. Triedy pribúdajú postupne: `SiglipTokenizerTest` (H2-1),
+`SiglipEncoderIntegrationTest` (H2-2), `SearchModelsTest` (H2-3), `SearchIndexRoomTest` (H2-4). Zo zoznamu vynechaj
+len mená tried, ktoré v strome ešte nie sú. V testoch týchto tried preto nesmie byť `@Ignore` ani `assume…` mimo
+`H2Files`. Jediná výnimka je `assumeTrue(Runtime.version().feature() >= 21)` v `SearchIndexRoomTest` (pravidlo 9).
 
 ### Nová testová závislosť (N10, H2-2)
 - Do `app/build.gradle.kts` pribudne JEDINÝ riadok `testImplementation("com.microsoft.onnxruntime:onnxruntime:1.20.0")`
