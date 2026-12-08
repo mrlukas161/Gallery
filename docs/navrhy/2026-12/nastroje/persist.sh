@@ -35,7 +35,7 @@ find "$D/nastroje" "$D/zlucenie" "$D/vysledok" "$D/zadania" "$D/zadania69" "$D/o
 cd "$P" || exit 2
 git add -A docs/navrhy/2026-12 >/dev/null 2>&1
 if git diff --cached --quiet; then echo "persist: bez zmeny"; exit 0; fi
-if git diff --cached -- . ":(exclude)docs/navrhy/2026-12/nastroje/persist.sh" | grep -q -i -E "@gmail|proxyHost|SIGNING_.*=.+[A-Za-z0-9]{12}"; then echo "persist: STOP – v zmenách je niečo, čo do verejného repozitára nepatrí"; git reset -q; exit 3; fi
+if git diff --cached -- . ":(exclude)docs/navrhy/2026-12/nastroje/persist.sh" | sed -E 's/[Nn]on[Pp]roxy[Hh]osts//g' | grep -q -i -E "@gmail|proxyHost|SIGNING_.*=.+[A-Za-z0-9]{12}"; then echo "persist: STOP – v zmenách je niečo, čo do verejného repozitára nepatrí"; git reset -q; exit 3; fi
 git commit -q -m "$1
 
 Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>

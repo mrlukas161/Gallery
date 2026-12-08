@@ -1,0 +1,252 @@
+# Tváre a zamknuté priečinky – rozhodnutia vedúceho
+
+Stav: 8. 12. 2026, 04:50. Strom: `rel-0.69` @ `fc9e04859`.
+Podklady: `navrh.md`, `oponentura-udaje.md` (9 nálezov), `oponentura-uplnost.md` (N1–N15), `mapa-ulohy.md`,
+`mapa-viditelnost.md`, vlastné čítanie kódu (zoznam na konci).
+Obe oponentúry: „zadať po úpravách". Tento súbor je tie úpravy. Kde sa líši od `navrh.md`, platí tento súbor.
+
+## 0. Dve zásady, ktoré stoja nad všetkým
+
+**Z1 – Obsah súboru mimo rozsahu sa na pozadí nikdy nečíta.**
+„Mimo rozsahu" = cesta, ktorú nepustí `IndexScope.allows`: zamknutý priečinok (aj zamknutý predok),
+vylúčený priečinok, skrytá fotka, priečinok s `.nomedia`. Všade v textoch aj v kóde píš
+„zamknuté a vylúčené", nie len „zamknuté" (N6 – appka sama vylučuje napr. priečinok nálepiek).
+„Čítať obsah" = pixely, EXIF, hlavička (rozmery), bajty na kľúč. Úloha takú cestu preskočí bez zápisu.
+
+**Z2 – Meno sa nikdy nestratí a nikdy sa neukáže tam, kde nemá.**
+Riadky vo `faces`, priradenia v people.db, odložené a „nie je to on" v extras.db a operácie vo family.db
+sa kvôli zámku nemažú. Osoba, ktorej všetky priradené tváre sú v zamknutom priečinku, sa neukáže vôbec.
+Po zrušení zámku sa všetko vráti samo, bez ručnej práce používateľa.
+
+Keď sa Z1 a Z2 bijú, vyhráva Z1 a Z2 sa dosiahne **bez čítania obsahu** (len naše databázy, stat,
+MediaStore). Preto vznikli R11–R13. Žiadna výnimka zo Z1 pre úlohy na pozadí neexistuje.
+
+Čo Z1 dovoľuje (uzavretý zoznam):
+- stat (`exists`, `length`, `lastModified`) a dotaz do MediaStore – len tam, kde to treba na zistenie
+  „súbor chýba" alebo „súbor sa presunul" (R1, R12);
+- zmenu ciest v našich databázach (presun záznamov za súborom) – R11, R12;
+- akciu používateľa nad jednou konkrétnou fotkou, ktorú práve otvoril po PIN-e a appka ju sama prepisuje:
+  smie sa dopočítať **len obsahový kľúč** (nález 4). Rozpoznávanie tvárí ani tam nie (R7).
+
+## 1. Rozhodnutia k otvoreným bodom návrhu
+
+**R1 – stat a MediaStore pri ceste mimo rozsahu: (a)** – smie sa, ale len na zistenie „chýba" / „presunulo sa".
+Všade inde je kontrola rozsahu **pred** stat aj pred rozpočtom.
+
+**R2 – kópia mimo rozsahu nerobí zhodu nejednoznačnou: (a)** – prijaté.
+
+**R3 – prepočet v2, tváre mimo rozsahu pri prepnutí: (a) so zábranami.**
+Rátajú sa ako vybavené (`outOfScope`), `finalizeSwitch` sa nemení (v1 do zálohy, stĺpec na NULL).
+Je to vedomé rozhodnutie: tvár mimo rozsahu sa aj tak neukazuje, riadok aj meno ostávajú a odtlačok sa po
+návrate do rozsahu dopočíta (R13). Podmienky, bez ktorých sa krok 5 nesmie vydať:
+1. `tallyOf(…, scope)` berie rozsah, ktorý môže byť `null`. `null` alebo `!reliable` = **neprepínať**
+   (nález 7). Test: nespoľahlivý rozsah → žiadne prepnutie, žiadny zápis.
+2. Poradie pre tvár ostáva: `STATE_DONE` → `done`; inak mimo rozsahu → `outOfScope` (bez stat); inak dnešné
+   pravidlá. Hotová tvár spred zámku dostane v2 zo zálohy, súbor sa nečíta.
+3. Oprava „osoba bez odtlačkov" (R10a) je v tom istom alebo skoršom kroku.
+4. Dobehnutie po návrate do rozsahu (R13) je v tom istom kroku. Krok 5 bez R13 sa nezlučuje.
+5. Test stráži, že `finalizeSwitch` nemá výnimku pre `outOfScope` (žiadne miešanie v1 a v2).
+
+**Strop „chýba + mimo rozsahu ≤ 50 %" NEZAVÁDZAM** (proti návrhu oponentov, nález 1/7, N9). Dôvod:
+kto má väčšinu tvárí vo vylúčenom alebo zamknutom priečinku, tomu by sa prepnutie nikdy nestalo. Kým je
+prepočet otvorený, nové tváre sa ukladajú bez odtlačku a v Ľuďoch sa neobjavia, „Prepracovať tváre" aj denná
+oprava stoja. To je trvalé tiché pokazenie celej funkcie. Opačná chyba (rozsah chybne hlási „všetko mimo")
+je zvratná: mená ostávajú, v1 je v zálohe, R13 odtlačky dopočíta. Dnešný strop pre naozaj chýbajúce
+súbory (`missing > 50 %`) ostáva bez zmeny a ráta len `missing`, nie `outOfScope`.
+Variant „čakať na tváre, na ktoré niečo odkazuje" (nález 1) **neprijímam** z toho istého dôvodu.
+Variant (c) „nechať v1" nikdy.
+
+**R4 – dobehnutie odtlačkov po návrate do rozsahu: (b), v tejto línii** → pozri R13.
+
+**R5 – `FaceMetaBackfill`, kľúč `face_meta_skipped` v prefs: (a)** + úprava N15: nový zámok nesmie spustiť
+celý prechod. Keď `countNewNeedingMeta == 0` a preskočených pribudlo, len sa uloží nové číslo.
+
+**R6 – „Prepracovať tváre" po odomknutí samo nedobehne: (a)**, veta do `reembed_confirm` (N13):
+„Fotky v zamknutých a vylúčených priečinkoch sa preskočia. Po zrušení zámku spusti prepracovanie znova."
+
+**R7 – otočenie fotky mimo rozsahu po PIN-e: (a) prísne.** Fronta `faces_refresh_pending` cestu drží,
+rozpoznávanie prebehne až po návrate do rozsahu. K tomu nález 5: pri `Outcome.MOVED` vo
+`FaceRelinker.apply` sa položka fronty premenuje stará → nová cesta (inak rámčeky ostanú zlé navždy).
+
+**R8 – T1 `FamilySync.prepareFaceKeys`: áno, v tejto línii.** Aj pri `force = true` z obnovy zálohy
+platí rozsah (žiadna výnimka). Dôsledok pre obnovu → R9b.
+
+**R9 – T2 `FamilyFaces.findFace` (presné cesty): áno, v tejto línii** (zmena oproti návrhu).
+- Cesta mimo rozsahu sa v slučke presných ciest preskočí pred `keys.keyFor` aj `localBoxes`
+  (`geometryOf` číta hlavičku súboru).
+- R9a – operácia z prepojeného telefónu, ktorá tvár nenašla **len preto**, že fotka je mimo rozsahu,
+  čaká bez časového limitu. Dnes `OpDao.parkStale` odkladá nabok po 90 dňoch a odložené sa už neskúšajú
+  (`FamilyLocalState.PARK_AFTER_MS`). Také čakanie musí byť z odkladania vyňaté (dnes je vyňaté len
+  `model:%`) a po návrate do rozsahu sa operácia skúsi pri najbližšom spracovaní sama.
+  Mechanizmus navrhne pisateľ zadania po prečítaní `OpApplier`, `FaceRules`, `FamilyDaos` (`READY`,
+  `deferOp`, `parkStale`) a `FamilyLocalState`. Smie zmeniť text dotazov, **nesmie** zmeniť entitu, stĺpce
+  ani verziu family.db. Nesmie vzniknúť slučka ani trvalý stav „čaká sa" viditeľný používateľovi.
+  Počet takto čakajúcich operácií sa nikde neukazuje (prezradil by počet tvárí v zámku).
+- R9b – obnova zo zálohy (`PeopleBackup.restore`, `PeopleBackupExtras.plan`): prísne, bez výnimky.
+  Pisateľ overí v kóde, čo z obnovy ide cez operácie (tie čakajú podľa R9a) a čo priamo (`missing()`,
+  bez opakovania). Pre priamu časť: do hlásenia po obnove pribudne veta **bez počtu**, a to vždy, keď
+  v čase obnovy existuje aspoň jeden zamknutý alebo vylúčený priečinok (nie podľa toho, či sa niečo
+  preskočilo): „Údaje k fotkám v zamknutých a vylúčených priečinkoch sa obnovia až po ich odomknutí
+  a zopakovaní obnovy." Ak sa ukáže, že aj priama časť sa dá lacno odložiť rovnakým čakaním ako R9a
+  (bez novej tabuľky a bez zmeny verzie), pisateľ to navrhne ako variant a rozhodnem pri kontrole zadaní.
+
+**R10 – počítadlo „Tváre" v `IndexStatus`: áno** (krok 6). K tomu N12: jeden menovateľ priebehu v2
+v Nastaveniach (`pollFaceV2Summary` aj `FaceReembedV2.progress` rátajú rovnako).
+
+## 2. Nové rozhodnutia z oponentúr
+
+**R10a – osoba, ktorej priradené tváre nemajú odtlačok (nález 2, N1; P1).**
+Dnes: `FaceDao.getAllFaces` vracia len tváre s odtlačkom, `PeopleIndex.build` z nich skladá osoby
+a `PersonGrouper.visiblePerson` rozhoduje len podľa `person.faces`. Tvár bez odtlačku z osoby vypadne;
+osoba so všetkými tvárami bez odtlačku má `faces` prázdne a ukáže sa menom (vetva „nemala tváre ani predtým").
+Po R3 by sa tak osoba, ktorá je celá v zámku, ukázala menom. To je únik aj návnada na zmazanie osoby.
+Požadovaný výsledok (ako to dosiahnuť, navrhne pisateľ; odporúčam pole ciest priradených tvárí bez
+odtlačku pri osobe, načítané cez `getFacesByIds` z id priradení, ktoré v `allFaces` chýbajú):
+
+| Viditeľné tváre s odtlačkom | Ostatné priradené tváre (s odtlačkom aj bez) | Výsledok |
+|---|---|---|
+| aspoň jedna | čokoľvek | osoba s viditeľnými tvárami (ako dnes) |
+| žiadna | aspoň jedna cesta v zamknutom priečinku | osoba sa **neukáže** |
+| žiadna | žiadna v zámku, súbory chýbajú alebo sú vylúčené | osoba sivo, „fotky sa nenašli" (ako dnes) |
+| žiadna | žiadna v zámku, súbory sú v rozsahu, len bez odtlačku | osoba bez tvárí, **bez** značky „fotky sa nenašli" |
+| žiadna | osoba nemá žiadne priradené tváre (len vzory) | ako dnes |
+
+Do `person.faces` sa tváre bez odtlačku **nepridávajú** (všetko, čo ráta s vektorom, ostáva bez zmeny).
+Platí aj bez v2: tvár bez odtlačku existuje už dnes (nové tváre počas prepočtu, zlyhaný výpočet).
+Testy na všetkých päť riadkov. Tento bod ide do kroku 1, pred všetko ostatné.
+
+**R11 – presun a premenovanie v appke (nález 3, N2; P1).**
+Keď appka sama presunie alebo premenuje súbor či priečinok, záznamy tvárí idú za súborom hneď a len
+v databázach – súbor sa nečíta, lebo appka vie, že je to ten istý súbor. Jedno miesto: nová funkcia vedľa
+`FaceRelinker`, ktorá pre známu dvojicu stará → nová cesta použije **tú istú** rozhodovaciu a zápisovú
+cestu ako relinker (`RelinkPlanner.decide`, zápis ako `FaceRelinker.apply`: tváre, značka spracovania,
+obsahový kľúč, odkazy vo family.db, fronta po otočení), len bez výpočtu kľúča a bez čítania rozmerov nového
+súboru. Volá sa z miest, kde appka cestu mení: `Context.updateDBMediaPath` (premenovanie a presun súboru –
+dnes 5 volaní) a premenovanie priečinka (`DirectoryAdapter.renameDir` a čo naň nadväzuje). Pisateľ zmapuje
+všetky cesty vrátane Koša (presun do Koša a obnova z neho) a napíše, ktoré pokrýva a prečo ostatné nie.
+Platí pre každú cestu, nielen do zámku – jedno správanie. Je to akcia používateľa (`USER_ACTION`), beží
+mimo hlavného vlákna, pri chybe nič nepokazí (ostane dnešný stav a dobehne R12 alebo bežný relinker).
+Koordinácia s líniou zámkov: D16 (premenovanie zamknutého priečinka presúva zámok) – háčik R11 musí
+bežať pri tom istom premenovaní; zadanie zamok-2 dostane odkaz na túto funkciu.
+
+**R12 – presun mimo appky do priečinka mimo rozsahu (N2, N3; návrh vedúceho, oponent ho má preveriť).**
+Relinker po tejto línii nesmie čítať kandidáta mimo rozsahu, teda nevie spočítať jeho kľúč. Bez náhrady by
+fotky presunuté správcom súborov do zámku ostali „chýbajúce": osoba sivo s menom, pri v2 by sa rátali ako
+`missing`. Náhrada: **druhý prechod relinkera len pre kandidátov mimo rozsahu, podľa metadát.**
+- Zhoda = rovnaký názov súboru + rovnaká veľkosť + rovnaký čas zmeny ako má uložená stará cesta
+  (`content_keys.size`, `content_keys.mtime`; kandidát cez MediaStore a stat). Obsah sa nečíta.
+- Len keď je stará cesta naozaj preč (dnešný test „naozaj chýba", úložisko pripojené) a bežný prechod
+  podľa kľúča pre ňu nenašiel kandidáta v rozsahu.
+- Len jednoznačne z oboch strán (jedna chýbajúca cesta s touto trojicou, jeden kandidát). Inak čakať.
+- Zápis tou istou cestou ako R11 (kľúč starej cesty sa prenesie, nepočíta sa nový).
+- Kandidát v rozsahu ide vždy len cez kľúč, ako dnes. Tam sa nič nemení.
+Tým odpadá osobitné pravidlo N3 v `tallyOf` („chýba, ale dvojča je v zámku") aj skrývanie sivej osoby
+podľa zhody (N2, tretia možnosť): presunuté záznamy sú riadne mimo rozsahu a všetko ostatné funguje samo.
+Čo ostane nepokryté (zdokumentovať, nie riešiť): presun mimo appky, ktorý zmení čas zmeny alebo názov.
+Vtedy osoba ostane sivo do zrušenia zámku, potom ju bežný relinker podľa kľúča preklopí. Nič sa nestratí.
+Úloha pre oponenta zadania: nájsť prípad, kde trojica názov + veľkosť + čas spojí dva rôzne súbory, alebo
+kde zápis bez čítania rozmerov pokazí rámčeky. Ak taký nájde, R12 padá a platí náhradný plán:
+prijať sivú osobu (N2 prvá možnosť) + N3 v `tallyOf`.
+
+**R13 – dobehnutie odtlačkov po návrate do rozsahu (R4b, nález 1, N6, N14).**
+`faces_v2.db` sa po prepnutí nemaže, takže vie, čo sa nikdy neskúsilo: riadok so zálohou v1 a `tries = 0`
+(tak zapisuje `backupV1`), alebo `STATE_MISSING`. To je odložená časť prepočtu, nie bežná oprava.
+- Po prepnutí beží v rámci úlohy tvárí „dobehnutie": tváre bez odtlačku, ktoré sa nikdy neskúsili, sú
+  v rozsahu a súbor existuje. Počíta ich **tá istá** funkcia ako prepočet (`FaceReembedV2.processPhoto`:
+  zhoda s detekciou, inak uložený rámček), výsledok zapisuje rovno ako v2 do faces.db a stav do
+  `faces_v2.db` (pokus sa ráta, `MAX_TRIES` platí).
+- Rozpočet ako prepočet: pri nabíjaní bez limitu, inak najviac 300 fotiek na beh. Najprv tváre, na ktoré
+  niečo odkazuje (`RelinkData.loadReferencedIds`), potom ostatné.
+- Žiadna nová úloha, žiadny nový spúšťač, nič trvalo na pozadí: je to krok existujúcej úlohy tvárí.
+- Platí rozsah aj `reliable` ako všade. Tvár mimo rozsahu nespotrebuje pokus.
+- Denná oprava (`repairUnembedded`) ostáva pre ostatné tváre bez odtlačku tak, ako je. Mení sa len výber:
+  z väčšej vzorky (dotaz s limitom rádovo 5 000) vybrať 100 povolených (N14), rozsah pred dotykom súboru.
+- Priebeh sa neukazuje číslom, ktoré by prezradilo počet tvárí v zámku.
+
+## 3. Prijaté nálezy bez ďalšej zmeny
+
+- **Nález 4** – `FaceRotation.onRewritten` → po `forgetCaches` hneď dopočítať kľúč (`keyFor`), druh
+  `USER_ACTION`. Appka ten súbor práve sama zapísala v akcii používateľa.
+- **Nález 5** – pozri R7.
+- **Nález 7** – pozri R3 bod 1. Navyše: `VisibilityRules.isLockedExactSafe` pri chybe vracia „zamknuté";
+  to je správne pre súkromie a pre prepnutie je to kryté R13.
+- **Nález 8, N10** – text „snímka na beh" opraviť: pravidlá vylúčenia sú snímka, zámky sa čítajú naživo.
+  `RefreshFaces.run` obnoví `IndexScope` každých ~200 fotiek a kontroluje tesne pred `refreshPhoto`.
+- **Nález 9** – testy na každý scenár straty (zoznam v časti 5).
+- **N4** – zoznamy práce sú čisté funkcie `ScopeWork` (`metaWork`, `refreshWork`, `v2Todo`, …), slučky idú
+  len cez ich výsledok, `allows` je vždy `scope::allows` z `IndexScope` vytvoreného v tej istej funkcii.
+  `READS` doplniť: `UprightDecoder.uprightSize/isTransformed`, `MediaMetadataRetriever`, `ZipFile(`,
+  `inputStream()/readBytes()`, `FaceSpaceVerifier.verify`, `FamilyFaces.uprightBox/localBoxes/refFor/findFace`.
+- **N5** – statický test pokrýva aj vstupy mimo `IndexingService`: `FaceRefreshQueue.add`
+  (`extensions/Activity.kt`, `EditActivity`), `FamilySync.prepareFaceKeys` (`FamilySync.sync`,
+  `FamilySyncJob`, `PeopleBackup`).
+- **N8** – inventár (~20 funkcií) s druhmi `PRIMITIVE`, `UI_FILTERED`, `USER_ACTION`, `GATED`, `NOT_PHOTO`;
+  `KNOWN_GAPS` po funkciách a smie sa len zmenšovať.
+- **N11** – po úspešnom `Move` vo `FaceRelinker.apply` vynulovať `face_meta_pass_at`, ak nová cesta
+  potrebuje údaje.
+- **N12** – pozri R10. **N13** – pozri R6. **N14** – pozri R13. **N15** – pozri R5.
+
+## 4. Čo do línie nepatrí
+
+- T3/T5 (mená osôb skrytých zámkom vo výberoch; učenie návrhov z tvárí v zámku) → samostatná línia
+  „mená a zámky". Pisateľ len zapíše, čo pri čítaní kódu k tomu našiel.
+- Zmena entít, stĺpcov alebo verzií people.db, faces.db, extras.db, family.db. Nič z toho. Ak pisateľ
+  zistí, že niektoré rozhodnutie sa bez toho nedá, zastaví a napíše to; nerieši to sám.
+- Nová úloha na pozadí, nový spúšťač, hák na zrušenie zámku.
+
+## 5. Kroky línie (nové poradie)
+
+Vetva `tvare-zamok` z `origin/rel-0.69` po vydaní 0.69.0 (nie skôr; `helpers/Visibility.kt` mení aj línia
+zámkov – poradie zlúčenia určím podľa toho, ktorá línia bude hotová prvá, druhá sa prebázuje).
+
+1. **Základ, rohatka a osoba bez odtlačkov** – `Visibility.loaded`, `IndexScope.reliable`, `ScopeWork`,
+   statický test (N4, N5, N8), R10a.
+2. **Preklopenie a kľúče** – relinker (rozsah na kandidátoch, R2), `precomputeKeys`, T1 (R8), nález 4,
+   nález 5, N11, **R12**.
+3. **Presun a premenovanie v appke** – R11.
+4. **Prepracovanie, fronta, denná oprava** – `RefreshFaces` (R6, R7, N10, N14).
+5. **Dopĺňanie údajov** – `FaceMetaBackfill` (R5, N15).
+6. **Mená z prepojeného telefónu a obnova** – T2 (R9, R9a, R9b).
+7. **Prepočet v2 a dobehnutie** – R3, R13, N12. Posledný. Prísny variant platí aj bez odpovede Lukáša;
+   jeho odpoveď (či prepnutie na telefónoch už prebehlo) mení len naliehavosť, nie obsah.
+8. **Počítadlo „Tváre"** – R10. Malé, kedykoľvek po kroku 1.
+
+Testy, ktoré musia existovať (nález 9), každý ako čistý test alebo Robolectric bez modelov:
+- presun fotky s menom do zámku v appke → osoba skrytá, po zrušení zámku späť s menom (R11, R10a);
+- presun správcom súborov do zámku so zachovaným časom → to isté cez R12; so zmeneným časom → sivo, po
+  zrušení zámku preklopené kľúčom;
+- premenovanie zamknutého priečinka → záznamy idú za ním;
+- otočenie fotky v zámku po PIN-e, presun von → rámčeky sa opravia (R7, nález 5), kľúč existuje (nález 4);
+- prepnutie v2 s tvárami mimo rozsahu → prepne, mená ostanú, osoba celá v zámku skrytá, po návrate do
+  rozsahu dobehnutie z uloženého rámčeka (R3, R13);
+- nespoľahlivý rozsah → žiadne prepnutie, žiadny zápis „hotovo" v žiadnej úlohe;
+- 30 a 300 tvárí mimo rozsahu z 300 → prepnutie prebehne (žiadny strop);
+- operácia z prepojeného telefónu pre fotku v zámku staršia ako 90 dní → neodložená nabok, po zrušení
+  zámku sa použije (R9a);
+- obnova zo zálohy so zámkom → veta v hlásení, nič sa nečíta (R9b);
+- nový zámok nespustí celý prechod dopĺňania údajov (N15).
+
+## 6. Otázky pre Lukáša (neblokujú)
+
+1. Prebehlo už na oboch telefónoch prepnutie odtlačkov tvárí? (Nastavenia → riadok „Odtlačky tvárí sa
+   prepočítajú pri nabíjaní…" je vidno = ešte nie.)
+2. Používa on alebo manželka zamknutý priečinok s fotkami ľudí?
+Bez odpovede platí prísny variant v celom rozsahu.
+
+## 7. Čo som si v kóde overil sám (rel-0.69 @ fc9e04859)
+
+- `faces/PeopleIndex.kt` `build`: `getAllFaces()` → `confirmedPersons`; `faces/FaceDao.kt`: `getAllFaces`
+  = `embedding IS NOT NULL`, `getFacesByIds` bez podmienky na odtlačok, `relinkPath` existuje.
+- `faces/PersonGrouper.kt` `visiblePerson`: rozhoduje len podľa `person.faces`.
+- `faces/FaceVisibility.kt`: `isVisible` = pravidlá viditeľnosti a `File.exists`; `isLocked` z `Visibility`.
+- `faces/RelinkData.kt`: `content_keys(path, size, mtime, …)` vo family.db; `queryImagesWithSize`;
+  `precomputeKeys` dnes bez rozsahu; `rawGeometry` číta hlavičku a EXIF.
+- `faces/FaceV2Staging.kt`: žiadne mazanie po prepnutí; `backupV1` zapisuje `STATE_FAILED`, `tries = 0`.
+- `faces/FaceEmbedVersion.kt`: nová inštalácia začína vo v2; prepočet sa týka len telefónov z v1.
+- `family/FamilyDaos.kt`: `READY`, `deferOp` (čas prvého odloženia ostáva), `parkStale` (90 dní, vyňaté
+  len `model:%`), `unparkFromDevice`; `family/FamilyLocalState.kt` `PARK_AFTER_MS`.
+- `family/FamilyFaces.kt` `findFace`: slučka presných ciest bez kontroly rozsahu, slučka aliasov s ňou.
+- `extensions/Context.kt` `updateDBMediaPath` (5 volaní), `adapters/DirectoryAdapter.kt` `renameDir`;
+  mimo `faces/` sa z presunov nevolá nič z tvárí okrem `FaceRotation`.
+Neoverené (len telefón): stav prepnutia na oboch telefónoch; podiel tvárí, ktoré dobehnutie z uloženého
+rámčeka naozaj spočíta; či presun v appke medzi úložiskami zachová čas zmeny.
