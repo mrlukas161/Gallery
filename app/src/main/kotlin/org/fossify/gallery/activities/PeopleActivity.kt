@@ -47,6 +47,7 @@ import org.fossify.gallery.faces.PersonGroupEntity
 import org.fossify.gallery.faces.PersonGrouper
 import org.fossify.gallery.family.FamilyProposals
 import org.fossify.gallery.family.FamilyRecorder
+import org.fossify.gallery.helpers.Destinations
 import org.fossify.gallery.helpers.FaceAccuracy
 import org.fossify.gallery.helpers.GridZoom
 import org.fossify.gallery.helpers.PersonMerges
@@ -256,12 +257,10 @@ class PeopleActivity : SimpleActivity() {
     }
 
     private fun openPerson(person: Person) {
-        val intent = Intent(this, PersonActivity::class.java)
-        intent.putExtra(PersonActivity.PERSON_ID, person.id ?: -1L)
-        intent.putExtra(PersonActivity.PERSON_NAME, person.name)
-        intent.putExtra(PersonActivity.FACE_IDS, person.faces.mapNotNull { it.id }.toLongArray())
-        intent.putExtra(PersonActivity.MANUAL_IDS, person.manualFaceIds.toLongArray())
-        startActivity(intent)
+        val faceIds = person.faces.mapNotNull { it.id }.toLongArray()
+        startActivity(
+            Destinations.person(this, person.id ?: -1L, person.name, faceIds, person.manualFaceIds.toLongArray()),
+        )
     }
 
     // po dokončenej akcii nad výberom: ukonči výberový režim a obnov zoznam (v existujúcom adaptéri)

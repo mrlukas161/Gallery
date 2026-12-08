@@ -132,6 +132,7 @@ import org.fossify.gallery.extensions.tryDeleteFileDirItem
 import org.fossify.gallery.extensions.updateDBDirectory
 import org.fossify.gallery.extensions.updateWidgets
 import org.fossify.gallery.helpers.DIRECTORY
+import org.fossify.gallery.helpers.Destinations
 import org.fossify.gallery.helpers.FolderSort
 import org.fossify.gallery.helpers.GET_ANY_INTENT
 import org.fossify.gallery.helpers.GET_IMAGE_INTENT
@@ -549,26 +550,26 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     private fun setupExplorePage() {
         val page = binding.pageExplore
         page.exploreMemories.setOnClickListener {
-            startActivity(Intent(this, MemoriesActivity::class.java))
+            startActivity(Destinations.memories(this))
         }
         page.explorePeople.setOnClickListener {
-            startActivity(Intent(this, PeopleActivity::class.java))
+            startActivity(Destinations.people(this))
         }
         page.explorePlaces.setOnClickListener {
-            startActivity(Intent(this, MapActivity::class.java))
+            startActivity(Destinations.places(this))
         }
         page.exploreDocs.setOnClickListener {
-            startActivity(Intent(this, DocsActivity::class.java))
+            startActivity(Destinations.docs(this))
         }
         page.exploreSpecial.setOnClickListener {
-            startActivity(Intent(this, SpecialActivity::class.java))
+            startActivity(Destinations.special(this))
         }
         page.exploreSimilar.setOnClickListener {
-            startActivity(Intent(this, CompareListActivity::class.java))
+            startActivity(Destinations.similar(this))
         }
         page.exploreSearch.setOnClickListener {
             // otvor hlavné hľadanie galérie
-            startActivity(Intent(this, SearchActivity::class.java))
+            startActivity(Destinations.search(this))
         }
 
         refreshExploreCounts()
@@ -680,19 +681,19 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
         val page = binding.pageHome
         page.homeSearch.setOnClickListener {
-            startActivity(Intent(this, SearchActivity::class.java))
+            startActivity(Destinations.search(this))
         }
         page.homeTilePeople.setOnClickListener {
-            startActivity(Intent(this, PeopleActivity::class.java))
+            startActivity(Destinations.people(this))
         }
         page.homeTileDocs.setOnClickListener {
-            startActivity(Intent(this, DocsActivity::class.java))
+            startActivity(Destinations.docs(this))
         }
         page.homeTilePlaces.setOnClickListener {
-            startActivity(Intent(this, MapActivity::class.java))
+            startActivity(Destinations.places(this))
         }
         page.homeTileMemories.setOnClickListener {
-            startActivity(Intent(this, MemoriesActivity::class.java))
+            startActivity(Destinations.memories(this))
         }
         page.homeTileCamera.setOnClickListener {
             launchCamera()
@@ -818,7 +819,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 binding.pageHome.homeCleanup.setOnClickListener {
                     if (stats.hasPhashIndex) {
                         // záložka s najviac skupinami
-                        startActivity(CompareListActivity.intent(this, stats.preferredTab))
+                        startActivity(Destinations.similar(this, stats.preferredTab))
                     } else {
                         // bez indexu niet čo porovnávať — najprv ho dáme spočítať
                         org.fossify.gallery.services.IndexingService.start(
@@ -868,7 +869,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                     page.homeMemoriesSummary.text =
                         getString(R.string.b1_home_memories_summary, first.title, first.subtitle)
                     page.homeMemories.setOnClickListener {
-                        startActivity(Intent(this, MemoriesActivity::class.java))
+                        startActivity(Destinations.memories(this))
                     }
                     page.homeMemories.beVisible()
                 }
@@ -1489,9 +1490,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 R.id.sort -> showSortingDialog()
                 R.id.filter -> showFilterMediaDialog()
                 R.id.open_camera -> launchCamera()
-                R.id.sphere_capture -> startActivity(
-                    Intent(this, org.fossify.gallery.sphere.SphereCaptureActivity::class.java)
-                )
+                R.id.sphere_capture -> startActivity(Destinations.Tools.sphereCapture(this))
                 R.id.show_all -> showAllMedia()
                 R.id.change_view_type -> changeViewType()
                 R.id.temporarily_show_hidden -> tryToggleTemporarilyShowHidden()
@@ -1633,9 +1632,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
     private fun launchSearchActivity() {
         hideKeyboard()
-        Intent(this, SearchActivity::class.java).apply {
-            startActivity(this)
-        }
+        startActivity(Destinations.search(this))
 
         binding.mainMenu.postDelayed({
             binding.mainMenu.closeSearch()

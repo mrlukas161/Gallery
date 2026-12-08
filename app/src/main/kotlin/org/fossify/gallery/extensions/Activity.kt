@@ -38,7 +38,6 @@ import org.fossify.commons.models.FileDirItem
 import org.fossify.gallery.BuildConfig
 import org.fossify.gallery.R
 import org.fossify.gallery.activities.MediaActivity
-import org.fossify.gallery.activities.SettingsActivity
 import org.fossify.gallery.activities.SimpleActivity
 import org.fossify.gallery.activities.VideoPlayerActivity
 import org.fossify.gallery.dialogs.AllFilesPermissionDialog
@@ -47,6 +46,7 @@ import org.fossify.gallery.dialogs.ResizeMultipleImagesDialog
 import org.fossify.gallery.dialogs.ResizeWithPathDialog
 import org.fossify.gallery.faces.FaceRotation
 import org.fossify.gallery.helpers.DIRECTORY
+import org.fossify.gallery.helpers.Destinations
 import org.fossify.gallery.helpers.RECYCLE_BIN
 import org.fossify.gallery.helpers.RecycleBinRules
 import org.fossify.gallery.helpers.TEMP_FOLDER_NAME
@@ -142,7 +142,7 @@ private const val CAMERA_PERMISSION_REQUEST = 9731
 
 fun SimpleActivity.launchSettings() {
     hideKeyboard()
-    startActivity(Intent(applicationContext, SettingsActivity::class.java))
+    startActivity(Destinations.App.settings(this))
 }
 
 fun SimpleActivity.launchAbout() {

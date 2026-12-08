@@ -480,9 +480,5 @@ class PcCameraActivity : SimpleActivity() {
         private const val ROT_90 = 90
         private const val ROT_270 = 270
         private const val JPEG_SIZE_GUESS = 8
-
-        fun start(context: Context) {
-            context.startActivity(Intent(context, PcCameraActivity::class.java))
-        }
     }
 }
