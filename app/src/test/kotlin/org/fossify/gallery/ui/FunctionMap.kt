@@ -122,6 +122,8 @@ object FunctionMap {
     private const val CACHE_PROBE = "function-map-probe.txt"
     private const val INDEX_OVERVIEW = "settings_index_overview_holder"
     private const val FACE_ACCURACY = "FaceAccuracy.compute(this)"
+    private const val START_TAB = "start_tab"
+    private const val MORE_TAB = "activities/main/MoreTab.kt"
 
     private fun prefs(context: Context) = context.getSharedPreferences(FACES_PREFS, Context.MODE_PRIVATE)
 
@@ -133,20 +135,60 @@ object FunctionMap {
         activity.javaClass.getDeclaredField(name).apply { isAccessible = true }.set(activity, value)
     }
 
+    // e1a-1 bod 11 (A19): štartové a návratové volania ostávajú v MainActivity, nikdy v onShown karty – dialógy
+    // vyskočia na každej karte. Že nie sú v súboroch kariet, stráži conventions.MainTabStartupCallsTest.
+    private fun stays(audit: String, label: String, needle: String, inFunction: String) =
+        Row(audit, Screen.MAIN, label,
+            Trigger.Static(
+                why = "beží pri štarte / návrate do appky v MainActivity na každej karte (e1a-1 bod 11)",
+                file = Screen.MAIN.handlerFile,
+                needles = listOf(needle),
+                inFunction = inFunction,
+            ),
+            emptyList())
+
+    private val startupCalls = listOf(
+        stays("r. 59", "Novšie dáta – zablokovanie", "DataSafetyUi.blockIfNewerData(this)", "onCreate"),
+        stays("b. 11", "Dočasný priečinok pri štarte", "removeTempFolder()", "onCreate"),
+        stays("b. 11", "Kôš po 30 dňoch", "checkRecycleBinItems()", "onCreate"),
+        stays("r. 62", "Rodina pri štarte", "FamilyAutoSync.onAppStarted(this)", "onCreate"),
+        stays("r. 62", "Hlásenia o dátach pri štarte", "DataSafetyUi.onAppStarted(this)", "onCreate"),
+        stays("r. 61", "Čo je nové", "checkWhatsNewDialog()", "onCreate"),
+        stays("r. 56", "Aktualizácia", "checkForAppUpdate()", "onCreate"),
+        stays("r. 62", "OCR – upratanie", "OcrCleanup.runIfNeeded(this)", "onCreate"),
+        stays("r. 54", "Uvítanie (po oprávneniach)", "maybeShowIntro()", "onCreate"),
+        stays("r. 57", "Dialóg z PC", "checkPcMarkedDeletions()", "onResume"),
+        stays("r. 62", "Rodina pri návrate", "FamilyAutoSync.onAppResumed(this)", "onResume"),
+        stays("r. 58", "Hlásenia o dátach pri návrate", "DataSafetyUi.onResume(this)", "onResume"),
+        stays("b. 11", "Dočasný priečinok pri zavretí", "removeTempFolder()", "onDestroy"),
+    )
+
+    /** Nastaví pole spoločného stavu kariet (`MainActivity.mState`, trieda `MainScreenState`). */
+    fun setStateField(activity: Activity, name: String, value: Any) {
+        val state = activity.javaClass.getDeclaredField("mState").apply { isAccessible = true }.get(activity)
+        state.javaClass.getDeclaredField(name).apply { isAccessible = true }.set(state, value)
+    }
+
     private val processing = listOf(
-        Row("r. 33a", Screen.MAIN, "Riadok stavu spracovania (Domov)", Trigger.Click("home_status"),
+        Row("r. 33a", Screen.MAIN, "Viac → Spracovanie knižnice", Trigger.Click("more_processing"),
             listOf(Effect.Indexing(IndexingService.TASK_ALL, allowMetered = false)),
-            prepareActivity = { setField(it, "homeClipModelMissing", false) },
-            note = "bez potvrdenia; na mobilných dátach bez modelu sa CLIP vynechá (IS:244-250)"),
-        Row("r. 33b", Screen.MAIN, "Riadok stavu pri „spracované, chýba model“", Trigger.Click("home_status"),
+            prepareActivity = { setStateField(it, "clipModelMissing", false) },
+            handlerFile = MORE_TAB,
+            note = "bez potvrdenia; na mobilných dátach bez modelu sa CLIP vynechá (IS:244-250); " +
+                "bývalý riadok stavu na Domove 1 : 1"),
+        Row("r. 33b", Screen.MAIN, "Viac → Spracovanie knižnice pri „spracované, chýba model“",
+            Trigger.Click("more_processing"),
             listOf(Effect.Indexing(IndexingService.TASK_CLIP)),
             confirm = true,
-            prepareActivity = { setField(it, "homeClipModelMissing", true) },
+            prepareActivity = { setStateField(it, "clipModelMissing", true) },
+            handlerFile = MORE_TAB,
             note = "SearchScreen.downloadClip: stiahne model a spracuje fotky; na mobilných dátach sa najprv pýta"),
-        Row("r. 25", Screen.MAIN, "Karta Na upratanie bez indexu podobných", Trigger.Click("home_cleanup"),
+        Row("r. 25", Screen.MAIN, "Viac → Podobné a duplikáty bez indexu podobných", Trigger.Click("more_similar"),
             listOf(Effect.Indexing(IndexingService.TASK_PHASH)),
-            prepare = { prefs(it).edit().putInt("start_page", 0).commit() },
-            note = "poslucháč sa nastaví až po výpočte HomeStats (štart na Domove); s indexom → NavigationMap r. 25"),
+            prepare = { prefs(it).edit().putString(START_TAB, "more").commit() },
+            handlerFile = MORE_TAB,
+            note = "počty (HomeStats) sa rátajú až pri ukázaní karty Viac (štart na Viac); " +
+                "s indexom → NavigationMap r. 25"),
         Row("r. 54", Screen.MAIN, "Uvítanie → Spustiť spracovanie", Trigger.FirstStart,
             listOf(Effect.Dialog("intro_message"), Effect.Indexing(IndexingService.TASK_ALL, allowMetered = false)),
             expectedInCopy = listOf(Effect.Dialog("skuska_notice_message"), Effect.NoIndexing),
@@ -180,7 +222,7 @@ object FunctionMap {
                 inFunction = "onResume",
             ),
             emptyList()),
-    )
+    ) + startupCalls
 
     private fun configFlag(what: String, check: (Context) -> Boolean) = Effect.State(what, check)
 
@@ -214,7 +256,7 @@ object FunctionMap {
             listOf(Effect.Indexing(IndexingService.TASK_CLIP)),
             confirm = true,
             prepareActivity = { setField(it, "overviewClipModelOnly", true) },
-            note = "SearchScreen.downloadClip (ako Domov r. 33b)"),
+            note = "SearchScreen.downloadClip (ako Viac r. 33b)"),
         Row("S1b", Screen.SETTINGS, "Spracovanie knižnice – spustiť všetko", Trigger.Click(INDEX_OVERVIEW),
             listOf(
                 Effect.Dialog("a3_clip_metered_title"),

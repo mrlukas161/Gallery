@@ -96,7 +96,8 @@ class FunctionMapTest {
         } ?: return null
         SmokeEnv.assertNoBackgroundCrash("FunctionMap ${row.audit}")
         // úvodná stránka, ktorú si riadok nastavil, nesmie ovplyvniť ďalšie riadky
-        app.getSharedPreferences(SmokeEnv.FACES_PREFS, Context.MODE_PRIVATE).edit().remove("start_page").commit()
+        app.getSharedPreferences(SmokeEnv.FACES_PREFS, Context.MODE_PRIVATE).edit()
+            .remove("start_page").remove("start_tab").commit()
         val missing = expectedFor(row).mapNotNull { effect -> problem(effect, observed) }
         return missing.takeIf { it.isNotEmpty() }?.joinToString("; ")
     }

@@ -19,6 +19,13 @@ class NavigationMapStaticTest {
         SourceTree.failIfAny("NavigationMap: vstup bez id alebo obsluhy", violations)
     }
 
+    // každý súbor s obsluhou z tabuľky existuje (premenovaný súbor karty by inak vyzeral ako chýbajúca obsluha)
+    @Test
+    fun suborObsluhyExistuje() {
+        val missing = NavigationMap.Screen.entries.filter { !MapSources.source(it.handlerFile).exists() }
+        assertTrue("NavigationMap: chýba súbor obsluhy $missing", missing.isEmpty())
+    }
+
     @Test
     fun cielovaObrazovkaExistuje() {
         val missing = NavigationMap.rows.mapNotNull { row ->
@@ -59,10 +66,12 @@ class NavigationMapStaticTest {
         assertEquals(1, handlerProblems(noCall, wired + declared).size)
     }
 
-    // riadok auditu → koľko riadkov tabuľky ho musí mať (r. 38 = Obľúbené aj Kôš v mriežke)
+    // riadok auditu → koľko riadkov tabuľky ho musí mať: r. 1 = pole na každej karte (Priečinky pri zapnutom
+    // nastavení), r. 10/17/18 = riadok Viac aj ⋮ núdzového režimu, r. 25 = s indexom aj pred výpočtom, r. 38 =
+    // Obľúbené aj Kôš v mriežke. Podľa dodatku e1a-1 zanikli r. 24, 31, 35, 52 a 53 (nahrádza ich iný vstup).
     private val expectedRows: List<Pair<String, Int>> =
-        (listOf(3, 4, 10, 16, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 31, 32, 35, 37, 43) + (47..53))
-            .map { "r. $it" to 1 } + listOf("r. 38" to 2, "X23" to 1)
+        listOf(2, 3, 4, 16, 19, 26, 27, 28, 29, 30, 32, 37, 43, 47, 48, 49, 50, 51).map { "r. $it" to 1 } +
+            listOf("r. 1" to 4, "r. 10" to 2, "r. 17" to 2, "r. 18" to 2, "r. 25" to 2, "r. 38" to 2, "X23" to 1)
 
     private fun problems(trigger: Trigger): List<String> {
         val code = MapSources.text(trigger.screen.handlerFile)
@@ -73,7 +82,21 @@ class NavigationMapStaticTest {
             is Trigger.Click -> viewProblems(trigger.id, MapSources.declaredIds("layout"), code, "res/layout")
             is Trigger.Handler -> handlerProblems(trigger, code)
             is Trigger.Static -> MapSources.missingNeedles(trigger.file, trigger.needles)
+            is Trigger.SearchField -> searchFieldProblems(trigger, code)
         }
+    }
+
+    // pole v lište: poslucháč otvorenia poľa sa riadi kartou (searchMode) a vedie do Hľadania; odkaz pod filtrom
+    // musí mať id v rozložení a obsluhu
+    private fun searchFieldProblems(trigger: Trigger.SearchField, code: String): List<String> {
+        val open = listOf("binding.mainMenu.onSearchOpenListener", "searchMode(", "launchSearchActivity()")
+        val link = if (trigger.typedText == null) {
+            emptyList()
+        } else {
+            viewProblems(SWITCH_LINK, MapSources.declaredIds("layout"), code, "res/layout") +
+                MapSources.missingIn(code, trigger.screen.handlerFile, listOf("showSwitchToSearch("))
+        }
+        return MapSources.missingIn(code, trigger.screen.handlerFile, open, "setupOptionsMenu") + link
     }
 
     // obsluha je deklarovaná, každé miesto volania má svoje texty a aspoň jedno z nich volá obsluhu
@@ -93,4 +116,8 @@ class NavigationMapStaticTest {
             "id $id nie je v $where".takeIf { id !in declared },
             "id $id nemá v kóde obsluhu".takeIf { !MapSources.referencesView(code, id) },
         )
+
+    private companion object {
+        const val SWITCH_LINK = "directories_switch_searching"
+    }
 }

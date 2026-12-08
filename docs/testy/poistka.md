@@ -23,8 +23,9 @@ Pri zlyhaní vypíšu `súbor:riadok`, čo je zle a ako to opraviť.
 | `MenuHandlersTest` | každé `android:id` v `res/menu/*.xml` má v `src/main/kotlin` aspoň jedno `R.id.<id>` | položka menu bez obsluhy = nefunkčná funkcia |
 | `DialogPatternTest` | v `src/main/kotlin` nie je `AlertDialog.Builder(` ani `DatePickerDialog(` | železné pravidlo 4 (len `getAlertDialogBuilder` + `setupDialogStuff`) |
 | `LayoutBindingIdsTest` | `findViewById(R.id.x)` (R appky) mieri na id, ktoré je v niektorom `res/layout*/*.xml` | ViewBinding to stráži pri kompilácii, `findViewById` nie |
-| `NavigationMapStaticTest` | každý vstup z `ui/NavigationMap` má id v `res/layout*`/`res/menu*` a obsluhu v kóde obrazovky (`R.id.x` alebo vlastnosť ViewBinding), dynamické vstupy (`Trigger.Handler`) majú v kóde miesto volania – poslucháč riadku naozaj volá obsluhu (napr. `onClick = { path -> openRecentPhoto(path) }` v `loadRecentPage`), statické riadky majú v kóde svoje kľúčové miesto, cieľová aktivita existuje, tabuľka pokrýva riadky auditu r. 3–53 a X23 (r. 38 dvakrát: Obľúbené aj Kôš) | pri prestavbe navigácie sa nesmie stratiť žiadny vstup (pravidlo 7) |
-| `FunctionMapStaticTest` | to isté pre `ui/FunctionMap`; navyše statické riadky (napr. `startAutoOnce` v tele `MainActivity.onCreate`, `autoScanIfStale` v `onResume`, akcia Zastaviť v notifikácii), skryté riadky a práca na pozadí majú v kóde kľúčové miesto; tabuľka pokrýva S1–S30, všetky spustenia spracovania z hlavnej obrazovky, riadok Zastaviť („–“) a ⋮ položky r. 5–9 a 11–15 | funkcia bez novej obrazovky (služba, dialóg, prepínač) sa pri presune stratí potichu |
+| `NavigationMapStaticTest` | každý vstup z `ui/NavigationMap` má id v `res/layout*`/`res/menu*` a obsluhu v kóde obrazovky (`R.id.x` alebo vlastnosť ViewBinding), dynamické vstupy (`Trigger.Handler`) majú v kóde miesto volania – poslucháč riadku naozaj volá obsluhu (napr. `onClick = { path -> openRecentPhoto(path) }` v `PhotosTab.showPhotos`; obsluha v karte má súbor karty cez `Screen`), statické riadky majú v kóde svoje kľúčové miesto, pole v hornej lište (`Trigger.SearchField`) má v `setupOptionsMenu` obsluhu podľa karty, cieľová aktivita existuje, súbor obsluhy každej obrazovky existuje, tabuľka pokrýva riadky auditu podľa dodatku e1a-1 (r. 1 štyrikrát, r. 2–4, 10, 16–19, 25–30, 32, 37, 38, 43, 47–51, X23; bez zaniknutých r. 24, 31, 35, 52, 53) | pri prestavbe navigácie sa nesmie stratiť žiadny vstup (pravidlo 7) |
+| `FunctionMapStaticTest` | to isté pre `ui/FunctionMap`; navyše statické riadky (napr. `startAutoOnce` v tele `MainActivity.onCreate`, `autoScanIfStale` v `onResume`, akcia Zastaviť v notifikácii), skryté riadky a práca na pozadí majú v kóde kľúčové miesto; tabuľka pokrýva S1–S30, všetky spustenia spracovania z hlavnej obrazovky, riadok Zastaviť („–“), ⋮ položky r. 5–9 a 11–15 a štartové volania MainActivity z e1a-1 bodu 11 (r. 54–62, b. 11: `blockIfNewerData`, `checkWhatsNewDialog`, `checkPcMarkedDeletions`… v tele `onCreate`/`onResume`/`onDestroy`) |
+| `MainTabStartupCallsTest` | štartové a návratové volania z e1a-1 bodu 11 sú v `MainActivity` a žiadny súbor v `activities/main/` (karty) ich nevolá | dialóg alebo automatická akcia v `onShown` karty by bežali len na jednej karte a pri každom prepnutí | funkcia bez novej obrazovky (služba, dialóg, prepínač) sa pri presune stratí potichu |
 
 **Vstupy Gradle:** testy čítajú `src/main/res`, `src/main/kotlin`, `src/*/AndroidManifest.xml` a `APP_ID` priamo
 zo súborov, preto sú v `app/build.gradle.kts` (`testOptions.unitTests.all`) deklarované ako vstupy úlohy testov.
@@ -62,10 +63,11 @@ Pri prvom behu si Robolectric stiahne `android-all-instrumented` pre SDK 36 (~15
 | `AppStartSmokeTest` | skutočná `App` z manifestu prejde `attachBaseContext` + `onCreate` (najdôležitejší test) |
 | `ActivityLaunchSmokeTest` | parametrizovaný cez **všetky** aktivity zo zlúčeného manifestu (appka + commons): spustiť → RESUMED → vyprázdniť hlavný looper → `recreate()` (otočenie) → zavrieť. Druhý test overí, že zoznam sedí s `PackageManager.getPackageInfo(…, GET_ACTIVITIES)` |
 | `MainScreenSmokeTest` | ťuk na každú položku spodnej lišty prepne stránku; režim výberu pre inú appku (`ACTION_PICK image/*`, `GET_CONTENT`) skryje lištu a nechá Priečinky |
+| `MainTabsSmokeTest` | štyri karty (E1a): štart na každej karte (`start_tab`) ukáže jej obsah a prebehne `onShown`; prepnutie ťukom aj `setCurrentItem` volá `onShown` a synchronizuje lištu; `recreate()` zachová kartu aj adaptér Fotiek a predvolený priečinok znova neotvorí (studený štart ho otvorí); `showAll` pri štarte na Fotkách otvorí MediaActivity s `DIRECTORY = ""`; Späť vráti úvodnú kartu; pole na Priečinkoch pri vypnutom nastavení filtruje, odkaz pod ním a jeho zmiznutie; filter sa pri prepnutí karty zavrie; pri výbere pre inú appku pole len filtruje; prvý riadok Viac sú Nastavenia; veta o strope bez stropu nie je vidieť; `refreshItems()` zneplatní Fotky a Spomienku; jednorazový pás „Čo je nové“ (len ostrá appka, `Assume`); voľba úvodnej karty v Nastaveniach (súhrn „Viac“/„Hľadať“, štart na nej) |
 | `MainMenuSmokeTest` | parametrizovaný cez položky `res/menu/menu_main.xml`: každá v čerstvých dátach cez `performIdentifierAction` – musí mať obsluhu a nič nezhodiť; zaznamená, čo spustila (aktivita/dialóg) |
 | `ModeSmokeTest` | vypíše `REŽIM: ostrá appka (…)` alebo `REŽIM: skúšobná kópia (…)`; každý ďalší test si cez `Assume` vyberie svoj režim: párovanie (ostrá appka obsah párovania, kópia len vysvetlenie a bez rodinného servera), prvé spustenie (ostrá appka uvítanie, kópia upozornenie), Nastavenia (ostrá appka „Skontrolovať aktualizácie" a automatickú kontrolu, kópia len verziu a prepínač ani pri hľadaní) |
 | `SettingsSmokeTest` | Nastavenia sa otvoria a `performClick` na každý **viditeľný** riadok `…_holder` s obsluhou nehodí výnimku (skryté sa len vypíšu – napr. „Použiť angličtinu" je od Androidu 13 skrytá a ukončí proces); dialógy sa zavrú bez potvrdenia, iné obrazovky a systémový výber súboru sa len zaznamenajú |
-| `NavigationMapTest` | `everyEntry_startsExpectedActivity`: každý riadok `NavigationMap` v novej MainActivity (ťuk, položka ⋮, obsluha dynamického riadku cez reflexiu, ⋮ „Zobraziť priečinky“ v MediaActivity) spustí očakávanú aktivitu s kľúčovými extras (aj `startActivityForResult`); pri dynamických riadkoch (r. 35, 37, 38, 43) sa netuká na riadok – že ťuk vedie do obsluhy, stráži `NavigationMapStaticTest` cez miesto volania |
+| `NavigationMapTest` | `everyEntry_startsExpectedActivity`: každý riadok `NavigationMap` v novej MainActivity (ťuk, položka ⋮, obsluha dynamického riadku cez reflexiu, ⋮ „Zobraziť priečinky“ v MediaActivity) spustí očakávanú aktivitu s kľúčovými extras (aj `startActivityForResult`); pole v hornej lište (r. 1, 2) sa otvorí fokusom na zvolenej karte a overí sa aj, že sa karta neprepla; obsluha v karte (r. 43, `PhotosTab.openRecentPhoto`) sa volá na objekte karty z `MainActivity.mPages`; pri dynamických riadkoch (r. 37, 38, 43) sa netuká na riadok – že ťuk vedie do obsluhy, stráži `NavigationMapStaticTest` cez miesto volania |
 | `FunctionMapTest` | `everyFunction_hasExpectedEffect`: každý riadok `FunctionMap` v novej obrazovke (hlavná, Nastavenia) má očakávaný účinok – úloha `IndexingService` a `allow_metered`, dialóg s textom, systémový výber súboru, prepínač, hláška; po ťuku sa otvorený dialóg potvrdí, ak to riadok chce; očakávanie podľa režimu (ostrá appka / skúšobná kópia) |
 | `DestinationsTest` | `helpers/Destinations`: každý cieľ je tá istá aktivita bez extras a príznakov; Podobné bez záložky / so záložkou, osoba so všetkými extras |
 
@@ -106,12 +108,12 @@ spúšťače v Nastaveniach S1–S30). Strážia pravidlo 7 („nič sa nesmie s
   iná služba, systémová obrazovka, dialóg (s textom), hláška, prepínač, viditeľnosť, „dá sa ťuknúť“, práca na pozadí.
   Riadok, ktorého účinok závisí od režimu, má `expectedInCopy` (napr. uvítanie: ostrá appka spustí spracovanie,
   kópia ukáže upozornenie a nič nespustí; „Skontrolovať aktualizácie“: v kópii sa nedá ťuknúť).
-- Dynamické riadky zoznamov a mriežok (riadok priečinka na Domove, dlaždica v mriežke Priečinkov, virtuálne
-  Obľúbené a Kôš, fotka v Posledných) v Robolectricu bez fotiek v MediaStore nevzniknú. Dymový test preto volá
+- Dynamické riadky zoznamov a mriežok (dlaždica v mriežke Priečinkov, virtuálne Obľúbené a Kôš, fotka vo
+  Fotkách) v Robolectricu bez fotiek v MediaStore nevzniknú. Dymový test preto volá
   obsluhu (`itemClicked`, `openRecentPhoto`) cez reflexiu – overí cieľ, ale **nie ťuk**. Ťuk stráži statický test:
   `Trigger.Handler` má povinné `callSites` (funkcia obrazovky + texty), aspoň jeden z nich je volanie obsluhy
   v poslucháči a ďalšie strážia, odkiaľ sa riadok berie (napr. `path = FAVORITES` v `gotDirectories`).
-- Čo sa v Robolectricu vyvolať nedá (karta Spomienka bez fotiek, „Na upratanie“ s indexom, Zastaviť, automatické
+- Čo sa v Robolectricu vyvolať nedá (Podobné a duplikáty s indexom, Zastaviť, automatické
   akcie, skryté riadky Nastavení), má `Trigger.Static` alebo `hiddenInTest` s dôvodom a kľúčovým miestom v kóde –
   stráži ho statický test (vrstva A), ktorý beží vždy.
 
@@ -120,8 +122,10 @@ spúšťače v Nastaveniach S1–S30). Strážia pravidlo 7 („nič sa nesmie s
 a poslucháč, napr. mriežka Posledných v karte Fotky) a pri statických riadkoch súbor a hľadaný text. `target`
 a `expected` meň len vtedy, keď sa mení aj správanie (a zmena je v zadaní). Vstup, ktorý zámerne zaniká (napr. pole
 „Hľadať…“ na Domove), sa nahradí riadkom s náhradou (pole v hornej lište) – nikdy nie bez náhrady. Ak pribudne
-nový vstup, pridaj riadok. Statické testy kontrolujú aj pokrytie riadkov auditu – NavigationMap r. 3–53 (vstupy,
-ktoré otvárajú obrazovku) a X23, FunctionMap S1–S30, spustenia spracovania, Zastaviť a ⋮ r. 5–9, 11–15 –, takže
+nový vstup, pridaj riadok. Od E1a kroku 1 je mapa na štyroch kartách: vstup v karte má `Screen` so súborom karty
+(`PhotosTab`, `MemoryStrip`, `SearchTab`, `MoreTab`), zaniknuté vstupy (r. 24, 31, 35, 52, 53) nahrádza pole
+v lište, ikona Fotoaparát a riadok Podobné a duplikáty vo Viac. Statické testy kontrolujú aj pokrytie riadkov
+auditu – NavigationMap podľa dodatku e1a-1 (vstupy, ktoré otvárajú obrazovku) a X23, FunctionMap S1–S30, spustenia spracovania, Zastaviť a ⋮ r. 5–9, 11–15 –, takže
 chýbajúci riadok z týchto zoznamov zhodí bránu. Pri S1, S29 a S30 sa kontroluje len číslo (aspoň jedna vetva a/b).
 
 ### Ako pridať aktivitu do `LaunchTable`
