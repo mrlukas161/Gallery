@@ -439,7 +439,10 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         )
         pages.values.forEach { it.bind() }
         mPages = pages
-        mState.onInvalidated = { refreshShownTab() }
+        // karta sa obnovuje len na hlavnom vlákne, aj keby udalosť prišla z vlákna na pozadí
+        mState.onInvalidated = { runOnUiThread { refreshShownTab() } }
+        // zmena viditeľnosti: starý obsah zmizne hneď na všetkých kartách (aj mimo obrazovky)
+        mState.onVisibilityLost = { runOnUiThread { mPages.values.forEach { it.onVisibilityLost() } } }
 
         // po otočení tá istá karta, inak úvodná karta podľa Nastavení (predvolene Priečinky)
         val restored = MainTab.fromKey(savedInstanceState?.getString(STATE_TAB))
@@ -477,7 +480,16 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             refreshMenuItems()
         }
         updateSearchHint()
+        syncVisibility()
         mPages[tab]?.onShown(first = mShownTabs.add(tab))
+    }
+
+    // Zamknutie, vylúčenie, zahrnutie či skrytie priečinka mimo hlavnej obrazovky (Nastavenia, album, skrytie na
+    // Priečinkoch) nikto neohlási: podpis viditeľnosti sa porovná pri návrate a pri prepnutí karty. Vypnuté
+    // zobrazenie skrytých sa porovná tu tiež, nech starý obsah zmizne skôr, než susednú kartu vidno pri potiahnutí.
+    private fun syncVisibility() {
+        mState.syncVisibility(Visibility.signature(this))
+        mState.syncShowHidden(config.shouldShowHidden)
     }
 
     // udalosť držiaka stavu (zmena knižnice alebo viditeľnosti): karta na obrazovke sa obnoví hneď,
@@ -782,6 +794,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         // nápoveda poľa podľa karty — po návrate z Nastavení so zmeneným nastavením sa onShown nevolá
         updateSearchHint()
 
+        // zmena viditeľnosti počas neprítomnosti (aktivita ešte nie je RESUMED – prepočet spustí onResume karty)
+        syncVisibility()
+
         // karta na obrazovke premietne zmeny počas neprítomnosti (nové fotky, skryté, stav spracovania);
         // pri výbere pre inú appku je jedinou kartou Priečinky
         mShownTab?.let { mPages[it]?.onResume() }
@@ -883,37 +898,39 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     }
 
     override fun onBackPressedCompat(): Boolean {
-        // štandard spodnej navigácie: Späť na inej karte sa najprv vráti na úvodnú kartu,
-        // až ďalšie Späť appku zavrie (v núdzovom režime sú len Priečinky)
-        if (!mIsThirdPartyIntent && !mState.emergency && !binding.mainMenu.isSearchOpen) {
-            val start = MainTab.readStartTab(getSharedPreferences(MainTab.PREFS, MODE_PRIVATE))
-            // rozkliknuté podpriečinky („Skupina priamych podpriečinkov") majú prednosť: Späť najprv
-            // vyjde o úroveň vyššie, až potom sa vráti na úvodnú kartu
-            val inSubfolders = mShownTab == MainTab.FOLDERS
-                && config.groupDirectSubfolders
-                && mCurrentPathPrefix.isNotEmpty()
-            if (!inSubfolders && mShownTab != start) {
-                binding.mainPager.setCurrentItem(start.ordinal, true)
-                return true
+        // štandard spodnej navigácie: Späť na inej karte sa najprv vráti na úvodnú kartu, až ďalšie Späť appku
+        // zavrie; rozkliknuté podpriečinky („Skupina priamych podpriečinkov") majú na Priečinkoch prednosť
+        val start = MainTab.readStartTab(getSharedPreferences(MainTab.PREFS, MODE_PRIVATE))
+        val action = MainScreenRules.back(
+            tab = mShownTab,
+            startTab = start,
+            searchOpen = binding.mainMenu.isSearchOpen,
+            inSubfolderGroup = config.groupDirectSubfolders && mCurrentPathPrefix.isNotEmpty(),
+            pickMode = mIsThirdPartyIntent,
+            emergency = mState.emergency,
+        )
+        return when (action) {
+            MainScreenRules.Back.CLOSE_SEARCH -> {
+                binding.mainMenu.closeSearch()
+                true
             }
-        }
 
-        return if (binding.mainMenu.isSearchOpen) {
-            binding.mainMenu.closeSearch()
-            true
-        } else if (config.groupDirectSubfolders) {
-            if (mCurrentPathPrefix.isEmpty()) {
-                appLockManager.lock()
-                false
-            } else {
+            MainScreenRules.Back.SUBFOLDER_UP -> {
                 mOpenedSubfolders.removeAt(mOpenedSubfolders.lastIndex)
                 mCurrentPathPrefix = mOpenedSubfolders.last()
                 setupAdapter(mDirs)
                 true
             }
-        } else {
-            appLockManager.lock()
-            false
+
+            MainScreenRules.Back.START_TAB -> {
+                binding.mainPager.setCurrentItem(start.ordinal, true)
+                true
+            }
+
+            MainScreenRules.Back.EXIT -> {
+                appLockManager.lock()
+                false
+            }
         }
     }
 
@@ -2291,11 +2308,15 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         return folders
     }
 
-    // DirectoryAdapter po skrytí, vylúčení, zamknutí, odomknutí, premenovaní a zmazaní priečinka:
-    // fotky zamknutého priečinka nesmú ostať na Fotkách ani v karte Spomienka do vypršania brzdy
+    // DirectoryAdapter po vylúčení, zamknutí, odomknutí, odkrytí, premenovaní, zmazaní, kopírovaní či presune
+    // priečinka, zmene obalu, vysypaní Koša a zrušení Obľúbených: všetky cache sa prepočítajú (fotky zamknutého
+    // priečinka nesmú ostať na Fotkách ani v karte Spomienka do vypršania brzdy). Starý obsah zmizne hneď len pri
+    // zmene podpisu viditeľnosti – premenovanie, zmazanie, obal či Kôš nechajú Fotky do výsledku (bez bliknutia).
+    // Volá sa aj z vlákna na pozadí (premenovanie, vysypanie Koša, zrušenie Obľúbených): stav hlavnej
+    // obrazovky a karty sa menia len na hlavnom vlákne (na ňom runOnUiThread beží hneď)
     override fun refreshItems() {
         getDirectories()
-        mState.visibilityChanged()
+        runOnUiThread { mState.contentChanged(Visibility.signature(this)) }
     }
 
     override fun recheckPinnedFolders() {

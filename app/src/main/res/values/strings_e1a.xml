@@ -37,7 +37,7 @@
     <string name="e1a_more_processing_detail_sub">Čo je hotové pri jednotlivých úlohách</string>
     <string name="e1a_more_processing_stop">Zastaviť spracovanie</string>
     <string name="e1a_more_processing_stop_sub">Zastaví všetko, čo práve beží</string>
-    <string name="e1a_more_processing_stop_confirm">Zastaviť spracovanie knižnice? Čo je už spracované, ostane uložené. Zvyšok sa spracuje pri ďalšom spustení.</string>
+    <string name="e1a_more_processing_stop_confirm">Zastaviť spracovanie knižnice? Čo je už spracované, ostane uložené. Zvyšok dobehne, keď spracovanie spustíš znova alebo pri najbližšom automatickom spracovaní.</string>
     <!-- spoločný popis riadkov, ktoré len otvoria Nastavenia na danom riadku (A40) -->
     <string name="e1a_more_opens_in_settings">Otvorí sa v Nastaveniach</string>
     <string name="e1a_more_section_cleanup">Upratovanie</string>

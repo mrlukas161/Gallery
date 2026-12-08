@@ -10,6 +10,7 @@ import org.fossify.gallery.R
  * oživí. Pri výbere pre inú appku sa volá len karta Priečinky. Štartové a obnovovacie akcie appky (dialógy,
  * aktualizácie, spracovanie, rodina…) do kariet NEPATRIA – ostávajú v MainActivity.
  */
+@Suppress("TooManyFunctions") // jedna karta: životný cyklus, zmena viditeľnosti, farby, ponuka, pole a odsadenie
 interface MainTabPage {
     val tab: MainTab
 
@@ -32,6 +33,12 @@ interface MainTabPage {
     fun onResume() = Unit
 
     fun onPause() = Unit
+
+    /**
+     * Zmenilo sa, čo sa smie ukázať (zamknutie, vylúčenie, skrytie, vypnutie skrytých): karta hneď odstráni obsah
+     * zo starého stavu, aj keď práve nie je na obrazovke. Nový sa ukáže až s výsledkom ďalšieho výpočtu.
+     */
+    fun onVisibilityLost() = Unit
 
     /** Ťuk na už aktívnu kartu v lište = návrat na začiatok. */
     fun onReselected()

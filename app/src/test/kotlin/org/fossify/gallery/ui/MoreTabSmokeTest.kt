@@ -58,6 +58,7 @@ class MoreTabSmokeTest {
     @After
     fun tearDown() {
         IndexingService.liveProgress = ""
+        IndexingService.lastError = null // statický stav prežíva medzi testami
         SmokeEnv.tearDown()
     }
 
@@ -148,6 +149,8 @@ class MoreTabSmokeTest {
             click(activity, R.id.more_processing_stop)
             val texts = dialogTexts("Zastaviť")
             assertTrue(app.getString(R.string.e1a_more_processing_stop_confirm) in texts)
+            // pri vypnutom automatickom spracovaní (kópia ho má predvolene vypnuté) sa zvyšok sám nespracuje
+            assertTrue(texts.any { "keď spracovanie spustíš znova" in it })
             assertEquals("zastavilo sa pred potvrdením", emptyList<String>(), indexingTasks(activity))
             pressButton(DialogInterface.BUTTON_NEGATIVE)
             assertEquals(emptyList<String>(), indexingTasks(activity))
@@ -162,6 +165,30 @@ class MoreTabSmokeTest {
             assertFalse("Zastaviť ostal po skončení behu", stop.isShown)
             assertFalse("bodka ostala po skončení behu", badgeVisible(activity))
         }
+    }
+
+    // brana069 krok 2 bod 3.1: po reštarte appky je chyba spracovania len v predvoľbách (pamäť procesu prázdna) –
+    // riadok na Viac ju ukáže rovnako ako prehľad v Nastaveniach
+    @Test
+    fun chybaZMinulehoBehuPoRestarte_rovnakoAkoNastavenia() {
+        IndexingService.lastError = null
+        app.getSharedPreferences(SmokeEnv.FACES_PREFS, Context.MODE_PRIVATE).edit()
+            .putString("index_last_error", ERROR).commit()
+        val expected = app.getString(R.string.index_overview_error, ERROR)
+        onMore { activity ->
+            val summary = activity.findViewById<TextView>(R.id.more_processing_summary).text.toString()
+            println("DYM viac chyba po reštarte: $summary")
+            assertEquals("Viac neukáže uloženú chybu", expected, summary)
+        }
+        IndexingService.lastError = null
+        ActivityScenario.launch<SettingsActivity>(Intent(app, SettingsActivity::class.java)).use { scenario ->
+            SmokeEnv.settle()
+            scenario.onActivity { activity ->
+                val settings = activity.findViewById<TextView>(R.id.settings_index_overview_summary).text.toString()
+                assertEquals("Nastavenia ukazujú inú chybu", expected, settings)
+            }
+        }
+        SmokeEnv.assertNoBackgroundCrash("chyba spracovania po reštarte")
     }
 
     // beh skončil, kým bol dialóg otvorený: potvrdenie nespustí službu kvôli TASK_STOP
@@ -372,5 +399,6 @@ class MoreTabSmokeTest {
 
     private companion object {
         const val RUNNING = "Tváre 10 %"
+        const val ERROR = "clip: model sa na mobilných dátach nesťahuje"
     }
 }

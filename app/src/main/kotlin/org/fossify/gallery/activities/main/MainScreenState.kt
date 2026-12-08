@@ -107,6 +107,20 @@ class MainScreenState {
     /** MainActivity obnoví kartu, ktorá je práve na obrazovke (len keď je aktivita na popredí). */
     var onInvalidated: (() -> Unit)? = null
 
+    /**
+     * Zmenilo sa, čo sa smie ukázať: MainActivity rozdá všetkým kartám ([MainTabPage.onVisibilityLost]), nech
+     * starý obsah (fotky práve zamknutého, vylúčeného alebo skrytého priečinka) zmizne hneď, nie až s novým
+     * výsledkom – aj na karte, ktorá práve nie je na obrazovke.
+     */
+    var onVisibilityLost: (() -> Unit)? = null
+
+    // posledný podpis viditeľnosti ([syncVisibility]); kým nie je známy, nič sa neporovnáva
+    private var visibilitySignature: String? = null
+    private var signatureKnown = false
+
+    // zobrazenie skrytých pri poslednom [syncShowHidden] (null = ešte nebolo)
+    private var lastShowHidden: Boolean? = null
+
     /** Knižnica sa zmenila (nové alebo zmazané médiá): Fotky sa prenačítajú, ostatné počty s pôvodnou brzdou. */
     fun libraryChanged() {
         photos.invalidate()
@@ -115,16 +129,57 @@ class MainScreenState {
 
     /**
      * Zmenilo sa, čo sa smie ukázať (dočasne zobrazené skryté, skrytie, vylúčenie alebo zamknutie priečinka):
-     * všetky cache sa prepočítajú pri najbližšom zobrazení karty bez ohľadu na brzdu.
+     * všetky cache sa prepočítajú pri najbližšom zobrazení karty bez ohľadu na brzdu a starý obsah kariet zmizne
+     * hneď ([onVisibilityLost]). Zmena knižnice ([libraryChanged]) starý obsah nechá do nového výsledku.
      */
     fun visibilityChanged() {
         allCaches().forEach { it.invalidate() }
+        onVisibilityLost?.invoke()
         onInvalidated?.invoke()
     }
 
-    /** Porovná zobrazenie skrytých, s ktorým cache vznikli, s aktuálnym (aj samočinné vypnutie dočasne skrytých). */
+    /**
+     * Akcia v mriežke Priečinkov (`DirectoryAdapter` → `refreshItems`): premenovanie, zmazanie, kopírovanie,
+     * presun, obal, Kôš, Obľúbené, ale aj vylúčenie, zamknutie, odomknutie či odkrytie priečinka. Všetky cache sa
+     * prepočítajú pri najbližšom zobrazení karty. Starý obsah zmizne hneď len vtedy, keď sa zmenil podpis
+     * viditeľnosti [signature] ([syncVisibility]); inak ostane do nového výsledku (žiadne bliknutie, Fotky si
+     * držia miesto v mriežke).
+     */
+    fun contentChanged(signature: String?) {
+        if (!syncVisibility(signature)) {
+            allCaches().forEach { it.invalidate() }
+            onInvalidated?.invoke()
+        }
+    }
+
+    /**
+     * Podpis viditeľnosti (`Visibility.signature`: zamknuté, vylúčené, zahrnuté priečinky a zmeny `.nomedia`) pri
+     * návrate na hlavnú obrazovku a pri prepnutí karty. Prvé volanie ho len uloží; každé ďalšie pri inom podpise
+     * alebo pri `null` (podpis sa nedal zistiť) urobí to isté ako [visibilityChanged] – zmenu mimo hlavnej
+     * obrazovky (Nastavenia, album, skrytie priečinka) nikto iný neohlási. Vráti true, keď to bola zmena.
+     */
+    fun syncVisibility(signature: String?): Boolean {
+        val changed = signatureKnown && (signature == null || signature != visibilitySignature)
+        visibilitySignature = signature
+        signatureKnown = true
+        if (changed) {
+            visibilityChanged()
+        }
+        return changed
+    }
+
+    /**
+     * Porovná zobrazenie skrytých, s ktorým cache vznikli, s aktuálnym (aj samočinné vypnutie dočasne skrytých).
+     * Keď sa zobrazenie skrytých od posledného volania VYPLO, starý obsah zmizne hneď ([onVisibilityLost]);
+     * zapnutie nič neskrýva.
+     */
     fun syncShowHidden(nowShowHidden: Boolean) {
         allCaches().forEach { it.syncShowHidden(nowShowHidden) }
+        val turnedOff = lastShowHidden == true && !nowShowHidden
+        lastShowHidden = nowShowHidden
+        if (turnedOff) {
+            onVisibilityLost?.invoke()
+        }
     }
 
     /**

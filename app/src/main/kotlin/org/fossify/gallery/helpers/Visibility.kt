@@ -7,6 +7,7 @@ import org.fossify.commons.helpers.PROTECTED_FOLDER_TYPE
 import org.fossify.commons.helpers.PROTECTION_NONE
 import org.fossify.gallery.extensions.config
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 
 // Spoločný filter viditeľnosti fotiek pre všetky obrazovky mimo bežných priečinkov (Ľudia, hľadanie,
 // Spomienky, Špeciálne, Dokumenty, mapa, Obľúbené, prehliadač otvorený bez PIN-u…). Tenký Android obal
@@ -51,6 +52,39 @@ class Visibility(context: Context) {
             )
         }
 
+        /**
+         * Podpis toho, čo sa smie ukázať, z TÝCH ISTÝCH nastavení ako [build] (zamknuté, vylúčené a zahrnuté
+         * priečinky) a počítadla zmien `.nomedia` ([NoMediaChanges]). Hlavná obrazovka ho porovná pri návrate a pri
+         * prepnutí karty – zmenu v Nastaveniach, v albume alebo skrytie priečinka tak nepremešká. Bez prístupu na
+         * disk (volá sa z hlavného vlákna). Zobrazenie skrytých sem nepatrí (to porovnáva `syncShowHidden`).
+         * null = nastavenia sa nedajú prečítať; berie sa ako zmena.
+         */
+        fun signature(context: Context): String? = try {
+            val config = context.applicationContext.config
+            signatureOf(lockedFolders(context), config.excludedFolders, config.includedFolders, NoMediaChanges.count)
+        } catch (ignored: RuntimeException) {
+            null
+        }
+
+        /**
+         * Text podpisu: každá množina zoradená, s počtom položiek a každá cesta ukončená znakom NUL (v ceste
+         * sa nevyskytne) – rôzne množiny tak nikdy nedajú rovnaký text, iné poradie tých istých ciest áno.
+         */
+        fun signatureOf(
+            locked: Set<String>,
+            excluded: Set<String>,
+            included: Set<String>,
+            noMediaChanges: Int,
+        ): String = buildString {
+            listOf('L' to locked, 'E' to excluded, 'I' to included).forEach { (tag, folders) ->
+                append(tag).append(folders.size).append(':')
+                folders.sorted().forEach { append(it).append(SIGNATURE_END) }
+            }
+            append('N').append(noMediaChanges)
+        }
+
+        private const val SIGNATURE_END = '\u0000'
+
         // všetky priečinky chránené PIN-om/heslom/odtlačkom (commons ich ukladá ako protected_folder_type_<cesta>)
         fun lockedFolders(context: Context): Set<String> {
             val out = HashSet<String>()
@@ -61,5 +95,21 @@ class Visibility(context: Context) {
             }
             return out
         }
+    }
+}
+
+/**
+ * Počítadlo zmien skrytia priečinkov súborom `.nomedia` v tomto procese – z nastavení sa skrytie vyčítať nedá.
+ * Zvyšuje ho každé miesto, ktoré `.nomedia` vytvorí alebo zmaže (`addNoMedia`, `removeNoMedia`); je súčasťou
+ * [Visibility.signature]. Žije len v pamäti: po zabití procesu sa hlavná obrazovka aj tak počíta nanovo.
+ */
+object NoMediaChanges {
+    private val changes = AtomicInteger()
+
+    val count: Int
+        get() = changes.get()
+
+    fun bump() {
+        changes.incrementAndGet()
     }
 }

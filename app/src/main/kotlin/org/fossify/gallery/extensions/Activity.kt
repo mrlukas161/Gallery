@@ -47,6 +47,7 @@ import org.fossify.gallery.dialogs.ResizeWithPathDialog
 import org.fossify.gallery.faces.FaceRotation
 import org.fossify.gallery.helpers.DIRECTORY
 import org.fossify.gallery.helpers.Destinations
+import org.fossify.gallery.helpers.NoMediaChanges
 import org.fossify.gallery.helpers.RECYCLE_BIN
 import org.fossify.gallery.helpers.RecycleBinRules
 import org.fossify.gallery.helpers.TEMP_FOLDER_NAME
@@ -259,6 +260,8 @@ fun BaseSimpleActivity.addNoMedia(path: String, callback: () -> Unit) {
             val fileDocument = getDocumentFile(path)
             if (fileDocument?.exists() == true && fileDocument.isDirectory) {
                 fileDocument.createFile("", NOMEDIA)
+                // skrytie sa z nastavení vyčítať nedá – hlavná obrazovka ho zistí z podpisu viditeľnosti
+                NoMediaChanges.bump()
                 addNoMediaIntoMediaStore(file.absolutePath)
                 callback()
             } else {
@@ -269,6 +272,7 @@ fun BaseSimpleActivity.addNoMedia(path: String, callback: () -> Unit) {
     } else {
         try {
             if (file.createNewFile()) {
+                NoMediaChanges.bump()
                 ensureBackgroundThread {
                     addNoMediaIntoMediaStore(file.absolutePath)
                 }
@@ -303,6 +307,8 @@ fun BaseSimpleActivity.removeNoMedia(path: String, callback: (() -> Unit)? = nul
     }
 
     tryDeleteFileDirItem(file.toFileDirItem(applicationContext), false, false) {
+        // odkrytie priečinka: hlavná obrazovka ho zistí z podpisu viditeľnosti (ešte pred spätným volaním)
+        NoMediaChanges.bump()
         callback?.invoke()
         deleteFromMediaStore(file.absolutePath) { needsRescan ->
             if (needsRescan) {
