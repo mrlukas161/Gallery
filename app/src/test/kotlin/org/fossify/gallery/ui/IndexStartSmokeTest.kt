@@ -2,6 +2,7 @@ package org.fossify.gallery.ui
 
 import android.app.Application
 import android.app.Dialog
+import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -23,6 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowDialog
@@ -126,6 +128,28 @@ class IndexStartSmokeTest {
         }
     }
 
+    // E2a D1: „Spustiť bez hľadania predmetov“ pošle príznak a služba potom pre TASK_CLIP nezapíše chybu
+    // (KEY_LAST_ERROR); „Stiahnuť a spustiť“ príznak nemá. Služba sa v Robolectricu po startForegroundService
+    // nespustí – výber úloh (allTasks) sa preto zavolá priamo na službe s príznakmi zo spusteného intentu.
+    @Test
+    fun mobilneData_bezHladaniaPredmetov_ziadnaChybaHladaniaPredmetov() {
+        val without = startAllWith(DialogInterface.BUTTON_NEUTRAL)
+        assertTrue("„Spustiť bez hľadania predmetov“ bez príznaku", without.getBooleanExtra(WITHOUT, false))
+        val (tasks, errorTask) = allTasksOf(without)
+        println("DYM spracovanie bez hľadania predmetov: úlohy $tasks, chyba úlohy $errorTask")
+        assertFalse("hľadanie predmetov sa spustilo", IndexingService.TASK_CLIP in tasks)
+        assertTrue("ostatné úlohy sa nespustili: $tasks", IndexingService.TASK_FACES in tasks)
+        assertEquals("zapísala sa chyba hľadania predmetov", null, errorTask)
+
+        val download = startAllWith(DialogInterface.BUTTON_POSITIVE)
+        assertFalse("„Stiahnuť a spustiť“ má príznak", download.getBooleanExtra(WITHOUT, false))
+        // kontrola testu: ten istý beh bez príznaku (napr. starý intent) dôvod zapíše ako doteraz
+        val old = Intent(without).apply { removeExtra(WITHOUT) }
+        val (oldTasks, oldError) = allTasksOf(old)
+        assertFalse(IndexingService.TASK_CLIP in oldTasks)
+        assertEquals("bez príznaku sa dôvod nezapísal", IndexingService.TASK_CLIP, oldError)
+    }
+
     // Wi-Fi bez modelu: Spustiť / Zrušiť, text povie veľkosť modelu, „Spustiť“ = allowMetered false
     @Test
     fun wifi_spustitPosielaFalse() {
@@ -202,6 +226,42 @@ class IndexStartSmokeTest {
         SmokeEnv.assertNoBackgroundCrash("Nastavenia, spracovanie")
     }
 
+    /** Riadok Spracovanie knižnice → tlačidlo [which] → jediný spustený intent služby spracovania. */
+    private fun startAllWith(which: Int): Intent {
+        var started: Intent? = null
+        onSettings { activity ->
+            FunctionMap.setField(activity, "overviewClipModelOnly", false)
+            click(activity, R.id.settings_index_overview_holder)
+            pressButton(which)
+            started = generateSequence { shadowOf(activity.application).nextStartedService }
+                .single { it.component?.className == IndexingService::class.java.name }
+        }
+        return checkNotNull(started) { "služba sa nespustila" }
+    }
+
+    /** Úlohy, ktoré služba vyberie pre „Spracovať všetko“ s príznakmi [intent], a úloha zapísanej chyby. */
+    @Suppress("UNCHECKED_CAST")
+    private fun allTasksOf(intent: Intent): Pair<List<String>, String?> {
+        val controller = Robolectric.buildService(IndexingService::class.java).create()
+        val service = controller.get()
+        val clear = IndexingService::class.java.getDeclaredMethod("clearLastError").apply { isAccessible = true }
+        val allTasks = IndexingService::class.java
+            .getDeclaredMethod("allTasks", Boolean::class.java, Boolean::class.java)
+            .apply { isAccessible = true }
+        return try {
+            clear.invoke(service)
+            val tasks = allTasks.invoke(
+                service,
+                intent.getBooleanExtra(IndexingService.EXTRA_ALLOW_METERED, false),
+                intent.getBooleanExtra(WITHOUT, false),
+            ) as List<String>
+            tasks to app.getSharedPreferences(FACES_PREFS, Context.MODE_PRIVATE).getString(ERROR_TASK_KEY, null)
+        } finally {
+            clear.invoke(service)
+            controller.destroy()
+        }
+    }
+
     private fun openAdvanced(activity: SettingsActivity) {
         if (!activity.findViewById<View>(R.id.settings_face_indexing_holder).isShown) {
             click(activity, R.id.settings_adv_toggle_holder)
@@ -247,5 +307,13 @@ class IndexStartSmokeTest {
         is TextView -> listOf(view.text.toString()).filter { it.isNotBlank() && view.isShown }
         is ViewGroup -> (0 until view.childCount).flatMap { texts(view.getChildAt(it)) }
         else -> emptyList()
+    }
+
+    private companion object {
+        const val WITHOUT = IndexingService.EXTRA_WITHOUT_OBJECTS
+
+        // IndexingService.PREFS a KEY_LAST_ERROR_TASK (súkromné): úloha, ktorej chybu ukazujú Nastavenia a Viac
+        const val FACES_PREFS = "galeria_faces"
+        const val ERROR_TASK_KEY = "index_last_error_task"
     }
 }

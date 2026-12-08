@@ -6,6 +6,7 @@ import org.fossify.gallery.helpers.IndexStartFlow.Model
 import org.fossify.gallery.helpers.IndexStartFlow.Request
 import org.fossify.gallery.helpers.IndexStartFlow.RowTap
 import org.fossify.gallery.helpers.IndexStartFlow.Sentence
+import org.fossify.gallery.helpers.IndexStartFlow.ServiceStart
 import org.fossify.gallery.helpers.ProcessingPolicy.Profile
 import org.fossify.gallery.services.IndexingService
 import org.junit.Assert.assertEquals
@@ -120,6 +121,42 @@ class IndexStartFlowTest {
                 assertEquals(row.name, listOf(true), metered)
             }
         }
+    }
+
+    // E2a D1: „Spustiť bez hľadania predmetov" dá požiadavku s príznakom withoutObjects, ostatné voľby bez neho
+    @Test
+    fun poziadavka_priznakLenPriSpustitBezHladaniaPredmetov() {
+        assertEquals(
+            ServiceStart(IndexingService.TASK_ALL, allowMetered = false, withoutObjects = true),
+            all.serviceStart(Choice.START_WITHOUT_OBJECTS),
+        )
+        assertEquals(
+            ServiceStart(IndexingService.TASK_ALL, allowMetered = true, withoutObjects = false),
+            all.serviceStart(Choice.DOWNLOAD_AND_START),
+        )
+        assertEquals(
+            ServiceStart(IndexingService.TASK_ALL, allowMetered = false, withoutObjects = false),
+            all.serviceStart(Choice.START),
+        )
+        assertEquals(null, all.serviceStart(Choice.CANCEL))
+        // každé tlačidlo každého dialógu z tabuľky: príznak má len „Spustiť bez hľadania predmetov"
+        for (row in table) {
+            val plan = IndexStartFlow.plan(row.request, row.modelPresent, row.metered, row.profile, running = false)
+            for (choice in plan.choices) {
+                val call = row.request.serviceStart(choice)
+                if (choice == Choice.CANCEL) {
+                    assertEquals(row.name, null, call)
+                    continue
+                }
+                assertEquals("${row.name} $choice", row.request.task, call?.task)
+                assertEquals("${row.name} $choice", choice.allowMetered, call?.allowMetered)
+                assertEquals("${row.name} $choice", choice == Choice.START_WITHOUT_OBJECTS, call?.withoutObjects)
+            }
+        }
+        assertFalse(Choice.START.withoutObjects)
+        assertFalse(Choice.DOWNLOAD_AND_START.withoutObjects)
+        assertFalse(Choice.CANCEL.withoutObjects)
+        assertTrue(Choice.START_WITHOUT_OBJECTS.withoutObjects)
     }
 
     @Test

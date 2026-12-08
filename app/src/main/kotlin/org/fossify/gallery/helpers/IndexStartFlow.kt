@@ -47,16 +47,26 @@ object IndexStartFlow {
     /**
      * Tlačidlo dialógu a `allowMetered`, s ktorým spustí službu (null = nespustí nič). Pri jednej úlohe a pri
      * „chýba len model" služba `EXTRA_ALLOW_METERED` ignoruje a beží s true (IndexingService, vetva `else`).
+     * [withoutObjects] = vedomá voľba bez hľadania predmetov (`EXTRA_WITHOUT_OBJECTS`): služba ho vtedy v tomto behu
+     * vynechá bez chyby (ClipModelPolicy.manualClip).
      */
-    enum class Choice(val allowMetered: Boolean?) {
+    enum class Choice(val allowMetered: Boolean?, val withoutObjects: Boolean = false) {
         START(false),
         DOWNLOAD_AND_START(true),
-        START_WITHOUT_OBJECTS(false),
+        START_WITHOUT_OBJECTS(false, withoutObjects = true),
         CANCEL(null),
     }
 
+    /** Požiadavka na službu po voľbe v dialógu: úloha a príznaky intentu ([IndexingService.start]). */
+    data class ServiceStart(val task: String, val allowMetered: Boolean, val withoutObjects: Boolean)
+
     /** Čo sa má spustiť: [task] je úloha služby (pri „všetko" TASK_ALL, pri „chýba len model" TASK_CLIP). */
     class Request private constructor(val kind: Kind, val task: String) {
+        /** Čo spustí voľba [choice] (null = Zrušiť, nespustí nič). */
+        fun serviceStart(choice: Choice): ServiceStart? = choice.allowMetered?.let { allowMetered ->
+            ServiceStart(task, allowMetered, choice.withoutObjects)
+        }
+
         companion object {
             fun all() = Request(Kind.ALL, IndexingService.TASK_ALL)
 
@@ -134,8 +144,9 @@ object IndexStartFlow {
         IndexingService.liveProgress.isNotEmpty() || IndexingService.runningTasks().isNotEmpty()
 
     /**
-     * Ručný štart: ukáže jeden dialóg podľa [plan] a po voľbe inej než Zrušiť spustí službu s úlohou
-     * [Request.task] a `allowMetered` voľby; potom zavolá [onStarted] (na hlavnom vlákne).
+     * Ručný štart: ukáže jeden dialóg podľa [plan] a po voľbe inej než Zrušiť spustí službu podľa
+     * [Request.serviceStart] (úloha [Request.task], `allowMetered` a `withoutObjects` voľby); potom zavolá
+     * [onStarted] (na hlavnom vlákne).
      */
     fun start(activity: Activity, request: Request, onStarted: () -> Unit = {}) {
         val profile = ProcessingPolicy.profileOf(activity.config.processingProfile)
@@ -146,7 +157,8 @@ object IndexStartFlow {
         }
         val plan = plan(request, present, ClipModels.isMeteredNetwork(activity), profile, isProcessingRunning())
         showDialog(activity, plan, message(activity, request, plan)) { choice ->
-            IndexingService.start(activity, request.task, choice.allowMetered == true)
+            val call = request.serviceStart(choice) ?: return@showDialog
+            IndexingService.start(activity, call.task, call.allowMetered, call.withoutObjects)
             onStarted()
         }
     }
