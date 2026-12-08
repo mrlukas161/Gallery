@@ -2039,9 +2039,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         ).clone() as ArrayList<Directory>
 
         // riadok Zbierky pri každom zobrazení zoznamu – aj vstup do podpriečinka a Späť z neho (tie gotDirectories
-        // nevolajú); setupAdapter beží aj na pozadí
-        val collectionsVisible = collectionsRowVisible()
-        runOnUiThread { mCollections.setRowVisible(collectionsVisible) }
+        // nevolajú); setupAdapter beží aj na pozadí, preto sa viditeľnosť počíta až na hlavnom vlákne – stav poľa
+        // a podpriečinka sa mení tam a výsledok spočítaný na pozadí by mohol prepísať novší (napr. otvorený filter)
+        runOnUiThread { updateCollectionsRow() }
 
         if (currAdapter == null || forceRecreate) {
             mDirsIgnoringSearch = dirs

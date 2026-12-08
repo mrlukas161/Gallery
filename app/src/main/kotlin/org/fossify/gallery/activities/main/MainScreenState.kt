@@ -13,26 +13,50 @@ import org.fossify.gallery.helpers.Memories
  */
 class MainScreenState {
 
-    /** Pamäť jedného výpočtu: kedy vznikol, s akým zobrazením skrytých a či ho udalosť zneplatnila. */
+    /**
+     * Pamäť jedného výpočtu: kedy vznikol, s akým zobrazením skrytých a či ho udalosť zneplatnila.
+     *
+     * Každá udalosť ([invalidate], [syncShowHidden]) zvýši generáciu. Výpočet si pri [start] zapamätá generáciu
+     * a výsledok v [stamp] patrí jej – keď udalosť prišla počas behu (napr. zamknutie priečinka, kým sa načítavajú
+     * Fotky), výsledok je zo starého stavu a cache ostane neplatná.
+     */
     class Cache(private val maxAgeMs: Long) {
         var computedAt = 0L
             private set
         var createdShowHidden = false
             private set
-        var invalidated = false
-            private set
 
         // výpočet práve beží na pozadí (druhý sa nespúšťa)
         var running = false
+            private set
 
-        fun stamp(now: Long, showHidden: Boolean) {
+        private var generation = 0
+        private var computedGeneration = 0
+
+        /** Po výpočte prišla udalosť, ktorá ho zneplatnila (aj keď prišla ešte počas behu). */
+        val invalidated: Boolean
+            get() = computedGeneration != generation
+
+        /** Začiatok výpočtu (hlavné vlákno): vráti generáciu, ktorú výpočet odovzdá do [stamp]. */
+        fun start(): Int {
+            running = true
+            return generation
+        }
+
+        /**
+         * Výpočet, ktorý začal v generácii [startGen], dobehol (hlavné vlákno). Vráti true, keď ho medzitým
+         * nezneplatnila žiadna udalosť. Bez [startGen] = výsledok zodpovedá aktuálnemu stavu.
+         */
+        fun stamp(now: Long, showHidden: Boolean, startGen: Int = generation): Boolean {
+            running = false
             computedAt = now
             createdShowHidden = showHidden
-            invalidated = false
+            computedGeneration = startGen
+            return !invalidated
         }
 
         fun invalidate() {
-            invalidated = true
+            generation++
         }
 
         fun isValid(now: Long, nowShowHidden: Boolean): Boolean =
@@ -41,10 +65,14 @@ class MainScreenState {
         /** Prepočítať? Pri neplatnej cache vždy (aj pred uplynutím brzdy), inak až po brzde. */
         fun needsRefresh(now: Long, nowShowHidden: Boolean): Boolean = !isValid(now, nowShowHidden)
 
-        /** Zneplatní cache, ktorá vznikla s iným zobrazením skrytých. */
+        /**
+         * Zneplatní cache, ktorá vznikla s iným zobrazením skrytých. Už neplatnú nechá tak – výpočet spustený po
+         * zneplatnení sa tým nezahodí (zmenu skrytých počas jeho behu zachytí `MainScreenState.finish`
+         * porovnaním s aktuálnou hodnotou).
+         */
         fun syncShowHidden(nowShowHidden: Boolean) {
-            if (computedAt > 0 && createdShowHidden != nowShowHidden) {
-                invalidated = true
+            if (computedAt > 0 && createdShowHidden != nowShowHidden && !invalidated) {
+                invalidate()
             }
         }
     }
@@ -97,6 +125,22 @@ class MainScreenState {
     /** Porovná zobrazenie skrytých, s ktorým cache vznikli, s aktuálnym (aj samočinné vypnutie dočasne skrytých). */
     fun syncShowHidden(nowShowHidden: Boolean) {
         allCaches().forEach { it.syncShowHidden(nowShowHidden) }
+    }
+
+    /**
+     * Výpočet [cache], ktorý začal v generácii [startGen] so zobrazením skrytých [showHidden], dobehol (hlavné
+     * vlákno; [nowShowHidden] = aktuálne `config.shouldShowHidden`). Vráti true, keď výsledok smie na obrazovku.
+     * Keď ho počas behu zneplatnila udalosť alebo sa medzitým zmenilo zobrazenie skrytých, výsledok je zo starého
+     * stavu (mohol by ukázať skryté fotky alebo fotky práve zamknutého priečinka): neukáže sa, cache ostane
+     * neplatná a karta na obrazovke výpočet hneď spustí znova; ostatné karty pri najbližšom zobrazení.
+     */
+    fun finish(cache: Cache, startGen: Int, showHidden: Boolean, nowShowHidden: Boolean, now: Long): Boolean {
+        cache.stamp(now, showHidden, startGen)
+        val current = cache.isValid(now, nowShowHidden)
+        if (!current) {
+            onInvalidated?.invoke()
+        }
+        return current
     }
 
     private fun allCaches() = listOf(photos, memories, stats, searchCounts)

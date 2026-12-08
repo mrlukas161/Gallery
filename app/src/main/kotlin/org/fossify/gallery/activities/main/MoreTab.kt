@@ -111,17 +111,20 @@ class MoreTab(
             return
         }
 
-        cache.running = true
+        val generation = cache.start()
         ensureBackgroundThread {
             // výpočet číta pHash index a disk, preto pri zlyhaní (pamäť, poškodená databáza...) len ohlásime chybu
             val result = runCatching { HomeStats.compute(activity) }
             result.exceptionOrNull()?.let { Log.e("GaleriaPlus", "zlyhal výpočet Podobné a duplikáty", it) }
             val stats = result.getOrNull()
             activity.runOnUiThread {
-                cache.running = false
-                cache.stamp(System.currentTimeMillis(), showHidden)
-                stats?.let { state.homeStats = it }
-                if (!activity.isDestroyed && !activity.isFinishing) {
+                // počty zo stavu pred zmenou viditeľnosti sa neukážu, karta na obrazovke ich vypočíta znova
+                val now = System.currentTimeMillis()
+                val current = state.finish(cache, generation, showHidden, activity.config.shouldShowHidden, now)
+                if (current) {
+                    stats?.let { state.homeStats = it }
+                }
+                if (current && !activity.isDestroyed && !activity.isFinishing) {
                     // čísla = počty skupín v záložkách zoznamu (bez skrytých, len v rozsahu IndexScope)
                     page.moreSimilarSummary.text = stats?.let { HomeStats.summary(activity, it) }
                         ?: activity.getString(R.string.c4_home_cleanup_failed)

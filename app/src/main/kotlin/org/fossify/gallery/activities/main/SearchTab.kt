@@ -40,7 +40,7 @@ class SearchTab(
             return
         }
 
-        cache.running = true
+        val generation = cache.start()
         ensureBackgroundThread {
             // pojmenované osoby s aspoň jednou viditeľnou tvárou (FaceVisibility skryje zamknuté aj vylúčené)
             val people = try {
@@ -51,9 +51,10 @@ class SearchTab(
             }
 
             activity.runOnUiThread {
-                cache.running = false
-                cache.stamp(System.currentTimeMillis(), showHidden)
-                if (!activity.isDestroyed && !activity.isFinishing) {
+                // počet zo stavu pred zmenou viditeľnosti sa neukáže, karta na obrazovke ho vypočíta znova
+                val now = System.currentTimeMillis()
+                val current = state.finish(cache, generation, showHidden, activity.config.shouldShowHidden, now)
+                if (current && !activity.isDestroyed && !activity.isFinishing) {
                     // bez viditeľnej osoby (alebo pri chybe) ostane popis karty bez čísla
                     page.searchPeopleSub.text = if (people > 0) {
                         activity.resources.getQuantityString(R.plurals.a1_explore_people_count, people, people)

@@ -143,6 +143,37 @@ class CollectionsSmokeTest {
         }
     }
 
+    // setupAdapter beží počas skenu aj na vlákne na pozadí: keď medzi jeho behom a vykonaním na hlavnom vlákne
+    // používateľ otvorí filter, riadok Zbierky sa nesmie znova ukázať (viditeľnosť sa počíta až na hlavnom vlákne)
+    @Test
+    fun setupAdapterNaPozadiNeprepiseOtvorenyFilter() {
+        app.config.searchAllFilesByDefault = false
+        launch().use { scenario ->
+            scenario.onActivity { activity ->
+                assertTrue(row(activity).isShown)
+                val dirs = MainActivity::class.java.getDeclaredField("mDirs").apply { isAccessible = true }
+                    .get(activity)
+                val setupAdapter = MainActivity::class.java.getDeclaredMethod(
+                    "setupAdapter", ArrayList::class.java, String::class.java, Boolean::class.javaPrimitiveType,
+                ).apply { isAccessible = true }
+                // beh na pozadí pri zatvorenom poli; jeho úlohy pre hlavné vlákno ešte nebežali
+                val scan = Thread { setupAdapter.invoke(activity, dirs, "", false) }
+                scan.start()
+                scan.join()
+                val menu = menu(activity)
+                menu.focusView()
+                assertTrue("pole sa neotvorilo ako filter", menu.isSearchOpen)
+                assertFalse("predpoklad: otvorený filter riadok hneď skryje", row(activity).isShown)
+                SmokeEnv.settle()
+                assertFalse("riadok Zbierky sa po behu setupAdapter z pozadia ukázal pri filtri", row(activity).isShown)
+                menu.closeSearch()
+                SmokeEnv.settle()
+                assertTrue("riadok Zbierky sa po zatvorení filtra nevrátil", row(activity).isShown)
+            }
+        }
+        SmokeEnv.assertNoBackgroundCrash("setupAdapter na pozadí")
+    }
+
     @Test
     fun priHladaniVoVsetkychSuboroechTukNaPoleRiadokNeskryje() {
         assertTrue(app.config.searchAllFilesByDefault)

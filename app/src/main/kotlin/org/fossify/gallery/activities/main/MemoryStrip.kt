@@ -37,7 +37,7 @@ class MemoryStrip(
             return
         }
 
-        cache.running = true
+        val generation = cache.start()
         ensureBackgroundThread {
             val memories = try {
                 Memories.build(activity)
@@ -46,11 +46,13 @@ class MemoryStrip(
             }
 
             activity.runOnUiThread {
-                cache.running = false
-                cache.stamp(System.currentTimeMillis(), showHidden)
-                state.memoryList = memories
-                if (!activity.isDestroyed && !activity.isFinishing) {
-                    show(memories)
+                // spomienka zo stavu pred zmenou viditeľnosti sa neukáže, karta na obrazovke ju vypočíta znova
+                val now = System.currentTimeMillis()
+                if (state.finish(cache, generation, showHidden, activity.config.shouldShowHidden, now)) {
+                    state.memoryList = memories
+                    if (!activity.isDestroyed && !activity.isFinishing) {
+                        show(memories)
+                    }
                 }
             }
         }

@@ -91,16 +91,18 @@ class PhotosTab(
             return
         }
 
-        photos.running = true
+        val generation = photos.start()
         PhotosGrid.setup(activity, page)
         ensureBackgroundThread {
             // zlyhanie dopytu na vlákne na pozadí by zhodilo appku — namiesto toho sa ukáže hlásenie
             val result = runCatching { PhotosGrid.query(activity) }
             result.exceptionOrNull()?.let { Log.e("GaleriaPlus", "zlyhalo načítanie Fotiek", it) }
             activity.runOnUiThread {
-                photos.running = false
-                if (!activity.isDestroyed && !activity.isFinishing) {
-                    photos.stamp(System.currentTimeMillis(), showHidden)
+                // zoznam zo stavu pred zamknutím priečinka / vypnutím skrytých sa neukáže, karta sa načíta znova
+                val current = state.finish(
+                    photos, generation, showHidden, activity.config.shouldShowHidden, System.currentTimeMillis(),
+                )
+                if (current && !activity.isDestroyed && !activity.isFinishing) {
                     showPhotos(result.getOrDefault(ArrayList()), result.isFailure)
                 }
             }

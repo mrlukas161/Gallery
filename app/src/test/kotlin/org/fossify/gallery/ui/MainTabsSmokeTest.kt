@@ -278,6 +278,48 @@ class MainTabsSmokeTest {
         SmokeEnv.assertNoBackgroundCrash("refreshItems")
     }
 
+    // Zamknutie priečinka (refreshItems) príde, kým karta ešte počíta: výsledok zo starého stavu sa nesmie
+    // ukázať ako platný – karta na obrazovke po dobehnutí výpočet spustí znova. Všetky štyri miesta:
+    // Fotky, Spomienka (na Fotkách), Hľadať (počet Ľudí) a Viac (Podobné a duplikáty).
+    @Test
+    fun zmenaViditelnostiPocasVypoctuKartaPrepocitaZnova() {
+        val places = listOf<Triple<String, MainTab, (MainScreenState) -> MainScreenState.Cache>>(
+            Triple("Fotky", MainTab.PHOTOS) { it.photos },
+            Triple("Spomienka", MainTab.PHOTOS) { it.memories },
+            Triple("Hľadať", MainTab.SEARCH) { it.searchCounts },
+            Triple("Viac", MainTab.MORE) { it.stats },
+        )
+        for ((name, tab, select) in places) {
+            setStartTab(tab)
+            launch().use { scenario ->
+                scenario.onActivity { activity ->
+                    val state = state(activity)
+                    val cache = select(state)
+                    assertTrue("$name: karta sa nevypočítala", cache.computedAt > 0 && !cache.running)
+                    // karta na obrazovke spustí výpočet; jeho výsledok čaká na hlavnom vlákne
+                    state.visibilityChanged()
+                    assertTrue("$name: výpočet sa nespustil", cache.running)
+                    var rerun = 0
+                    val inner = state.onInvalidated
+                    state.onInvalidated = {
+                        // dobehnutý výpočet zo starého stavu: cache stojí a je neplatná – karta ju má počítať znova
+                        val stale = !cache.running && cache.invalidated
+                        inner?.invoke()
+                        if (stale && cache.running) rerun++
+                    }
+                    activity.refreshItems() // napr. zamknutie priečinka na Priečinkoch, kým výpočet beží
+                    assertTrue("$name: zamknutie cache nezneplatnilo", cache.invalidated)
+                    SmokeEnv.settle()
+                    println("DYM karty zmena viditeľnosti počas výpočtu $name: nový výpočet $rerun×")
+                    assertTrue("$name: zneplatnenie počas výpočtu sa stratilo, karta nepočítala znova", rerun > 0)
+                    assertFalse("$name: výpočet nedobehol", cache.running)
+                    assertFalse("$name: cache ostala neplatná", cache.invalidated)
+                }
+            }
+        }
+        SmokeEnv.assertNoBackgroundCrash("zmena viditeľnosti počas výpočtu")
+    }
+
     @Test
     fun pasPoAktualizaciiCoJeNoveOtvoriZoznamZmienAZmizne() {
         // v skúšobnej kópii má štart vlastné upozornenie a čerstvá kópia je ako nová inštalácia
