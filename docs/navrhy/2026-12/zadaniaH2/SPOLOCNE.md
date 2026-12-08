@@ -28,9 +28,9 @@ Skratky v zadaniach línie:
 - `WT` = pracovná kópia línie `S/wt69/h2` (nižšie)
 
 ## Záväzné podklady (pri rozpore platí skorší)
-1. `S/diag/siglip2/rozhodnutia-veduceho.md` – rozhodnutia vedúceho **R1–R51** (vrátane kap. 7 „R33–R39", kap. 8
-   „R40–R43" a kap. 9 „R44–R51") a N1–N15 (k nálezom oponenta). Kde zadanie hovorí inak ako R33–R51, platí
-   rozhodnutie.
+1. `S/diag/siglip2/rozhodnutia-veduceho.md` – rozhodnutia vedúceho **R1–R60 (vrátane kap. 10 a 11)**: kap. 7
+   „R33–R39", kap. 8 „R40–R43", kap. 9 „R44–R51", kap. 10 „R52–R56", kap. 11 „R57–R60"; a N1–N15 (k nálezom
+   oponenta). Kde zadanie hovorí inak ako R33–R60, platí rozhodnutie. Medzi dvoma rozhodnutiami platí novšie.
 2. `S/zadaniaH2/navrh-v2.md` – zjednotený záväzný návrh. Kap. A je **zmluva mien**: mená súborov, tried, funkcií
    a konštánt ber z nej PRESNE. Kap. 0.2 hovorí, kde staršie podklady nesedia s kódom.
 3. `S/diag/siglip2/oponent/sprava.md` – nálezy N1–N15 (dôvody rozhodnutí).
@@ -123,7 +123,7 @@ pri vypnutom prepínači. Je to úplný zoznam. Každá položka má dôvod a te
 
 | Krok | Zmena | Dôvod | Test |
 |---|---|---|---|
-| H2-1 | APK obsahuje `A/clip2/selfcheck.bin` a dva JPEG samokontroly (spolu 45 912 B) | samokontrola musí mať zlaté dáta z tej istej zostavy (B.4) | statický test assetov z H2-1 (SHA) |
+| H2-2 | APK obsahuje `A/clip2/selfcheck.bin` a dva JPEG samokontroly (spolu 45 912 B) | samokontrola musí mať zlaté dáta z tej istej zostavy (B.4) | `SelfCheckTest.assetsMatchSums` z H2-2 (SHA proti `tools/siglip2/SHA256SUMS.txt`) |
 | H2-3 | nový súbor `strings_h2.xml` (texty sú v APK, pri vypnutí sa nikde neukážu) | texty jadra pre H2-8 | `SlovakTextsTest` |
 | H2-4 | `RecycleBinRules.APP_DATA` obsahuje `clip2` | koš nesmie brať `filesDir/clip2` ako položku | `RecycleBinRulesTest` (`entryOf`, `isInsideBin`) |
 | H2-4 | `ClipModels.VISUAL_MIN`, `TEXTUAL_MIN` sú `internal` (len viditeľnosť) | `LegacyClipIndex` ich číta bez `mkdirs` (R43) | kompilácia; telá `ClipModels` sa nemenia |
@@ -238,8 +238,12 @@ Raz, v tomto poradí, všetko exit=0:
 3. `:app:testFossDebugUnitTest -Pui --tests 'org.fossify.gallery.ui.*'` (režim skúšobnej kópie, balík
    `sk.havrila.galeria.debug`). Ak je niektorý test jadra v `T/ui/` ako `H2<Meno>RoomTest` (R39, R44), hneď potom
    python „preskočené = 0" s menom `org.fossify.gallery.ui.H2<Meno>RoomTest`.
-4. `:app:testFossReleaseUnitTest -Pui -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false --tests 'org.fossify.gallery.ui.*'`
-   (režim ostrej appky; úloha existuje len s týmto prepínačom – AGP 9; výsledky v
+4. Režim ostrej appky:
+   ```sh
+   :app:testFossReleaseUnitTest -Pui -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false \
+     --tests 'org.fossify.gallery.ui.*'
+   ```
+   ( úloha existuje len s týmto prepínačom – AGP 9; výsledky v
    `app/build/test-results/testFossReleaseUnitTest/`).
 5. `S/tools/ci17.sh WT :app:testFossDebugUnitTest --tests 'org.fossify.gallery.clip2.*'` bez premenných (CI: testy
    nad súbormi sa preskočia, ostatné prejdú na JDK 17).

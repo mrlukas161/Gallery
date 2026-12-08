@@ -81,3 +81,16 @@ Snímky `diag/snimky/069/krok2/01…05` (411 × 915 dp, skúšobná kópia). Čo
 - 08:29 3 %, 08:33 4 %, 08:41 5 % (sedem agentov), 08:58 7 %, 09:24 9 % (štyria agenti: ≈ 2 % za 26 min, ≈ 4,6 % za hodinu).
 - Obnova limitu 12. 12. 13:00. Pravidlo: 0.69.0 má prednosť; programovanie ďalších línií až po skúšobnej kópii
   a slove Lukáša.
+- 09:39 10 % (traja až štyria agenti: ≈ 1 % za 15 min, ≈ 4 % za hodinu). Do obnovy ostáva ≈ 99 hodín, takže
+  trvalo udržateľné tempo je ≈ 0,9 % za hodinu. Odhad na dokončenie 0.69.0 (druhý krok karty Viac, kontrola,
+  oprava, krížová kontrola celku, opravy po nej): 15–20 %. Potom stáť a čakať na Lukáša.
+
+## Stav 8. 12. 2026, 09:40 – E1a beh B: krok 1 hotový (104fda9b0)
+- Zlúčenie rel-0.69 do ui069-e1a = 734de150e; karta Viac = 104fda9b0 (pushnuté). 1 160 testov, dymové 188/0
+  v oboch režimoch, detekt, lint. Beží krok 2 (dodatok vedúceho: popisy lišty, „Hľadať v knižnici", snímky).
+- Riziká z kroku 1, o ktorých rozhodne vedúci po snímkach:
+  1. Nadpis sekcie a prvý riadok majú rovnaký text „Spracovanie knižnice" (dvojitý text pod sebou).
+  2. Odkaz z karty Viac na „Import tvárí z Picasy" rozbalí Pokročilé nástroje a rozbalenie sa uloží natrvalo.
+  3. ⋮ na kartách Hľadať a Viac je po presune „Ďalšie aplikácie" prázdna – overiť na snímkach, či ikona zmizla.
+  4. Pomoc s batériou na karte Viac zmizne až po návrate do appky (obnova pri ukázaní karty).
+- Tretie kolo zadaní SigLIP 2 beží (wf_60a16a1c-33c): 8 nálezov + R52–R60, potom nezávislá kontrola.

@@ -1,10 +1,11 @@
 # Jadro línie H2 – návrh v2 (SigLIP 2 namiesto CLIP B/32, kroky H2-1 až H2-7)
 
 Stav 8. 12. 2026. Z tohto súboru traja pisatelia súbežne píšu zadania krokov. Všetko potrebné je tu.
-Poradie platnosti podkladov: `rozhodnutia-veduceho.md` (R1–R51) > `oponent/sprava.md` (N1–N15) > `navrh.md` >
-správy prieskumu. Kód overený na `rel-0.69` @ `fc9e04859`, po kontrole zadaní znova na `6cde62900` (po zlúčení
-E2a, R40; pracovná kópia `scratchpad/wt69/rel`, len čítanie). Zmeny po kontrole zadaní sú v texte označené
-„(po kontrole)" a vypísané v poslednej kapitole „Zmeny po kontrole zadaní"; pri rozpore platí tá kapitola.
+Poradie platnosti podkladov: `rozhodnutia-veduceho.md` (R1–R60 (vrátane kap. 10 a 11); medzi rozhodnutiami platí
+novšie) > `oponent/sprava.md` (N1–N15) > `navrh.md` > správy prieskumu. Kód overený na `rel-0.69` @ `fc9e04859`, po
+kontrole zadaní znova na `6cde62900` (po zlúčení E2a, R40; pracovná kópia `scratchpad/wt69/rel`, len čítanie). Zmeny
+po kontrole zadaní sú v texte označené „(po kontrole)" a vypísané v poslednej kapitole „Zmeny po kontrole zadaní"; pri
+rozpore platí tá kapitola.
 
 Podklady na testy sú hotové v `scratchpad/h2-files/` (ďalej `H/`, opis v `H/README.md` a `H/golden/README.md`):
 - modely `H/models/{visual.onnx, textual.onnx, tokenizer.sgtk}` (len pre testy, necommitovať),
@@ -245,7 +246,8 @@ Prototyp sa prevezme do balíka `clip2`. Doplnia sa R10 a R11. Parameter `nfc` v
 
 ```kotlin
 class SiglipEncoder(private val dir: File, private val guardContext: Context?) : Closeable {   // R36: bez default
-    class LoadFailure(val part: LoadPart, val file: File, cause: Throwable?) : Exception(cause)  // po kontrole
+    class LoadFailure(val part: LoadPart, val file: File, cause: Throwable?) :
+        Exception("${file.name}: …", cause)   // po kontrole (R59): Exception, nie IllegalStateException
     fun image(tensor: FloatArray): FloatArray       // vstup INPUT_IMAGE, výstup OUTPUT, kontrola tvaru, L2
     fun text(ids: IntArray): FloatArray             // vstup INPUT_TEXT, výstup OUTPUT, kontrola tvaru, L2
     fun imageFromBitmap(bitmap: Bitmap): FloatArray // getPixels → ImagePrep.prepare → image
@@ -533,9 +535,10 @@ object SearchTransition {
     // I/O (H2-6)
     fun tidy(context: Context)                      // fázy upratania podľa LegacyCleanup.plan, idempotentne
     fun releaseLegacyNow(context: Context)          // fáza 2 hneď (H2-8 „Uvoľniť miesto")
-    fun cancel(context: Context): CancelResult      // po kontrole (R41; predtým Boolean), B.6
+    fun cancel(context: Context): CancelResult      // po kontrole (R41, R54; predtým Boolean), B.6
+    @Volatile internal var cancelling: Boolean       // po kontrole (R58): H2-5 založí a číta, H2-6 nastavuje
 }
-enum class CancelResult { DONE, NOT_ALLOWED, ALREADY_SWITCHED, TRY_AGAIN, DISABLED }   // po kontrole
+enum class CancelResult { DONE, NOT_ALLOWED, ALREADY_SWITCHED, TRY_AGAIN, DISABLED }   // po kontrole (R54)
 ```
 
 - `decide(false, …)` vráti `SearchSnapshot(OLD, false, LEGACY, null)` a lambdu nezavolá. To je „vypnuté = 0.69"
@@ -546,6 +549,11 @@ enum class CancelResult { DONE, NOT_ALLOWED, ALREADY_SWITCHED, TRY_AGAIN, DISABL
   po kontrole `offerRedownload` → `internal loadLimitAction(saved, stamp)` RECORD / KEEP / RESET, R47).
 - Po kontrole: testovací šev `internal markBrokenNow` / `clearBrokenNow` (bez kontroly `ENABLED`); `clearBroken`
   maže aj `LOAD_FAILS_*` a `LOAD_LIMIT_STAMP`. `trySwitch` číta pokrytie z `search.db` len pri `WAIT_COVERAGE`.
+- Po kontrole (R53): limit pádov v NEW sa zaznamená ako kľúč `SearchMeta.LOAD_LIMIT_STAMP` a jeden `Log.w` len
+  s krátkym kódom, bez ciest a mien súborov používateľa. Ručné „skús znova" je `clearBroken` (kľúč maže).
+- Po kontrole (R58): `cancelling` nastaví `cancelNow` (H2-6) na začiatku a zruší vo `finally`; hneď na začiatku
+  volá aj `invalidate()`. `SearchIndexer.index` pri nastavenom príznaku skončí cez `onDone(0)` bez čítania
+  a zápisu (ani `getInstance`). Pole aj kontrolu v indexeri zakladá H2-5.
 - `readInputs`:
   - `search.db` otvorí len ak `SearchIndexDatabase.existsOnDisk`, inak A = S = B = false a `switchedAt = 0`,
   - `clip.db` číta bez Room (B.1).
@@ -600,8 +608,15 @@ object LegacyClipIndex {
 Zmeny v `K/clip/`:
 - `ClipDatabase.closeAndForget()` zavrie singleton a vynuluje ho.
 - `ClipIndexer.busy` (`@Volatile`) a `ClipIndexer.awaitIdle(timeoutMs: Long): Boolean`.
-  `busy` je true od štartu vlákna po `finally`.
-- `ClipMlModels.busy` a `ClipMlModels.awaitIdle(timeoutMs)` fungujú rovnako.
+  `busy = true` spolu s `isRunning = true` pred štartom vlákna. Po kontrole (R57, jedno pravidlo pre všetky
+  indexery, rovnako ako A.11): `busy = false` vo `finally` PRED `onDone`/`onError` – presne ako dnes
+  `ClipIndexer.index` uvoľňuje `isRunning` (vo `finally`, callback až za blokom). Spätné volanie totiž môže hneď
+  spustiť ďalšiu úlohu toho istého indexera (reťaz služby).
+- `ClipMlModels.busy` a `ClipMlModels.awaitIdle(timeoutMs)` fungujú rovnako. `ClipMlModels.download` má dnes
+  callbacky vnútri `try`/`catch`, teda pred `finally { isRunning = false }`. H2-6 ich poradie ani miesto nemení
+  (R51) a R57 splní takto: `busy = false` tesne pred každým `onDone`/`onError` a pre istotu aj vo `finally`;
+  `isRunning` ostáva ako v 0.69. Dôvod R57 tu nehrozí: počas callbacku je `isRunning = true`, nové `download` hneď
+  skončí. Statický test v `LegacyAccessTest`. Výklad čaká na potvrdenie vedúceho („Tretie kolo").
 
 Volania `ClipDatabase.getInstance(` sa nahradia `LegacyClipIndex.dbOrNull(` a ošetrí sa `null`. Týka sa to:
 - `ClipIndexer` (r. 67, 147),
@@ -629,6 +644,12 @@ object SearchIndexer {
 
 Postup jedného behu:
 1. Pri `isRunning` hneď skončí bez callbackov, ako `ClipIndexer`. Volajúci to kontroluje vopred.
+   Po kontrole (R58): ešte pred tým pri `SearchTransition.cancelling` skončí cez `onDone(0)` bez čítania a zápisu
+   (ani `getInstance`); druhá kontrola príznaku je prvý príkaz vo vlákne (súbeh s `cancelNow`). Vlákno príznak
+   takmer vždy uvidí; ak `cancelNow` dobehne celý skôr, súbory modelu už chýbajú a beh skončí na kontrole
+   `!SearchModels.filesReady` cez `onDone(0)` bez I/O (žiadne `getInstance`, žiadny počet z `dao`).
+   Po kontrole (R57): `busy = false` vo `finally` PRED `onDone`/`onError`, rovnako ako A.10; všetko, čo číta
+   `search.db` (aj počet pre `onDone`), sa urobí pred `finally`.
 2. Ak `download`, zavolá `SearchModels.ensure(allowMetered)`. Ak výsledok nie je `READY`, zavolá `onError`
    s textom z A.15.
 3. Ak !S, spustí `SelfCheck`. Pri zlyhaní pokračuje podľa B.4 a zavolá `onError`.
@@ -637,6 +658,11 @@ Postup jedného behu:
    (`SiglipEncoder(dir, appCtx)`); `LoadFailure` sa chytá mimo chýb jednej fotky a rieši B.4 (`handleLoadFailure`:
    SHA nesedí → zmazať súbor, sedí → `countLoadFailure`); po `SelfCheck.run` hneď `SelfCheck.record`; vetvy
    podľa `selfCheckAction` (PASS / RETRY_LATER / MARK_BROKEN / DELETE_FILES).
+   Po kontrole (R60): zoznam fotiek (body 4–6) sa zistí PRED vytvorením enkodéra. Čistá funkcia
+   `internal fun needsEncoder(selfCheckOk: Boolean, todo: Int) = !selfCheckOk || todo > 0`; pri `false` sa enkodér
+   nevytvorí a beh ide rovno na bod 9. Samokontrola beží aj pri prázdnom zozname (bez nej by sa nikdy neprepli).
+   Po kontrole (R59): `LoadFailure` dedí z `Exception`; v `runLoop` sa chytá výslovne a PRED všeobecným
+   zachytením chyby jednej fotky.
 4. Zavolá `IndexScope(appCtx).keepAllowed` nad `vec_index`.
 5. Načíta `queryImages` v poradí `IndexOrder.NEWEST_FIRST`.
 6. Zavolá `FamilyInbox.withoutSupplied(…, FamilyInbox.CLIP2)` (N8; časť `CLIP` sa ignoruje).
@@ -653,8 +679,14 @@ Postup jedného behu:
    `total` = `IndexStatus.allowedPhotos(context).size`.
 9. Na konci zavolá `SiglipSearch.invalidate()` a potom `SearchTransition.trySwitch(context)` – po kontrole (R41)
    len ak `isRunning` (po `stop()` nie).
-   Po kontrole (R49): v TRANSITION mimo nabíjania spracuje `Mode.CLIP` len fotky s `DATE_ADDED` od začiatku
-   prechodu (`lastModified` súboru `visual.onnx`); staršie rieši `TASK_CLIP_UPGRADE` pri nabíjaní.
+   Po kontrole (R49, R52): v TRANSITION mimo nabíjania spracuje `Mode.CLIP` len fotky s `DATE_ADDED` od začiatku
+   prechodu (`lastModified` súboru `visual.onnx`); staršie rieši `TASK_CLIP_UPGRADE` pri nabíjaní. Platí aj pre
+   ručný beh mimo nabíjania. `clipCutoffSec(mode, state, charging, sinceMs, nowMs)`: nulový, záporný alebo budúci
+   `sinceMs` = „teraz" (`nowMs`), teda mimo nabíjania sa nespracuje nič staršie.
+   Stav pre hranicu je snímka `s` zo začiatku behu, pred sťahovaním. Ručný beh, ktorý v NONE (so starým indexom,
+   bez starého modelu textu) nový model práve stiahol, hranicu nepoužije, hoci stav je potom TRANSITION: spracuje
+   celú knižnicu, lebo je to ručná voľba. Inak by sa po stiahnutí 285 MB nespracovalo nič (hranica by bola
+   „teraz"). Zámer zapísaný po kontrole; vedúci ho môže zmeniť (potom `s` po stiahnutí čítať znova + test).
 10. Beží len jeden beh naraz, bez ohľadu na režim.
 
 ### A.12 Služba a pravidlá spracovania (H2-5)
@@ -823,7 +855,8 @@ Výnimka: `reason = "golden_mismatch"` (SHA modelov v `selfcheck.bin` ≠ `Searc
 `selfcheck.bin` je chyba zostavenia appky, nie súborov. Vtedy sa nič nemaže ani neoznačí BROKEN, len sa zapíše
 `SELFCHECK_REPORT` a S ostane false. Po kontrole (R38, R50) to platí pre každé `golden_mismatch` (`detail`
 `bin_unreadable`, `model_sha`, `asset_sha`, `asset_decode`); ostatné dôvody (`shape`, `ids`, `image_cos`, `jpeg_cos`,
-`text_cos`) vedú k riadku „samokontrola zlyhá".
+`text_cos`) vedú k riadku „samokontrola zlyhá". Po kontrole (R55): aj `shape` – výnimku má len nedekódovaný obrázok
+samokontroly (`asset_decode`). Opätovné stiahnutie je len ručné, slučka sťahovania preto nevznikne.
 
 Opätovné stiahnutie ide vždy cez `SearchModels.decide`: ručne, sieť, miesto (N5). Automaticky nikdy (R4).
 `markBroken` pred prepnutím zastaví `SearchIndexer`, zavolá `SiglipSearch.release()` a potom zmaže súbory.
@@ -851,7 +884,11 @@ rozbité poradie kanálov s rovnakým výsledkom. Hranica je z dátových sád, 
 - v TRANSITION,
 - v NEW, ak platí I && Mo && !`legacyReleased` (počas 7 dní po prepnutí, R6).
 
-Postup `cancel` (po kontrole R41 – výsledok `CancelResult`):
+Postup `cancel` (po kontrole R41, R54 – výsledok `CancelResult`; `!ENABLED` → `DISABLED`, `!canCancel` →
+`NOT_ALLOWED`):
+0. Po kontrole (R58): `SearchTransition.cancelling = true` a `invalidate()` hneď na začiatku `cancelNow`;
+   `cancelling = false` vo `finally`. Nový beh `SearchIndexer` z reťaze služby vtedy skončí cez `onDone(0)` bez
+   čítania a zápisu, takže `search.db` po návrate nevznikne znova.
 1. `SearchIndexer.stop()` a `awaitIdle(10 s)` **mimo zámku**. Vypršané čakanie → `TRY_AGAIN`, nič sa nemaže.
    Pod zámkom `trySwitch` sa stav prečíta znova: medzitým prepnuté → `ALREADY_SWITCHED`, nič sa nemaže;
    `!canCancel` → `NOT_ALLOWED`. Ďalšie kroky sú pod zámkom. Indexer po `stop()` `trySwitch` nevolá.
@@ -881,7 +918,7 @@ Skratky v bunkách:
 
 | úloha / miesto | OLD | TRANSITION | NEW | NONE |
 |---|---|---|---|---|
-| `TASK_CLIP` auto (`autoTasks`) | dnes (`autoClip`) | áno, bez sťahovania; mimo nabíjania len fotky od začiatku prechodu (R49) | áno, ak Mn a !`offerRedownload` (R47) | nie |
+| `TASK_CLIP` auto (`autoTasks`) | dnes (`autoClip`) | áno, bez sťahovania; mimo nabíjania len fotky od začiatku prechodu (R49, R52: aj ručne; čas súboru 0 alebo v budúcnosti = „teraz") | áno, ak Mn a !`offerRedownload` (R47) | nie |
 | `TASK_CLIP` beh (`clipRoute`) | `L` (sťahuje B/32) | `legacyBoth` ? `L` : `NI` | `offerRedownload` ? `S` : Mn ? `NI` : ručne ? `DN` : `S` | ručne ? `DN` : `S` |
 | `TASK_CLIP_ML` auto | dnes (`autoRestoreMl`) | nie | nie | nie |
 | `TASK_CLIP_ML` beh (`mlAllowed`) | dnes | `S` | `S` | `S` |
@@ -916,7 +953,10 @@ Pravidlá k tabuľke:
 - **TRANSITION.** Pri `legacyBoth` `TASK_CLIP` neplní `search.db`. Nové fotky sa tam dostanú cez `CLIP_UPGRADE`.
   Ak starý obraz chýba, `TASK_CLIP` plní priamo `search.db`. Nové fotky sú potom nájditeľné až po prepnutí
   alebo cez SIGLIP pri !Mo (decisions_needed b). Po kontrole (R49): mimo nabíjania len fotky pridané po začiatku
-  prechodu; celú knižnicu prepočíta `CLIP_UPGRADE` pri nabíjaní.
+  prechodu; celú knižnicu prepočíta `CLIP_UPGRADE` pri nabíjaní. Po kontrole (R52): hranica je `lastModified`
+  súboru `visual.onnx`, čas fotky `DATE_ADDED`; nulový, záporný alebo budúci čas súboru = „teraz". Platí aj pre
+  ručný beh mimo nabíjania (zvyšok ostáva na nabíjanie; H2-8 to povie pravdivo, G.2). Stav pre hranicu je snímka
+  zo začiatku behu: ručné stiahnutie v NONE (I, !Mo) hranicu nepoužije, hoci stav je potom TRANSITION (A.11 bod 9).
 - **`PendingCounter.indexedPaths`.** Pre `TASK_CLIP` podľa `SearchRouting.pendingSource`: LEGACY → `clip.db`,
   SIGLIP → `search.db`, MISSING → `null`. Pre `TASK_CLIP_UPGRADE` vždy `search.db`.
 - **Ručný štart obchádza pravidlá spracovania.** Jedna úloha cez `IndexingService.start` dnes obchádza
@@ -1138,6 +1178,8 @@ Spoločné pravidlá pre každý krok:
     - 3 dopyty ICU: id presne,
     - JPEG cez `*_upright.png` → `ImagePrep` → model kos ≥ 0,99. Obíde `UprightDecoder`, čo test výslovne povie,
     - session s neexistujúcim menom výstupu → výnimka s menom súboru (kontrola mien).
+  - Po kontrole (R59): `SiglipEncoderTest` – zachytená `LoadFailure` nie je `IllegalStateException`
+    ani `RuntimeException`.
 - **Riziká:**
   - Duplicitné triedy `ai.onnxruntime.*` z AAR (`classes.jar`) a desktopového JAR v testovom classpath.
     `H/` to overil len samostatným `javac`/`java` s `classes.jar` prvým na classpath (neoverené v Gradle).
@@ -1221,6 +1263,7 @@ Spoločné pravidlá pre každý krok:
     - dopyt 512 → výnimka.
   - `RecycleBinRulesTest`: `clip2` je chránené.
   - Statický test: `IndexStatus.cleanupIndexes` neotvorí `SearchIndexDatabase` bez `existsOnDisk`.
+  - Po kontrole (R53): statický test – `Log.w(` v `SearchTransition.current` má len literály a konštanty, bez ciest.
 - **Riziká:**
   - Čítanie `clip.db` len na čítanie vo WAL je neoverené. Pri chybe sa berie I = true (B.1).
   - Čas načítania 20 000 × 1 536 B na telefóne je nemeraný.
@@ -1236,11 +1279,12 @@ Spoločné pravidlá pre každý krok:
   - `PendingCounter`, `FamilyInbox.CLIP2` (len konštanta a použitie v `SearchIndexer`),
   - `h2_task_upgrade`.
 - **Nové súbory:** `K/clip2/{SearchIndexer,SearchRouting}.kt`, `T/clip2/SearchRoutingTest.kt`,
-  `T/conventions/IndexTaskListsTest.kt`.
+  `T/conventions/IndexTaskListsTest.kt`, po kontrole aj `T/clip2/SearchIndexerRulesTest.kt`.
 - **Menené súbory:**
   - `K/services/IndexingService.kt`,
   - `K/helpers/ProcessingPolicy.kt`, `K/helpers/IndexOrder.kt`, `K/helpers/PendingCounter.kt`,
   - `K/family/FamilyInbox.kt` (len `const val CLIP2`),
+  - po kontrole `K/clip2/SearchTransition.kt` (`SearchIndexer.stop()` v `markBroken`; pole `cancelling`, R58),
   - `res/values/strings_h2.xml`,
   - `T/helpers/ProcessingPolicyTest.kt`, `T/helpers/IndexOrderTest.kt`.
 - **Nesmie sa dotknúť:** `ClipIndexer` (okrem `busy` v H2-6), `ClipModelPolicy` (len volať), activities.
@@ -1254,6 +1298,18 @@ Spoločné pravidlá pre každý krok:
     - OLD: `allClipTasks` neobsahuje `CLIP_UPGRADE` (R19),
     - NONE: `allClipTasks` je prázdny a bez fail,
     - B: `upgradeRoute` je `SKIP` aj ručne.
+  - `SearchIndexerRulesTest` (po kontrole):
+    - `needsEncoder` tabuľkou: `(true, 0)` → false, `(true, 1)`, `(false, 0)`, `(false, 5)` → true (R60),
+    - statický test poradia: v `index` sa zoznam fotiek (`FamilyInbox.withoutSupplied(`) a `needsEncoder(`
+      počítajú pred prvým `SiglipEncoder(` (R60),
+    - `clipCutoffSec` s riadkami `sinceMs = 0`, záporný a budúci čas → `nowMs / 1000` (R49, R52),
+    - `runLoop`: `LoadFailure` pri prvej fotke → `LOAD_FAILURE` po 1 volaní; `catch` pre `LoadFailure` stojí pred
+      `catch (Throwable)` (R42, R59),
+    - statický test `cancelling`: kontrola stojí v `index` pred `isRunning = true` a vo vlákne pred prvým
+      `SearchTransition.current(` (R58); vetva `!filesReady` končí `onDone(0)` bez `getInstance(` pred ňou,
+    - statický test: hranica R49 sa berie zo stavu pred stiahnutím – medzi `SearchModels.ensure(` a
+      `clipCutoffSec(` nie je v `index` ďalšie `SearchTransition.current(` (A.11 bod 9),
+    - `selfCheckAction`: `shape` → `MARK_BROKEN` / `DELETE_FILES` (R55).
   - `ProcessingPolicyTest`:
     - `CLIP_UPGRADE` v LIGHT → `SKIP_PROFILE` aj pri nabíjaní aj ručne,
     - FULL auto bez nabíjania → `WAIT_FOR_CHARGING`,
@@ -1289,7 +1345,8 @@ Spoločné pravidlá pre každý krok:
   - `ScoreStats` (R13): po každom hľadaní v SIGLIP sa do `SearchMeta.SCORE_STATS` zapíše počet výsledkov,
     najvyššie skóre a 20. skóre. Bez textu dopytu, len lokálne.
 - **Nové súbory:** `K/clip2/{SiglipSearch,LegacyCleanup,ScoreStats}.kt`,
-  `T/clip2/{LegacyCleanupTest,SiglipSearchTest,LegacyAccessTest}.kt`.
+  `T/clip2/{LegacyCleanupTest,SiglipSearchTest,LegacyAccessTest}.kt`, po kontrole aj `T/clip2/LegacyRoomTest.kt`
+  (R39/R44: prípadne `T/ui/H2LegacyRoomTest.kt`).
 - **Menené súbory:**
   - `K/clip/{ClipSearch,ClipIndexer,ClipMlModels,SimilarPhotos,DescriptionSearch,DescribedPlan}.kt`,
   - `K/helpers/{SmartSearch,IndexStatus,PendingCounter}.kt`, `K/services/IndexingService.kt` (`autoTasks`, `tidy`),
@@ -1323,6 +1380,8 @@ Spoločné pravidlá pre každý krok:
     - NEW bez Mo nie.
   - `cancel` (Robolectric): po návrate je `search.db` aj `clip2/` preč, stav je OLD (Mo) alebo NONE.
     Po kontrole (R41): aj `ALREADY_SWITCHED` a `TRY_AGAIN` (nič sa nezmaže) a návrat počas behu skončí pod 10 s.
+    Po kontrole (R58): počas `cancelNow` je `SearchTransition.cancelling == true` (nový beh sa nespustí), po
+    návrate `false` a `search.db` neexistuje; statický test poradia v `cancelNow` (`LegacyAccessTest`).
   - `SmartSearchResultTest`:
     - skóre SigLIP 0,10 / 0,06 / 0,04 so `space = SIGLIP2` → 0,10 isté, 0,06 v „Menej isté", 0,04 nie je
       (predfilter),
@@ -1398,7 +1457,8 @@ Skripty v `tools/siglip2/` berú cesty ako argumenty a nemajú cesty do scratchp
 
 ### G.2 Pre H2-8 (UI, po 0.69.0)
 
-- Prepnúť `SearchModelSpec.ENABLED = true` a odstrániť strážcu v `SearchModelSpecTest`.
+- Zapnutie jadra podľa R56 (odrážka R15/R56 nižšie). `SearchModelSpec.ENABLED = true` v ostrej appke (a odstránenie
+  strážcu v `SearchModelSpecTest`) až samostatným rozhodnutím vedúceho po meraní na telefóne (R15, R56).
 - `SearchScreen.downloadClip` dnes pýta potvrdenie s textom `a3_clip_size_main` (~600 MB). V stavoch, keď sa sťahuje
   nový model, treba veľkosť 285 MB (`ModelSizeTextsTest`).
 - `SettingsActivity` (r. 1584 v strome `6cde62900`) otvára `ClipDatabase.getInstance(this)` → nahradiť
@@ -1417,13 +1477,23 @@ Skripty v `tools/siglip2/` berú cesty ako argumenty a nemajú cesty do scratchp
 - Po kontrole zadaní (R48 a ďalšie):
   - **R32:** `IndexStartFlow` ponúkne nový model (285 MB) v NONE a v NEW bez modelu, dialóg ako dnes pre starý model,
     na mobilných dátach s voľbou „Spustiť bez hľadania predmetov". Jadro to nerieši.
-  - **R15:** skúšobná kópia s H2 na meranie pred zapnutím v ostrej appke. `ENABLED` je `const val` a
-    `SearchModelSpecTest` ho stráži, `SOURCES` sú do H2-0 prázdne. H2-8 navrhne mechanizmus zapnutia len pre kópiu
-    (napr. `BuildConfig.DEBUG` a príznak; neoverené, rozhodne vedúci) a poradie H2-0 → meranie na kópii → prahy
-    (R25) → `ENABLED = true`.
+  - **R15, R56:** skúšobná kópia s H2 na meranie pred zapnutím v ostrej appke. Mechanizmus je určený (R56): jadro
+    zapína jedna funkcia zapnutia, ktorá v ostrej appke vracia vždy `false` a v skúšobnej kópii
+    (`BuildConfig.DEBUG`) hodnotu skrytého prepínača v Nastaveniach, predvolene vypnutého. Statický test stráži,
+    že mimo `BuildConfig.DEBUG` sa hodnota nedá zapnúť. `BuildConfig.DEBUG` sa v appke už používa
+    (`SphereViewerActivity`, `buildConfig = true` v `app/build.gradle.kts`). Dnes je `ENABLED` `const val`, ktorý
+    `SearchModelSpecTest` stráži, a `SOURCES` sú do H2-0 prázdne. Poradie: H2-0 → meranie na kópii → prahy (R25)
+    → samostatné rozhodnutie vedúceho o ostrej appke.
+  - **R52:** ručný beh `TASK_CLIP` mimo nabíjania v TRANSITION spracuje len fotky pridané po začiatku prechodu;
+    staršie prídu pri nabíjaní (`TASK_CLIP_UPGRADE`). H2-8 to musí používateľovi povedať pravdivo (napr. pri
+    ručnom štarte alebo v riadku stavu hľadania), nie sľúbiť spracovanie celej knižnice. Výnimka: ručný beh, ktorý
+    nový model práve stiahol v NONE (starý index je, starý model textu nie), spracuje celú knižnicu aj mimo
+    nabíjania (hranica sa berie zo stavu pred stiahnutím, A.11 bod 9). Text pri ponuke stiahnutia v NONE nesmie
+    sľúbiť opak.
   - **R47:** NEW s `offerRedownload` – ukázať ponuku „skúsiť znova" (`clearBroken`, potom ručné stiahnutie) a posledný
     dôvod ukončenia (`SearchMeta.LOAD_LAST_EXIT`). Hľadanie dovtedy hlási chýbajúci model.
-  - **R41:** `cancel` vracia `CancelResult` – vety pre `ALREADY_SWITCHED` („už prepnuté") a `TRY_AGAIN` („skús
+  - **R41, R54:** `cancel` vracia `CancelResult` (`DONE`, `NOT_ALLOWED`, `ALREADY_SWITCHED`, `TRY_AGAIN`,
+    `DISABLED`) – H2-8 spracuje všetkých päť; vety pre `ALREADY_SWITCHED` („už prepnuté") a `TRY_AGAIN` („skús
     znova").
   - `SearchScreen.downloadMultilingual` zapne `clip_ml` a spustí `TASK_CLIP_ML`; v NEW/NONE úloha potichu nič
     nerobí (h2-5 bod 8.6). Voľbu „Hľadanie po slovensky" v NEW/NONE skryť alebo presmerovať. To isté
@@ -1457,13 +1527,16 @@ Skripty v `tools/siglip2/` berú cesty ako argumenty a nemajú cesty do scratchp
 - Po kontrole: Robolectric s Room mimo `T/ui/` (R39, R44); hodnoty `REASON_*` 14–16 na HyperOS (R35); čas SHA-256
   súboru modelu (285 MB) na telefóne (B.4, R42); `lastModified` súboru `visual.onnx` ako začiatok prechodu (R49);
   `DATE_ADDED` pri fotkách obnovených zo zálohy.
+- Po treťom kole: `File.lastModified` súboru `visual.onnx` na telefóne (0 alebo budúci čas → „teraz", R52);
+  súbeh reťaze služby s `cancelNow` (R58) a čas behu bez načítania modelu pri prázdnom zozname (R60).
 
 ---------------------------------------------------------------------------------------------------------------------
 ## Zmeny po kontrole zadaní
 
 Dve nezávislé kontroly zadaní (8. 12.): kontrola 1 (17 nálezov: 4× P1, 8× P2, 5× P3) a kontrola 2 (8 nálezov:
 3× P1, 5× P2; jej zoznam bol v podklade odrezaný za 8. nálezom). Každý nález bol overený v kóde `wt69/rel`
-(strom `6cde62900`) alebo v podkladoch. Rozhodnutia R33–R51 sú záväzné (`rozhodnutia-veduceho.md` kap. 7–9).
+(strom `6cde62900`) alebo v podkladoch. Rozhodnutia R33–R60 sú záväzné (`rozhodnutia-veduceho.md` kap. 7–11;
+R1–R60 vrátane kap. 10 a 11).
 „Zapracované" = text zadaní sa zmenil. Súbory: `SPOLOCNE.md`, `h2-1` … `h2-7`, tento návrh.
 
 | Nález | Platí? | Čo sa zmenilo |
@@ -1472,7 +1545,7 @@ Dve nezávislé kontroly zadaní (8. 12.): kontrola 1 (17 nálezov: 4× P1, 8× 
 | K1-2 P1 kódy 14/15/16 ako pád | áno (R35) | h2-2 bod 5 a tabuľka `countsAsCrashTable` (riadok pre každú konštantu); A.4 |
 | K1-3 P1 `SiglipEncoder` bez `Context` | áno (R36) | h2-2: konštruktor bez predvolenej hodnoty, statický test proti `null`; h2-5 krok 6 a h2-6 bod 3 s dvoma argumentmi; A.4 |
 | K1-4 P1 B.4 pri vytvorení sessie nerobí nikto | áno (R42) | h2-5 krok 6: sessia pred slučkou, `handleLoadFailure`, `runLoop`; veta „nedopĺňaj ju tu" vypustená; h2-2 odkazuje na H2-5; A.11, B.4 |
-| K1-5 P2 odkazy len na R1–R32 | áno | `SPOLOCNE.md` a podklady všetkých krokov odkazujú na R1–R51 |
+| K1-5 P2 odkazy len na R1–R32 | áno | `SPOLOCNE.md` a podklady všetkých krokov odkazujú na R1–R51; po treťom kole `SPOLOCNE.md` a tento návrh na R1–R60 (vrátane kap. 10 a 11) |
 | K1-6 P2 h2-4 schému commituje znova | áno (R33, R34) | h2-4 bod 1 „len overenie", Overenie 2 (prázdny `git status`); `SPOLOCNE` pravidlo 1; A.1, A.6, F.2, F.4 |
 | K1-7 P2 chýba `SelfCheckReport.detail` | áno (R38) | h2-2: pole `detail`, `mismatch(detail)`, `toJson`, test `mismatchDetail`; A.4 |
 | K1-8 P2 Robolectric mimo `T/ui` vs pravidlo 3 | áno (R39, R44) | `SPOLOCNE` pravidlá 3 a 9: výnimka pre nový súbor `T/ui/H2<Meno>RoomTest.kt`, kontrola a brána; h2-4, h2-6, h2-7 |
@@ -1481,7 +1554,7 @@ Dve nezávislé kontroly zadaní (8. 12.): kontrola 1 (17 nálezov: 4× P1, 8× 
 | K1-11 P2 `offerRedownload` nikto nečíta | áno (R47) | h2-4: `SearchSnapshot.offerRedownload`, `source = MISSING`, `loadLimitAction`, `LOAD_LIMIT_STAMP`; h2-5: indexer a smerovanie model nenačítajú; h2-6: hľadanie hlási chýbajúci model; A.4, A.8, C, G.2 |
 | K1-12 P2 G.2 neúplné | áno (R48) | G.2: R32, R15, R47, R41, `downloadMultilingual` / `TASK_CLIP_ML` v NEW/NONE, `detail` |
 | K1-13 P3 G.3 mená súborov a test `SOURCES` | áno (R48) | G.3 a h2-3 bod 3.1: mená z kódu, časti v oboch zdrojoch, test `https://` |
-| K1-14 P3 TRANSITION bez starého obrazu prepočíta knižnicu na batérii | áno (R49) | h2-5 krok 9a: `clipCutoffSec`, `afterCutoff` (hranica = `lastModified` `visual.onnx`), test hranice; A.11, C |
+| K1-14 P3 TRANSITION bez starého obrazu prepočíta knižnicu na batérii | áno (R49) | h2-5 krok 9a (po treťom kole krok 5c): `clipCutoffSec`, `afterCutoff` (hranica = `lastModified` `visual.onnx`), test hranice; A.11, C |
 | K1-15 P3 `cancel` pod zámkom čaká na indexer | áno (R41) | h2-6 bod 11: `cancelNow(context, before, waitMs)` čaká mimo zámku, `CancelResult`; h2-5 krok 12 `if (isRunning)`; testy; A.8, B.6 |
 | K1-16 P3 `jpeg_missing` zmaže 285 MB | áno (R50) | h2-2: `golden_mismatch` s `detail = asset_decode`; h2-5 `RETRY_LATER`; h2-4 `markBroken`; A.4, B.4 |
 | K1-17 P3 zmeny, ktoré prepínač nevypína | áno (R51) | `SPOLOCNE`: oddiel „Zmeny, ktoré prepínač nevypína"; pravidlo 2 s výnimkou pre vstup bez I/O; h2-6 bod 8: `DescriptionLogic` ostáva s `minOf` (oprava navrhnutá v náleze – vynechať riadok – sa podľa R51 a **nepoužila**); h2-1 bod 7: vstupy testov |
@@ -1500,6 +1573,68 @@ a encoder sa nevytvorí (test); `PendingCounter.clipIndexed` je `internal` so sn
 `getInstance` mimo zoznamu R45); `SearchRouting.searchSource` a `ClipSearch.legacySearch`; `Launch.single` len vo
 vetve `else` (statický test); `SettingsActivity` r. 1584 a 1616 (strom `6cde62900`).
 
-Otvorené pre vedúceho (decisions_needed): hranica R49 = `lastModified` súboru `visual.onnx`; R47 „jeden záznam do
-diagnostiky" = `LOAD_LIMIT_STAMP` + jeden `Log.w`; `CancelResult` ako zmena zmluvy A.8 (predtým `Boolean`); R49
-platí aj pre ručný `TASK_CLIP` v TRANSITION; tail kontroly 2 nebol dostupný.
+Otvorené pre vedúceho po druhom kole (decisions_needed) – po treťom kole **uzavreté**:
+- hranica R49 = `lastModified` súboru `visual.onnx` → **R52** (áno; čas fotky `DATE_ADDED`; 0 alebo budúcnosť =
+  „teraz"),
+- R47 „jeden záznam do diagnostiky" = `LOAD_LIMIT_STAMP` + jeden `Log.w` → **R53** (áno; `Log.w` bez ciest
+  a mien súborov; `clearBroken` kľúč maže),
+- `CancelResult` ako zmena zmluvy A.8 (predtým `Boolean`) → **R54** (áno, A.8 sa mení),
+- R49 platí aj pre ručný `TASK_CLIP` v TRANSITION → **R52** (áno; H2-8 to povie pravdivo, G.2),
+- `shape` pri R50 → **R55** (správa sa ako ostatné zlyhania samokontroly),
+- tail kontroly 2 nebol dostupný → vedúci štyri odrezané nálezy overil sám, zapracované cez R43 (kap. 10, úvod).
+
+### Tretie kolo (8. 12. 2026)
+
+Kontrola dopracovania (`diag/siglip2/kontrola-dopracovania.md`: 2× P2, 6× P3) a rozhodnutia R52–R60
+(`rozhodnutia-veduceho.md` kap. 10 a 11). Pri rozpore platí rozhodnutie vedúceho pred návrhom opravy v náleze.
+
+| Položka | Čo sa kde zmenilo |
+|---|---|
+| Nález 1 P2 model sa načíta aj pri prázdnom zozname → R60 | h2-5 bod 2: kroky 5a–5c (databáza, zoznam, hranica R49) pred krokom 6; krok 6 začína `needsEncoder(selfCheckOk, todo)`, pri `false` bez enkodéra na krok 12; kroky 8–9 vypustené; testy `needsEncoder` (tabuľka) a statický test poradia v `SearchIndexerRulesTest`; A.11, F.5 |
+| Nález 2 P2 R52–R56 chýbajú v textoch | po položkách R52–R56 nižšie; odkazy „R1–R51" → „R1–R60 (vrátane kap. 10 a 11)" v `SPOLOCNE.md` (Záväzné podklady 1) a v hlavičke tohto návrhu; „Otvorené pre vedúceho" uzavreté s odkazom na R52–R55 |
+| Nález 3 P3 assety samokontroly pripísané H2-1 | `SPOLOCNE.md`, „Zmeny, ktoré prepínač nevypína": riadok patrí H2-2, test `SelfCheckTest.assetsMatchSums`; h2-1 Podklady 3: assety pridá až H2-2 |
+| Nález 4 P3 `cancelNow` a reťaz služby; `busy` dvojako → R57, R58 | R57: h2-5 bod 2 krok 2 a 13, h2-6 bod 2, A.10, A.11 – `busy = false` vo `finally` PRED callbackom (opačne ako návrh nálezu); R58: nižšie |
+| Nález 5 P3 nadtyp `LoadFailure` → R59 | h2-2 bod 4 (`Exception("${file.name}: …", cause)`, dôvod, test v `SiglipEncoderTest`); A.4 (aj so správou); h2-5 krok 6 a `runLoop`: `catch` pre `LoadFailure` pred všeobecným, statický test; F.2, F.5 |
+| Nález 6 P3 zastaraná veta o súkromnej `clipIndexed` | h2-6, „Spoločné pravidlo kroku": `PendingCounter.clipIndexed` je z H2-5 `internal` so `s`, mení sa len vetva `LEGACY` |
+| Nález 7 P3 Overenie h2-6 bez `-Pui` | h2-6 Overenie 2a: `:app:testFossDebugUnitTest -Pui --tests 'org.fossify.gallery.ui.H2*RoomTest'` a python „preskočené = 0" s menami `org.fossify.gallery.ui.H2LegacyRoomTest`, `…ui.H2SearchIndexRoomTest` |
+| Nález 8 P3 dlhé riadky | zmerané pythonom vo všetkých súboroch `zadaniaH2` (mimo tabuliek a blokov kódu); riadky nad 120 znakov zalomené |
+| R52 hranica R49 | h2-5 krok 5c a `clipCutoffSec(mode, state, charging, sinceMs, nowMs)` s poistkou (0, záporný, budúci = `nowMs`), aj ručne; test R49 doplnený o 0, záporný a budúci čas; A.11, C (riadok a pravidlo TRANSITION), F.5, G.2 (pravdivá veta v H2-8), H |
+| R53 záznam limitu pádov | h2-4 bod 6.2 krok 3: `Log.w` len s kódom, bez ciest a mien súborov; `clearBroken` kľúč maže; statický test v `SearchIndexAccessTest`; A.8, F.4 |
+| R54 `CancelResult` | h2-6 bod 11 (zmena zmluvy A.8 podľa R54), Čo vrátiť; A.8, B.6 (aj `DISABLED`, `NOT_ALLOWED`), G.2 (všetkých päť hodnôt) |
+| R55 `shape` | h2-2 bod 5 (`reason`), h2-5 `selfCheckAction`; B.4, F.5 |
+| R56 skúšobná kópia | G.2: funkcia zapnutia (ostrá appka vždy `false`, `BuildConfig.DEBUG` = skrytý prepínač, predvolene vypnutý), statický test; prvá odrážka G.2 (`ENABLED = true` v ostrej appke až rozhodnutím vedúceho) |
+| R57 `busy` pred callbackom | ako nález 4; h2-5 aj h2-6 výslovne „presne ako dnes `ClipIndexer.index`" (overené v `wt69/rel`); `ClipMlModels` pozri doplnkovú kontrolu D1 nižšie |
+| R58 `cancelling` | h2-5 bod 3 (pole `@Volatile internal var cancelling`), bod 2 kroky 1 a 2a (`onDone(0)` bez I/O), statický test; h2-6 bod 11 (`cancelling = true` a `invalidate()` na začiatku `cancelNow`, zrušenie vo `finally`), `LegacyRoomTest` 2 d, statický test v `LegacyAccessTest`; A.8, A.11, B.6, F.5, F.6 |
+| R59 `LoadFailure : Exception` | ako nález 5 |
+| R60 zoznam pred enkodérom | ako nález 1 |
+
+Otvorené pre vedúceho po treťom kole:
+- **`ClipMlModels` a R57 – potvrdiť výklad (návrh: zapísať ako nové R).** R57 žiada `busy = false` pred callbackom
+  „presne ako dnešný kód". `ClipMlModels.download` má však dnes `onDone`/`onError` vnútri `try`/`catch`, pred
+  `finally { isRunning = false }`. Doslovné R57 (callbacky za `finally`) by zmenilo správanie aj pri
+  `ENABLED = false` (proti R51; výnimka z callbacku by už nešla do `catch`). Zadania teraz píšu možnosť (b)
+  z kontroly: `busy = false` tesne pred každým `onDone`/`onError` a aj vo `finally`, callbacky a `isRunning` ako
+  v 0.69 (h2-6 bod 2, A.10, statický test). Dôvod R57 tu nehrozí: počas callbacku je `isRunning = true`.
+- **Súbeh `current` s `cancelNow` (mimo R58).** R58 stráži `SearchIndexer.index`. Reťaz služby však volá aj
+  `SearchTransition.current` → `readInputs` (h2-4 bod 6.2: `existsOnDisk`, potom `getInstance`) mimo zámku. Ak sa to
+  trafí medzi `closeAndForget` a `deleteDatabase` v `cancelNow`, ostane v procese otvorený singleton nad zmazaným
+  súborom. Po novom stiahnutí v tom istom procese by indexer zapisoval do súboru, ktorý `existsOnDisk` nevidí, až do
+  konca procesu. Dáta tvárí to neohrozí. Neoverené. Zadania to nateraz neriešia (h2-6 bod 11: „nerieš, uveď
+  v `not_verified`"). Možnosti z kontroly: (a) časť `readInputs`, ktorá číta `search.db`, pod tým istým zámkom ako
+  `trySwitch` a `cancelNow` (zámok je opakovane vstupný) a statický test; pozor, `current` by potom čakal aj na
+  dlhý `trySwitch` (transakcia, kontrola zdravia, `tidy` s čakaním až 10 s na starý indexer); (b) v `cancelNow`
+  po `deleteDatabase` ešte raz `closeAndForget()` – nezabráni však opätovnému vytvoreniu prázdnej `search.db`.
+- **Hranica R49 po ručnom stiahnutí v NONE.** Zadania zapisujú zámer: stav pre hranicu je snímka pred stiahnutím,
+  ručný beh v NONE (I, !Mo) spracuje celú knižnicu aj mimo nabíjania (h2-5 krok 5c, A.11 bod 9, C, G.2). Ak vedúci
+  chce opak, `s` sa po stiahnutí číta znova a statický test sa obráti.
+
+#### Doplnková kontrola po treťom kole (8. 12. 2026)
+
+Nezávislá kontrola po treťom kole našla ešte 4 veci (1× P2, 3× P3). Každá overená v textoch a v kóde `wt69/rel`.
+
+| Nález | Platí? | Čo sa kde zmenilo |
+|---|---|---|
+| D1 P2 `ClipMlModels` a R57 (h2-6 bod 2 proti R57, „otvorená otázka") | áno | h2-6 bod 2: možnosť (b) – `busy = false` pred každým `onDone`/`onError` (tri vetvy v `try`, jedna v `catch`) a vo `finally`, callbacky a `isRunning` bez zmeny; statický test R57 v `LegacyAccessTest`; „Čo vrátiť"; A.10. Overené v `ClipMlModels.download` (callbacky v `try`, `finally { isRunning = false }`) a `ClipIndexer.index` (callback za `BackgroundPriority.run`). Výklad čaká na potvrdenie (vyššie) |
+| D2 P3 krok 1 „určite uvidí", krok 5 `onDone(počet)` | áno | h2-5 krok 1: „takmer vždy" a čo sa stane inak; krok 5: `onDone(0)` bez akéhokoľvek I/O (žiadne `getInstance`, žiadny počet z `dao`); statický test R58 doplnený o vetvu `!filesReady`; A.11 bod 1; F.5 |
+| D3 P3 súbeh `readInputs` s `cancelNow` | áno, čaká na rozhodnutie | nič v zmluve; h2-6 bod 11 (známy súbeh, nerieš) a `not_verified`; zoznam „Otvorené" vyššie doplnený o následok a možnosti |
+| D4 P3 hranica R49 zo stavu pred stiahnutím | čiastočne | platí pre NONE so starým indexom (po stiahnutí TRANSITION). Neplatí pre „NEW bez súborov": pri A ostáva stav NEW a v NONE bez I vznikne NEW (B.2 pravidlo 4), hranica sa tam nepoužíva. h2-5 krok 5c (zámer, „`s` nečítaj znova"), nový statický test v `SearchIndexerRulesTest`; A.11 bod 9, C (pravidlo TRANSITION), F.5, G.2 (R52, výnimka pre H2-8) |
