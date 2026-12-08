@@ -1,0 +1,21 @@
+{
+ "key": "e1a",
+ "branch": "ui069-e1a",
+ "wt": "<scratchpad>/wt69/e1a",
+ "zdir": "<scratchpad>/zadania69",
+ "rules": "<scratchpad>/zadania69/SPOLOCNE.md",
+ "base": "origin/rel-0.69",
+ "version": "0.69.0",
+ "lint": true,
+ "ui": true,
+ "extraVerify": ":app:testFossReleaseUnitTest -Pui -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false --tests 'org.fossify.gallery.ui.*' (režim ostrej appky; výsledky v app/build/test-results/testFossReleaseUnitTest/)",
+ "context": "Toto je DRUHÝ BEH línie E1a: krok 3 z 3 (zadanie e1a-3.md; v tomto behu je to jediný krok, preto ho skript označuje „krok 1 z 1\"). Pracovná kópia aj vetva ui069-e1a už existujú z prvého behu (kroky 1 a 2, vrátane opráv po nezávislej kontrole), posledný commit prvého behu je __COMMIT_PO_BEHU_A__. Medzitým bola do origin/rel-0.69 zlúčená línia E2a (zlučovací commit __ZLUCENIE_E2A__): DeletePolicy, IndexStartFlow, spoločná funkcia „spracovanie beží\", spoločný pomocník rozpisu podľa úloh, nové texty a statické testy. Zadanie začína zlúčením origin/rel-0.69 do ui069-e1a – zlúčenie commitni SAMOSTATNE, až potom rob krok 3. Súhrn toho, čo E2a naozaj vytvorila (mená funkcií, súbory, ako sa volajú), je v __PREHLAD_E2A__ – prečítaj ho pred zlúčením. Pre recenzentov: zmeny kroku 3 sú `git diff <zlučovací commit E2a do ui069-e1a>..HEAD` a riešenie konfliktov v samotnom zlučovacom commite (`git show --cc <ten commit>`). Zmeny línie E2a, ktoré na vetvu prišli zlúčením, už prešli vlastnou kontrolou – nálezy v nich nehlás, ale OVER súhru: či kód E1a správne volá to, čo E2a vytvorila, a či sa zlúčením nič z oboch línií nestratilo (riadky NavigationMap a FunctionMap, texty, testy).",
+ "steps": [
+  {
+   "file": "e1a-3.md",
+   "model": "claude-opus-5-5",
+   "effort": "high"
+  }
+ ],
+ "reviewBase": "__COMMIT_PO_BEHU_A__"
+}
