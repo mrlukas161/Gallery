@@ -31,7 +31,8 @@ Z krokov 1 a 2 (mená podľa zmluvy):
   (podmienka `RelinkPlanner.needsMeta(oldFaces)` a `scope.allows(new)`).
 - `FaceRefreshQueue.rename(context, oldPath, newPath)`, `FaceMetaBackfill.markPending(context)`.
 - Medzistav po kroku 2: fotka presunutá do zámku sa nepreklopí, osoba je sivo. Tento krok to opraví pre všetky
-  akcie v appke. Presun mimo appky ostáva známym obmedzením (P1).
+  akcie v appke. Presun mimo appky ostáva známym obmedzením (P1). Kroky 2 a 3 sa do `rel-0.69` zlučujú LEN
+  spolu (dodatok, „Línia"); tento krok preto nadväzuje hneď na krok 2.
 Kód, ktorý tento krok mení alebo volá:
 - `K/extensions/Context.kt` `updateDBMediaPath(oldPath, newPath)`: mení len `mediaDB` a `favoritesDB`. Volajú ju
   (vždy z vlákna na pozadí): `ViewPagerActivity.renameFile`, `MediaAdapter.renameFile` (jedna fotka),
@@ -77,11 +78,20 @@ Kód, ktorý tento krok mení alebo volá:
      s predponou `"$oldDir/"` (aj podpriečinky) → `MovedFile(p, newDir + p.removePrefix(oldDir), FOLDER_RENAME)`.
      `"/a/bc/x"` nie je pod `"/a/b"`. Poradie vstupu ostáva.
    - `fun needsMeta(...)` z kroku 2 sa nemení.
-   - Nový návrh (nie je v zmluve): `fun movesInto(sources: List<String>, destination: String,
+   - Nový návrh (zmluva 12): `fun movesInto(sources: List<String>, destination: String,
      exists: (String) -> Boolean, sizeOf: (String) -> Long?): List<MovedFile>` – plán presunu PRED presunom:
-     cieľ = `destination.trimEnd('/') + "/" + meno súboru zo zdroja`; vynechá zdroj, ktorý sa rovná cieľu, a
-     zdroj, ktorého cieľ už `exists` (konflikt: prepísať / preskočiť / „ponechať obe" – cesta sa nikdy neháda,
-     P3); inak `MovedFile(src, cieľ, MOVE, sizeOf(src))`. `exists` a `sizeOf` najviac raz na zdroj.
+     cieľ = `destination.trimEnd('/') + "/" + meno súboru zo zdroja`. Vynechá:
+     1. zdroj, ktorý sa rovná cieľu;
+     2. **každý zdroj, ktorého cieľ sa v dávke vyskytuje viac ako raz** (porovnanie `lowercase()` – úložisko
+        telefónu nerozlišuje veľkosť písmen). `DirectoryAdapter.copyMoveTo` berie súbory z VIACERÝCH priečinkov
+        a mená ako `IMG_0001.jpg` sa opakujú. Pred presunom neexistuje ani jeden cieľ, takže kontrola `exists`
+        konflikt nezistí; druhý súbor commons prepíše, preskočí alebo uloží pod iným menom (ktoré, je
+        neoverené). Pár by ukazoval na súbor PRVÉHO zdroja a pri zhodnej veľkosti by `acceptKnownMove` preklopil
+        mená na cudziu fotku (P3: cesta sa nikdy neháda). Vynechajú sa VŠETKY zdroje s takým cieľom, nie len
+        druhý; ich tváre dorieši bežný relinker podľa kľúča;
+     3. zdroj, ktorého cieľ už `exists` (konflikt: prepísať / preskočiť / „ponechať obe").
+     Inak `MovedFile(src, cieľ, MOVE, sizeOf(src))`. `exists` a `sizeOf` najviac raz na zdroj; pre zdroj
+     vynechaný podľa 1. alebo 2. sa nevolajú.
 
 3. **Spoločná cesta zápisu** – `K/faces/FaceRelinker.kt` (zmluva 5.2):
    - `private sealed interface NewKey { object Compute : NewKey; data class Carry(val row: ContentKeyEntity?) :
@@ -91,11 +101,17 @@ Kód, ktorý tento krok mení alebo volá:
      (statická kontrola z kroku 2 – `scope.allows(` pred `keyFor(` a `transferAssignments(` – musí prejsť ďalej).
    - `Move` po úspešnom `move`: `FaceRefreshQueue.rename` (ako v kroku 2), potom kľúč:
      `Compute` → ako dnes `forget(old)` a `keyFor(new)`;
-     `Carry(row)` → stat novej cesty; keď `row != null && row.size == length && row.mtime == lastModified`,
-     `keyDao.upsert(row.copy(path = newPath))` (kľúč aj `computed_at` sa prenesú, O7); inak sa nový riadok
-     nevytvorí. Potom `forget(old)`. Súbor sa NEČÍTA. Podmienka času je prísnejšia než zmluva („starý kľúč so
-     statom novej"): starý riadok mohol byť zastaraný (súbor zmenila iná appka a kľúč sa ešte neprepočítal) a
-     prenos by zapísal nesprávny kľúč so „súčasným" statom, ktorý `precomputeKeys` už nikdy neprepočíta.
+     `Carry(row)` → keď `row != null`, VŽDY `keyDao.upsert(row.copy(path = newPath))` – riadok sa prenesie
+     bez zmeny: kľúč, `size`, `mtime` aj `computed_at` starej cesty (O7). Stat novej cesty sa do riadku
+     NEZAPISUJE. Potom `forget(old)`. Súbor sa NEČÍTA. Bez riadku sa nový riadok nevytvorí.
+     Prečo vždy a so starým statom (zmluva 5.2 po kontrole zadaní):
+     - keď stat novej cesty so starým riadkom sedí, je to to isté ako dnešný kľúč;
+     - keď nesedí (presun na iné úložisko zmenil čas, alebo bol riadok zastaraný už predtým), `keyFor` a
+       `precomputeKeys` ho v rozsahu podľa nezhody prepočítajú – nesprávny kľúč so „súčasným" statom tak
+       nevznikne nikdy;
+     - v zámku riadok ostane a relinker ho použije ako kľúč chýbajúcej cesty, keď niekto fotku zo zámku
+       presunie inou appkou (stará cesta sa podľa rozsahu nefiltruje, krok 2). Bez riadku by sa mená po takom
+       presune nevrátili ani po zrušení zámku (Z2).
      Bez riadku kľúč dopočíta `precomputeKeys`, keď bude cesta v rozsahu. Potom `markPending` ako v kroku 2
      (len pri `scope.allows(new)`).
    - `Transfer`: `!mayTransfer || !scope.allows(newPath)` → `SKIPPED` bez zápisu (ani `faces_relink_transferred`).
@@ -160,6 +176,7 @@ Kód, ktorý tento krok mení alebo volá:
    Ľudia by ukázali tváre zmazanej fotky. Tváre čakajú na pôvodnej ceste.
 
 6. **Statický test** (`T/conventions/FaceScopeInventory.kt`, `FaceScopeStaticTest.kt`, zmluva 3.6 bod 13 a 5.4):
+   - `DONE_STEPS` doplň o `3` (zmluva 3.6 bod 17).
    - `ENTRIES`: `FaceRelinker.followMoves` – `GATED` (musí byť OK: `apply` je brána). `followFolderRename`
      pridaj len vtedy, keď ju analyzátor zaradí do inventára (volá len verejnú `followMoves`; zmluva 3.6 bod 1
      nedovolí záznam mimo inventára). Napíš, ako to dopadlo.
@@ -197,8 +214,14 @@ Formát: prípad – prečo – čo sa stane s menami.
 - Obnova z Koša na obsadenú pôvodnú cestu (`getAlternativeFile`, `AltName.free`) – stará cesta existuje (iný
   súbor) – ako dnes, ostanú na pôvodnej ceste.
 - Presun bez zmeranej veľkosti a bez riadku `content_keys` – O3 – relinker podľa kľúča, keď je v rozsahu.
-- Prenos kľúča, keď sa čas zmeny pri presune zmenil (iné úložisko, `keepLastModified` vypnuté) – kľúč by mohol
-  byť zastaraný – mená sa preklopia; kľúč dopočíta `precomputeKeys` v rozsahu, v zámku až po zrušení zámku.
+- Dva zdroje s rovnakým menom súboru v jednej dávke (`movesInto`, bod 2) – cieľ sa nedá určiť – nič sa
+  nepreklopí; v rozsahu relinker podľa kľúča, pri presune do zámku sivo do zrušenia zámku.
+- Fotka, ktorá pred presunom do zámku ešte nemala obsahový kľúč (rozpočet 300 na batérii) – nie je čo
+  preniesť – mená sa preklopia; ak ju potom počas zámku niekto presunie zo zámku INOU appkou, relinker ju
+  nenájde a mená ostanú na starej ceste (nestratia sa, samy sa nevrátia). Rovnaké riziko ako v kroku 2, bod 9.
+- Prenos kľúča, keď sa čas zmeny pri presune zmenil (iné úložisko, `keepLastModified` vypnuté) – POKRYTÉ:
+  riadok sa prenesie so starým statom (bod 3); v rozsahu ho `precomputeKeys` prepočíta, v zámku slúži
+  relinkeru.
 - Presun a premenovanie mimo appky (správca súborov, PC cez kábel) – P1, R12 sa nerobí – sivo „fotky sa
   nenašli" do zrušenia zámku, potom relinker; nič sa nestratí.
 - Dva zápisy tej istej cesty (`/sdcard/…` a `/storage/emulated/0/…`) pri premenovaní priečinka – predpona
@@ -248,6 +271,10 @@ Každý test musí zlyhať, keď sa rozhodnutie, ktoré stráži, pokazí. V KDo
 - `T/faces/RelinkPlannerTest.kt`, `movesInto`: cieľ existuje → vynechaný (konflikt); zdroj už v cieľovom
   priečinku → vynechaný; `sizeOf = null` → `sizeBefore = null`; koncová `/` v `destination`; poradie; počítadlá
   `exists` a `sizeOf` najviac raz na zdroj.
+  Duplicitný cieľ (P3): zdroje `/a/x.jpg`, `/b/x.jpg`, `/b/y.jpg` do `/c` → výsledok len `[/b/y.jpg → /c/y.jpg]`
+  pri rovnakej aj pri rôznej veľkosti oboch `x.jpg`; `/a/X.JPG` a `/b/x.jpg` → oba vynechané (veľkosť písmen);
+  pre vynechané `x.jpg` sa `exists` ani `sizeOf` nezavolá. Stráži, že žiadny pár neukazuje na súbor iného
+  zdroja (žiadny `Carry`, žiadny `acceptKnownMove`).
 - `T/ui/FaceFollowMoveTest.kt` (Robolectric, len s `-Pui`; vzor zámku `AlbumExcludedSmokeTest`:
   `config.addFolderProtection(cesta, "hash", PROTECTION_PIN)`; skutočné JPEG cez `SmokeFixtures`; tváre,
   osoba a priradenie cez `FaceDao.insertFaces`, `PeopleDao.insertPerson`, `upsertAssignment`; riadok kľúča cez
@@ -266,8 +293,15 @@ Každý test musí zlyhať, keď sa rozhodnutie, ktoré stráži, pokazí. V KDo
   4. Neúspešné skrytie: súbor sa nepremenoval (stará cesta existuje) → nič sa nezmenilo.
   5. Na novej ceste je tvár s priradením (rozhodnutie `Transfer`) → nič sa nezapísalo, prefs
      `faces_relink_transferred` sa nezmenili, tváre ostali na starej ceste.
-  6. Zastaraný riadok kľúča (veľkosť v riadku iná než súbor), presun so `sizeBefore` → tváre preklopené, riadok
-     pre novú cestu NEVZNIKOL, riadok starej cesty je preč.
+  6. Prenos kľúča pri inom čase (bod 3): riadok kľúča starej cesty, potom `File.setLastModified` na inú hodnotu
+     (ako pri presune na iné úložisko), presun do zamknutého `Sukromne/` so `sizeBefore` → tváre preklopené;
+     riadok pre novú cestu EXISTUJE s pôvodným kľúčom, `size`, `mtime` aj `computed_at`; riadok starej cesty je
+     preč. Potom presun zo zámku INOU appkou (`File.renameTo` do `Fotky2/`, bez `followMoves`): čistý
+     `RelinkPlanner.plan` pre `Missing(<cesta v zámku>, row.size, row.contentKey)` a kandidáta
+     `Candidate(<Fotky2 cesta>, …, ContentKeyStore(…).keyFor(<Fotky2 cesta>), …)` vráti jednu zhodu (mená sa
+     vrátia, súbor v zámku sa nečítal). Ak sa dá cez `AlbumExcludedSmokeTest.FakeMediaStore`, over to celým
+     `FaceRelinker.relink` (tváre na `Fotky2/`); inak napíš do `not_verified`. Napokon po zrušení zámku
+     `ContentKeyStore(…).keyFor(<cesta>)` pre fotku, ktorá v zámku ostala, riadok prepočíta (`mtime` = súbor).
   7. Fronta a dopĺňanie: stará cesta vo `faces_refresh_pending` → po presune je tam nová; tvár s
      `takenAt = null` presunutá do rozsahu → `face_meta_pass_at = 0`; presunutá do zámku → nezmenené.
   8. O3: `MOVE` bez `sizeBefore` a bez riadku kľúča → nič; `RENAME` bez oboch → preklopené.
@@ -292,9 +326,10 @@ na pozadí a blokujúce čakanie podľa SPOLOCNE.md. `<kópia>` = `…/wt69/tvar
 ## Čo vrátiť
 Podľa dodatku (`zadaniaTvare/SPOLOCNE.md`, posledný oddiel) a navyše:
 - `known_gaps`: `KNOWN_GAPS` a `MOVE_GAPS` po kroku;
-- `contract_deviations`: `MoveOrigin` a pole `origin` v `MovedFile` (O3), `RelinkPlanner.movesInto`, parameter
-  `followFaces` v `updateDBMediaPath`, prísnejšia podmienka `Carry` (čas zmeny), `PcBin.restore` namiesto
-  `PcDeleter.restoreOne`, `followFolderRename` v `ENTRIES` alebo nie – s dôvodom;
+- `contract_deviations`: `RelinkPlanner.movesInto` a parameter `followFaces` v `updateDBMediaPath` (zmluva 12,
+  čakajú na potvrdenie vedúceho), `PcBin.restore` namiesto `PcDeleter.restoreOne`, `followFolderRename`
+  v `ENTRIES` alebo nie – s dôvodom. `MoveOrigin` (O3) a prenos riadku `Carry` so starým statom sú od kontroly
+  zadaní v zmluve 5.2 – odchýlkou nie sú;
 - stav D16 (bod 7) a vetu pre `zamok-2`;
 - tabuľku 17 akcií s výsledkom po tebe a zoznam „čo krok nepokrýva" (ak sa niečo zmenilo, prečo);
 - `found_outside`: `fixDateTaken` po presune číta EXIF presunutých fotiek aj v zamknutom priečinku (nie tváre);

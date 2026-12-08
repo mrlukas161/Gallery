@@ -45,11 +45,14 @@ Kód, ktorý tento krok mení:
 - `K/faces/FaceMetaBackfill.kt` `run`: na konci úspešného behu `putLong(KEY_PASS_AT, startedAt)` bez ohľadu na
   to, čo sa medzitým zmenilo. `isPending` = `passAt == 0 || countNewNeedingMeta(passAt) > 0`.
 
-**Medzistav po tomto kroku (vedome, do kroku 3):** fotka presunutá DO zamknutého alebo vylúčeného priečinka
-sa relinkerom nepreklopí. Tváre ostanú na starej chýbajúcej ceste, osoba sa ukáže sivo „fotky sa nenašli",
-meno sa nestratí. Pre presun mimo appky je to trvalé známe obmedzenie (P1, R12 sa nerobí). Pre presun a
-premenovanie v appke to opraví krok 3 (R11). Vedúci rozhodne, či sa kroky 2 a 3 zlučujú spolu
-(pozri výsledok, `decisions_needed`).
+**Medzistav po tomto kroku a pravidlo zlúčenia (záväzné):** fotka presunutá DO zamknutého alebo vylúčeného
+priečinka sa relinkerom nepreklopí. Tváre ostanú na starej chýbajúcej ceste, osoba sa ukáže sivo „fotky sa
+nenašli" a ponúkne zmazanie, hoci fotky sú v zámku. Dnes relinker fotku v zámku prečíta, preklopí a osoba
+ostane skrytá. Pri presune V APPKE by tak samotný krok 2 nechal appku horšiu než dnes. Preto:
+- **Krok 2 sa do `rel-0.69` NEZLUČUJE bez kroku 3.** Zlučujú sa spolu (dodatok `zadaniaTvare/SPOLOCNE.md`,
+  „Línia"). Push kroku 2 na `origin/tvare-zamok` je v poriadku; krok 3 ide hneď po ňom.
+- Pre presun MIMO appky je sivá osoba trvalé známe obmedzenie (P1, R12 sa nerobí). Krok 3 ho nemení.
+- Variant „krok 2 ponechá čítanie kandidáta v zámku, kým nepríde krok 3" neexistuje: porušil by Z1.
 
 ## Body práce
 1. **Príprava.** `git -C <kópia> fetch origin`. Ak sa `origin/rel-0.69` od vzniku vetvy pohol, neprebázuj;
@@ -137,6 +140,7 @@ premenovanie v appke to opraví krok 3 (R11). Vedúci rozhodne, či sa kroky 2 a
    - z `KNOWN_GAPS` vymaž `FaceRelinker.relink`, `FaceRelinker.findCandidates`, `RelinkData.precomputeKeys`,
      `FamilySync.prepareFaceKeys` (zmluva 3.7). Test ťa k tomu donúti („odstráň z KNOWN_GAPS"). Iné medzery
      ostávajú; ak niektorá prejde, nevymazávaj ju potichu – napíš, prečo prešla.
+   - `DONE_STEPS` doplň o `2` (zmluva 3.6 bod 17): medzera s `krok 2: ` by test zhodila.
    - `ENTRIES`: `FaceRotation.onRewritten` je po bode 5 v inventári (`keyFor(`). Druh `USER_ACTION`, `pattern`
      `FaceRotation.onRewritten(`, `callers` = `extensions/Activity.kt`, `activities/EditActivity.kt`, dôvod
      „akcia používateľa: appka práve prepísala otvorenú fotku, len kľúč (Z1 bod 3, nález 4)".
@@ -207,13 +211,20 @@ Každý test musí zlyhať, keď sa rozhodnutie, ktoré stráži, pokazí. V KDo
     `rename(/a, /b)` → `{/b}` (stráži chybu vzoru `remove && add`);
   - `markPending`: `face_meta_pass_at = 123`, `face_meta_mark_gen = 4` → po volaní `0` a `5`; dve volania →
     gen `6` (len rastie).
+  - nález 4, správanie (nielen poradie v texte): skutočný JPEG cez `SmokeFixtures` na `<tmp>/Fotky/a.jpg`,
+    tvár na tej ceste (`FaceDao.insertFaces`), v `content_keys` starý riadok s inou veľkosťou alebo časom
+    (`FamilyDatabase.getInstance(app).contentKeyDao().upsert`). `FaceRotation.onRewritten(app, cesta)` volaj
+    z iného vlákna (`Thread { … }.join()`, `runOffMain` vtedy beží hneď). Očakávané:
+    `contentKeyDao().get(cesta)` vráti riadok so `size == File.length()`, `mtime == File.lastModified()` a
+    neprázdnym kľúčom; cesta je vo `faces_refresh_pending`. Druhý prípad: fotka bez tvárí → riadok nevznikne
+    (`get == null`, `forgetCaches` ho zmazal) a fronta sa nezmení. Dnešný kód riadok len zmaže → test zlyhá.
 - `T/conventions/FaceScopeStaticTest.kt`: kontroly z bodu 8 (bod 12 zmluvy, `apply`, `run`, `TASK_ENTRIES`,
   `ENTRIES` pre `onRewritten`, zmenšené `KNOWN_GAPS`). `FaceScopeAnalyzerTest`: jeden samotest pre bod 12
   (`keyFor(` za `FaceRefreshQueue.add(` → hlásenie; v správnom poradí → nič).
 - Testy z rozhodnutí, oddiel 5, ktoré pokrýva tento krok: „presun správcom súborov do zámku → osoba sivo,
   mená sa nikam nepreklopia" (RelinkPlannerTest P1 + `visiblePerson` riadok 3 z kroku 1); „otočenie fotky
-  v zámku, presun von" – časť nález 4 (statická kontrola) a nález 5 (`rename` + volanie v `apply` stráži
-  `TASK_ENTRIES`); „nespoľahlivý rozsah → žiadny zápis" pre relinker a kľúče (`keysToCompute` s `{ false }`).
+  v zámku, presun von" – časť nález 4 (statická kontrola a test správania v `FaceQueueMarkTest`) a nález 5
+  (`rename` + volanie v `apply` stráži `TASK_ENTRIES`); „nespoľahlivý rozsah → žiadny zápis" pre relinker a kľúče (`keysToCompute` s `{ false }`).
   Presun v appke (R11) a premenovanie priečinka sú v kroku 3.
 
 ## Overenie

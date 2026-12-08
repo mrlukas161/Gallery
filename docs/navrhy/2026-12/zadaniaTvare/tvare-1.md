@@ -109,6 +109,12 @@ Skratky: `K/` = `app/src/main/kotlin/org/fossify/gallery/`, `T/` = `app/src/test
    Zmiešaný prípad (M1): časť tvárí chýba, časť je viditeľná bez odtlačku, nič v zámku → riadok 4.
    Odberatelia sa nemenia: `PeopleActivity.buildItems`, `PersonActivity`, E1a `SearchTab` (ráta len osoby
    s menom a bez `photosMissing`), `PeopleAdapter` (riadok 4 ukáže meno, bez mena `faceCount = 0`).
+   **Známe obmedzenie (O4).** Osoba, ktorej všetky viditeľné tváre sú bez odtlačku a ktorá má aspoň jednu fotku
+   v zamknutom priečinku, sa neukáže, kým nevznikne odtlačok alebo sa zámok nezruší (riadok 2 má prednosť pred
+   riadkom 4). Zapíš ho:
+   - do `KNOWN_GAPS` ako `"PersonGrouper.visiblePerson" to "obmedzenie (O4): osoba s fotkou v zámku a viditeľnými
+     tvárami len bez odtlačku sa neukáže do vzniku odtlačku alebo zrušenia zámku"` (výnimka zmluvy 3.6 bod 2);
+   - do `changelog` ako druhú vetu (bod „Čo vrátiť").
 
 6. **Statický test rozsahu** (zmluva, oddiel 3). Štyri súbory v `T/conventions/`:
    `FaceScopeAnalyzer.kt`, `FaceScopeInventory.kt`, `FaceScopeStaticTest.kt`, `FaceScopeAnalyzerTest.kt`.
@@ -116,7 +122,17 @@ Skratky: `K/` = `app/src/main/kotlin/org/fossify/gallery/`, `T/` = `app/src/test
      `WORK`, `RELIABLE`, `KNOWN_GAPS` a vráti zoznam porušení s `SourceTree.where`. Pravidlá: zmluva 3.2–3.6.
    - `ENTRIES` podľa prílohy A. `WORK`, `RELIABLE` a `KNOWN_GAPS` podľa zmluvy 3.7 – všetky riadky, ktorých
      funkcia dnes existuje (bez `catchUp`). `TASK_ENTRIES` podľa zmluvy 3.8, len riadky kroku 1.
-   - Kontroly 3.6 bod 1–11 platia od tohto kroku. Body 12–14 pridajú kroky 2, 3 a 7.
+   - `KNOWN_GAPS`: hodnota každej medzery začína `krok N: ` (N je krok, ktorý ju podľa zmluvy 3.7 zavrie), plus
+     jedna položka `obmedzenie (O4): …` z bodu 5. `DONE_STEPS = setOf(1)` (zmluva 3.3, 3.6 bod 17).
+   - `OUTSIDE_READS` (zmluva 3.3, 3.6 bod 16): spusti kontrolu nad stromom a zapíš presne tie funkcie, ktoré
+     nájde. Podľa čítania `rel-0.69` @ `6cde62900` ich čakám asi desať: `helpers/CompareRepository.kt`
+     `contentMatcher`, `family/SecureChannel.kt` `openHello` (iný `keyFor` – kľúč párovania, nie fotka),
+     `family/FamilySend.kt` `enqueue`, `family/BundleApplier.kt` `apply` a `takeNames`, `family/InboundParts.kt`
+     `complete`, `family/FamilyInbox.kt` `check`, `family/LocalPhotoFinder.kt` `exact`,
+     `family/BundleBuilder.kt` `build`, `family/ContentKeyStore.kt` `keyFor`. Pri každej napíš dôvod: ako je
+     rozsah strážený (napr. `builder.isAllowed`, `scope.allows`), alebo že ide o práve prijatý alebo vlastný
+     súbor. Funkciu bez stráže a bez takého dôvodu zapíš s dôvodom „mimo línie: …" a daj ju do `found_outside`.
+   - Kontroly 3.6 bod 1–11 a 15–17 platia od tohto kroku. Body 12–14 pridajú kroky 2, 3 a 7.
    - Ak test nájde funkciu, ktorá v prílohe A nie je, zaraď ju podľa 3.5, pridaj do `ENTRIES` a do výsledku
      napíš, ktorú a prečo. Medzeru (`KNOWN_GAPS`) pre ňu pridaj len s dôvodom a s krokom, ktorý ju zavrie.
    - Hlásenie zlyhania má byť čitateľné: „`Súbor.funkcia` (súbor:riadok): číta X bez kontroly rozsahu; pridaj
@@ -125,11 +141,18 @@ Skratky: `K/` = `app/src/main/kotlin/org/fossify/gallery/`, `T/` = `app/src/test
 
 7. **Dymový test spoľahlivosti** – `T/ui/ScopeReliableTest.kt` (Robolectric, beží len s `-Pui`):
    - bežný kontext appky → `IndexScope(app).reliable == true`;
-   - obal kontextu, pri ktorom `build` vyhodí `RuntimeException`, napr.
-     `object : ContextWrapper(app) { getApplicationContext() = this; getSharedPreferences(...) = throw
-     IllegalStateException() }` → `Visibility(obal).loaded == false`, `IndexScope(obal).reliable == false`,
-     `allows(ľubovoľná cesta) == false`. Ak commons číta nastavenia inou metódou, uprav obal tak, aby `build`
-     naozaj zlyhal, a test to over (`loaded == false`). Obal netestuj cez reflexiu na `rules`.
+   - obal kontextu, pri ktorom `build` vyhodí `RuntimeException`, → `Visibility(obal).loaded == false`,
+     `IndexScope(obal).reliable == false`, `allows(ľubovoľná cesta) == false`. Obal netestuj cez reflexiu na `rules`.
+   - Obal je spoločný pomocník pre kroky 4, 5 a 7: `T/ui/ScopeTestContexts.kt`,
+     `fun unreadableScope(app: Application): Context` = `object : ContextWrapper(app)` s
+     `getApplicationContext() = this` a `getSharedPreferences(name, mode)`, ktorý hodí
+     `IllegalStateException` LEN pre súbor nastavení, z ktorého číta `Visibility.build` (`context.config` →
+     commons `BaseConfig`; meno súboru zisti v commons, čakám `"Prefs"` – neoverené). Ostatné prefs
+     (`galeria_faces` a ďalšie) a databázy prepúšťa na `app`. Dôvod: úlohy pred rozsahom čítajú vlastné prefs
+     (napr. `FaceEmbedVersion.isPending`, `FaceMetaBackfill.isPending`); obal, ktorý hádže pre všetky prefs, by
+     ich zhodil skôr, než sa k rozsahu dostanú, a testy krokov 4, 5 a 7 by nič nemerali.
+   - Test obalu: `unreadableScope(app).getSharedPreferences("galeria_faces", MODE_PRIVATE)` nehodí výnimku a
+     `FaceEmbedVersion.isPending(unreadableScope(app))` nehodí výnimku, pritom `loaded == false`.
 
 ## Čo NEMENIŤ
 - `IndexScope.allows`, `keepAllowed`, `VisibilityRules`, `Visibility.isVisible/allows/isLocked/build` (M9:
@@ -185,7 +208,14 @@ Každý test musí zlyhať, keď sa pokazí rozhodnutie, ktoré stráži. Pri ka
   - `KNOWN_GAPS`: medzera, ktorá prejde → hlásenie „odstráň"; kľúč mimo `ENTRIES`/`WORK`/`RELIABLE` → hlásenie;
   - `TASK_ENTRIES`: volajúci navyše alebo chýbajúci → hlásenie;
   - komentáre: slovo z `READS` v `//` aj `/* */` sa nepočíta; `"http://x"` nič nezhodí; výrazová funkcia
-    `fun a() = UprightDecoder.decode(p)` má správny rozsah.
+    `fun a() = UprightDecoder.decode(p)` má správny rozsah;
+  - `DONE_STEPS` (3.6 bod 17): medzera `krok 1: …` pri `DONE_STEPS = {1}` → hlásenie; `krok 4: …` → nič;
+    hodnota bez predpony `krok N: ` ani `obmedzenie (O4): ` → hlásenie; položka `obmedzenie (O4): …`, ktorá
+    žiadnu kontrolu nezlyhá → nič (výnimka 3.6 bod 2);
+  - umiestnenie rozsahu (3.6 bod 15): `IndexScope(` vo vlastnosti `object`, `companion object` a na úrovni
+    súboru → hlásenie (tri prípady); vo vlastnosti `class`, v `by lazy` v `class` a v tele funkcie → nič;
+  - `OUTSIDE_READS` (3.6 bod 16): súbor mimo `SCANNED` s `keys.keyFor(` vo funkcii mimo zoznamu → hlásenie;
+    funkcia zo zoznamu, ktorá už nič také nevolá → „odstráň z OUTSIDE_READS".
 - `T/conventions/FaceScopeStaticTest.kt` (skutočný strom):
   - analyzátor nad stromom nehlási nič mimo `KNOWN_GAPS` a každá medzera zlyhá;
   - kontrola zdravého rozumu: inventár obsahuje `RefreshFaces.refreshPhoto`, `FaceIndexer.indexPhoto`,
@@ -193,6 +223,21 @@ Každý test musí zlyhať, keď sa pokazí rozhodnutie, ktoré stráži. Pri ka
   - zmluva 3.6 body 5–11 (`TASK_ENTRIES`, `{ true }`, importy čítačiek, `ScopeWork` bez Androidu, stráž
     `finalizeSwitch`, `loaded` a `reliable`, `withUnembedded` pred prvým `Snapshot(` v `PeopleIndex.build`).
 - `T/ui/ScopeReliableTest.kt` (bod 7).
+- `T/ui/PeopleIndexScopeTest.kt` (Robolectric, len s `-Pui`; zámok ako `AlbumExcludedSmokeTest`:
+  `app.config.addFolderProtection(cesta, "hash", PROTECTION_PIN)`). Celá cesta R10a, nielen `visiblePerson`:
+  - príprava: osoba „Ján" (`PeopleDao.insertPerson`) s dvoma priradenými tvárami (`upsertAssignment`), obe
+    s `embedding = null` (`FaceDao.insertFaces`), na cestách `<tmp>/lock/a.jpg` a `<tmp>/lock/b.jpg` (súbory
+    existujú, obsah ľubovoľný); zamknutý `<tmp>/lock`;
+  - `PeopleIndex.invalidate()`, `val s = PeopleIndex.get(app)`, `FaceVisibility(app).filterPersons(s.persons)`
+    → Ján v zozname NIE JE. Dnešný kód ho ukáže (prázdne `faces`, vetva `0 == 0`) → test zlyhá;
+  - druhý prípad: tretia priradená tvár bez odtlačku na `<tmp>/open/c.jpg` (súbor existuje, mimo zámku) →
+    Ján stále NIE JE (O4, riadok 2 pred riadkom 4); po `removeFolderProtection`, `invalidate()` a novej
+    `FaceVisibility` → Ján JE, `photosMissing == false`, `faces` prázdne (riadok 4);
+  - tretí prípad: tvár s odtlačkom na `<tmp>/open/d.jpg` (súbor existuje) a zámok znova → Ján JE s jednou
+    tvárou (riadok 1), `unembeddedPaths` neobsahuje cestu v `lock`.
+  Stráži, že `PeopleIndex.build` naozaj volá `withUnembedded` a že výsledok prejde cez `filterPersons`
+  (statická kontrola 3.6 bod 11 stráži len poradie v texte). Ak Room v Robolectric nejde, napíš to do
+  `not_verified` a nechaj čisté testy.
 - Testy z rozhodnutí, oddiel 5: tento krok pokrýva časť „osoba skrytá" (R10a). Celý scenár presunu do zámku
   príde v kroku 3.
 
@@ -216,8 +261,11 @@ Podľa dodatku (`zadaniaTvare/SPOLOCNE.md`, posledný oddiel) a navyše:
 - ktorý vstup dáva v `classify` vetvu bez modelu;
 - `not_verified`: správanie na telefóne (osoba s tvárami bez odtlačku počas prepočtu); výkon `getFacesByIds`
   pri veľkej knižnici; či obal kontextu v Robolectricu zhodí `build` tak, ako v appke;
+- `OUTSIDE_READS` po kroku s dôvodmi a funkcie bez stráže (tie aj do `found_outside`);
+- meno súboru nastavení, pre ktorý hádže `unreadableScope` (bod 7);
 - `changelog`: „Ľudia: osoba, ktorej všetky fotky sú v zamknutom priečinku, sa už neukáže ani vtedy, keď jej
-  tváre ešte čakajú na spracovanie."
+  tváre ešte čakajú na spracovanie." a poznámka k nej (O4): „Ak má osoba fotku v zamknutom priečinku a jej
+  ostatné fotky ešte čakajú na spracovanie tvárí, ukáže sa až po spracovaní alebo po zrušení zámku."
 
 ## Príloha A – inventár dnes a záznamy `ENTRIES` pre krok 1
 Zistené skriptom nad `fc9e04859` (rovnaké pravidlá ako zmluva 3.2). Súkromné funkcie záznam nemajú, súdia sa

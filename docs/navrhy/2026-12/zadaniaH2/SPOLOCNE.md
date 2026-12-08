@@ -28,9 +28,10 @@ Skratky v zadaniach línie:
 - `WT` = pracovná kópia línie `S/wt69/h2` (nižšie)
 
 ## Záväzné podklady (pri rozpore platí skorší)
-1. `S/diag/siglip2/rozhodnutia-veduceho.md` – rozhodnutia vedúceho **R1–R60 (vrátane kap. 10 a 11)**: kap. 7
-   „R33–R39", kap. 8 „R40–R43", kap. 9 „R44–R51", kap. 10 „R52–R56", kap. 11 „R57–R60"; a N1–N15 (k nálezom
-   oponenta). Kde zadanie hovorí inak ako R33–R60, platí rozhodnutie. Medzi dvoma rozhodnutiami platí novšie.
+1. `S/diag/siglip2/rozhodnutia-veduceho.md` – rozhodnutia vedúceho **R1–R63 (vrátane kap. 10–12)**: kap. 7
+   „R33–R39", kap. 8 „R40–R43", kap. 9 „R44–R51", kap. 10 „R52–R56", kap. 11 „R57–R60", kap. 12 „R61–R63";
+   a N1–N15 (k nálezom oponenta). Kde zadanie hovorí inak ako R33–R63, platí rozhodnutie. Medzi dvoma
+   rozhodnutiami platí novšie.
 2. `S/zadaniaH2/navrh-v2.md` – zjednotený záväzný návrh. Kap. A je **zmluva mien**: mená súborov, tried, funkcií
    a konštánt ber z nej PRESNE. Kap. 0.2 hovorí, kde staršie podklady nesedia s kódom.
 3. `S/diag/siglip2/oponent/sprava.md` – nálezy N1–N15 (dôvody rozhodnutí).
@@ -133,7 +134,15 @@ Prestavby s **rovnakým** správaním (nie sú v zozname, ale ich zhodu stráži
 cez `SearchRouting.allClipTasks` (R40, test všetkých kombinácií), `autoTasks` cez `autoClipTasks`
 (`SearchRoutingTest` 1), `PendingCounter` vo vetve `LEGACY`, `IndexOrder.HEAVY` s `clipup` a
 `ProcessingPolicy.Indexer.CLIP_UPGRADE` (úloha sa pri vypnutí nezaradí), nové funkcie `ClipDatabase.instanceIfOpen`
-a `closeAndForget` (pri vypnutí ich nik nevolá).
+a `closeAndForget` (pri vypnutí ich nik nevolá). Ďalej z H2-6:
+- `busy` a `awaitIdle` v `ClipIndexer` a `ClipMlModels` (R57, R61). Pri vypnutí `awaitIdle` nik nevolá (volá ho
+  len upratanie `runCleanup` z `tidy` a `releaseLegacyNow`, za kontrolou `ENABLED`). Spätné volania aj `isRunning`
+  ostávajú na mieste ako v 0.69.
+  Test: statický test R57/R61 v `LegacyAccessTest` (h2-6, Testy).
+- `ClipIndexer`, `ClipSearch`, `SimilarPhotos`, `IndexStatus`, `PendingCounter` a `IndexingService.legacyAuto`
+  otvárajú `clip.db` cez `LegacyClipIndex.dbOrNull` namiesto `ClipDatabase.getInstance`. Pri vypnutí
+  (`inputs == null`) vráti `dbOrNull` presne `getInstance`. Test: `LegacyRoomTest` 1 (kontrola so snímkou OLD
+  a so snímkou `inputs = null`: `clip.db` vznikne; h2-6, Testy).
 
 **Nemení sa (R51 a):** stará cesta hľadania (`DescriptionLogic.rank`, `similarTo`, `dot` s `minOf`) si pri vektore
 inej dĺžky zachová dnešné správanie a nesmie spadnúť do chyby. Prísna kontrola dĺžky (`VectorMath.dot`,
@@ -212,7 +221,8 @@ Exit musí byť 0. Chýbajúci XML súbor je tiež chyba. Triedy pribúdajú pos
 `SiglipEncoderIntegrationTest` (H2-2), `SearchModelsTest` (H2-3), `SearchIndexRoomTest` (H2-4), `LegacyRoomTest`
 (H2-6, `clip2`), `FamilyClipRoomTest` (H2-7, `family`). Zo zoznamu vynechaj len mená tried, ktoré v strome ešte nie
 sú. Trieda presunutá do `T/ui/` ako `H2<Meno>RoomTest` (R39, R44, pravidlo 9) sa kontroluje menom
-`org.fossify.gallery.ui.H2<Meno>RoomTest` **po kroku 3 brány** (beh s `-Pui`), nie po behu bez `-Pui`. V testoch
+`org.fossify.gallery.ui.H2<Meno>RoomTest` **po kroku 3 brány** (beh s `-Pui`), nie po behu bez `-Pui`. Rovnako
+`org.fossify.gallery.ui.H2SearchIndexHealRoomTest` (H2-4, R62), ktorý je v `T/ui/` vždy. V testoch
 týchto tried nesmie byť `@Ignore` ani `assume…` mimo `H2Files`. Jediná výnimka je
 `assumeTrue(Runtime.version().feature() >= 21)` v triedach `*RoomTest` (pravidlo 9).
 
