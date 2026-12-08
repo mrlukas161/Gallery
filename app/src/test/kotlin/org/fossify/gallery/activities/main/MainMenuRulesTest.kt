@@ -14,7 +14,7 @@ class MainMenuRulesTest {
 
     @Test
     fun fotky() {
-        assertEquals(setOf(Group.CAMERA, Group.SHOW_ALL, Group.TEMP_HIDDEN, Group.MORE_APPS), groups(MainTab.PHOTOS))
+        assertEquals(setOf(Group.CAMERA, Group.SHOW_ALL, Group.TEMP_HIDDEN), groups(MainTab.PHOTOS))
     }
 
     @Test
@@ -22,10 +22,11 @@ class MainMenuRulesTest {
         assertEquals(Group.entries.toSet() - Group.APP, groups(MainTab.FOLDERS))
     }
 
+    // Ďalšie aplikácie Fossify sú od E1a kroku 3 riadok vo Viac (A17), v ⋮ už nie sú na žiadnej karte
     @Test
-    fun hladatAViacLenDalsieAplikacie() {
-        assertEquals(setOf(Group.MORE_APPS), groups(MainTab.SEARCH))
-        assertEquals(setOf(Group.MORE_APPS), groups(MainTab.MORE))
+    fun hladatAViacNemajuPolozkyVMenu() {
+        assertEquals(emptySet<Group>(), groups(MainTab.SEARCH))
+        assertEquals(emptySet<Group>(), groups(MainTab.MORE))
     }
 
     @Test

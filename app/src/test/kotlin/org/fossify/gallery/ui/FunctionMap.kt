@@ -134,6 +134,9 @@ object FunctionMap {
     // jeden dialóg pred ručným spustením spracovania (IndexStartFlow, A5, A11)
     private const val START_DIALOG = "e2a_index_start_title"
 
+    // živý priebeh služby = spracovanie beží (IndexStartFlow.isProcessingRunning); FunctionMapTest ho po riadku nuluje
+    private const val RUNNING_PROGRESS = "Tváre 10 %"
+
     private fun prefs(context: Context) = context.getSharedPreferences(FACES_PREFS, Context.MODE_PRIVATE)
 
     private fun prefFlag(key: String, value: Boolean) =
@@ -196,24 +199,48 @@ object FunctionMap {
 
     private val processing = listOf(
         Row("r. 33a", Screen.MAIN, "Viac → Spracovanie knižnice", Trigger.Click("more_processing"),
-            listOf(Effect.Indexing(IndexingService.TASK_ALL, allowMetered = false)),
+            listOf(Effect.Dialog(START_DIALOG), Effect.Indexing(IndexingService.TASK_ALL, allowMetered = true)),
+            confirm = true,
             prepareActivity = { setStateField(it, "clipModelMissing", false) },
             handlerFile = MORE_TAB,
-            note = "bez potvrdenia; na mobilných dátach bez modelu sa CLIP vynechá (IS:244-250); " +
-                "bývalý riadok stavu na Domove 1 : 1"),
+            note = "E1a krok 3 (A5, A11): najprv jeden dialóg IndexStartFlow druhu „všetko“; Robolectric = mobilné " +
+                "dáta bez modelu → „Stiahnuť a spustiť“; bývalý riadok stavu na Domove"),
         Row("r. 33b", Screen.MAIN, "Viac → Spracovanie knižnice pri „spracované, chýba model“",
             Trigger.Click("more_processing"),
-            listOf(Effect.Indexing(IndexingService.TASK_CLIP)),
+            listOf(Effect.Dialog(START_DIALOG), Effect.Indexing(IndexingService.TASK_CLIP, allowMetered = true)),
             confirm = true,
             prepareActivity = { setStateField(it, "clipModelMissing", true) },
             handlerFile = MORE_TAB,
-            note = "SearchScreen.downloadClip: stiahne model a spracuje fotky; na mobilných dátach sa najprv pýta"),
+            note = "IndexStartFlow druhu „chýba len model“ (TASK_CLIP) – ako riadok v Nastaveniach (S1a)"),
         Row("r. 25", Screen.MAIN, "Viac → Podobné a duplikáty bez indexu podobných", Trigger.Click("more_similar"),
-            listOf(Effect.Indexing(IndexingService.TASK_PHASH)),
+            listOf(Effect.Dialog(START_DIALOG), Effect.Indexing(IndexingService.TASK_PHASH)),
+            confirm = true,
             prepare = { prefs(it).edit().putString(START_TAB, "more").commit() },
             handlerFile = MORE_TAB,
-            note = "počty (HomeStats) sa rátajú až pri ukázaní karty Viac (štart na Viac); " +
-                "s indexom → NavigationMap r. 25"),
+            note = "počty (HomeStats) sa rátajú až pri ukázaní karty Viac (štart na Viac); bez indexu jeden dialóg " +
+                "IndexStartFlow pre TASK_PHASH; s indexom → NavigationMap r. 25"),
+        Row("A34", Screen.MAIN, "Viac → podržanie Spracovania knižnice = rozpis podľa úloh",
+            Trigger.LongClick("more_processing"),
+            listOf(Effect.Dialog("index_detail_title"), Effect.NoIndexing),
+            handlerFile = MORE_TAB,
+            note = "ako podržanie riadku v Nastaveniach (S1b); ťuk počas behu → MoreTabSmokeTest"),
+        Row("A34", Screen.MAIN, "Viac → Rozpis podľa úloh", Trigger.Click("more_processing_detail"),
+            listOf(Effect.Dialog("index_detail_title"), Effect.NoIndexing),
+            handlerFile = MORE_TAB,
+            note = "spoločný IndexDetailDialog (E2a); „Spracovať všetko“ v ňom → IndexStartFlow"),
+        Row("A18", Screen.MAIN, "Viac → Zastaviť spracovanie (počas behu)", Trigger.Click("more_processing_stop"),
+            listOf(Effect.Dialog("e1a_more_processing_stop_confirm"), Effect.Indexing(IndexingService.TASK_STOP)),
+            confirm = true,
+            prepareActivity = { IndexingService.liveProgress = RUNNING_PROGRESS },
+            handlerFile = MORE_TAB,
+            note = "riadok je vidno len počas behu (IndexStartFlow.isProcessingRunning); po potvrdení " +
+                "IndexingService.start(ctx, TASK_STOP)"),
+        Row("A40", Screen.MAIN, "Viac → Skontrolovať aktualizácie", Trigger.Inspect("more_updates"),
+            listOf(Effect.Clickable(true)),
+            expectedInCopy = listOf(Effect.Clickable(false)),
+            prepare = { prefs(it).edit().putString(START_TAB, "more").commit() },
+            handlerFile = MORE_TAB,
+            note = "ostrá appka: odkaz na riadok v Nastaveniach; skúšobná kópia: verzia, nedá sa ťuknúť (ako S25)"),
         Row("r. 54", Screen.MAIN, "Uvítanie → Spustiť spracovanie", Trigger.FirstStart,
             listOf(Effect.Dialog("intro_message"), Effect.Indexing(IndexingService.TASK_ALL, allowMetered = false)),
             expectedInCopy = listOf(Effect.Dialog("skuska_notice_message"), Effect.NoIndexing),
@@ -221,7 +248,7 @@ object FunctionMap {
             note = "len ostrá appka; skúšobná kópia ukáže namiesto uvítania upozornenie a nič nespustí"),
         Row("–", Screen.MAIN, "Zastaviť spracovanie",
             Trigger.Static(
-                why = "na hlavnej obrazovke dnes nie je – len akcia „Zastaviť“ v notifikácii spracovania",
+                why = "stráž akcie „Zastaviť“ v notifikácii spracovania (notifikácia sa v Robolectricu neťuká)",
                 file = "services/IndexingService.kt",
                 needles = listOf(
                     ".addAction(0, getString(R.string.nt_stop), stopIntent())",
@@ -230,7 +257,7 @@ object FunctionMap {
                 ),
             ),
             emptyList(),
-            note = "IS:837, 850-855; vo Viac pribudne cez IndexingService.start(ctx, TASK_STOP) (A18)"),
+            note = "IS:837, 850-855; na hlavnej obrazovke od E1a kroku 3 riadok Viac → Zastaviť spracovanie (A18)"),
         Row("r. 62", Screen.MAIN, "Automatické spracovanie pri štarte (startAutoOnce)",
             Trigger.Static(
                 why = "musí ostať v MainActivity.onCreate, nie v karte (beží aj pri výbere pre inú appku)",

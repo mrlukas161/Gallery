@@ -27,7 +27,10 @@ import org.fossify.gallery.sphere.SphereCaptureActivity
  */
 object Destinations {
 
-    /** Nastavenia: názov riadku, ktorý sa má po otvorení zvýrazniť. Zatiaľ ho nikto neposiela ani nečíta. */
+    /**
+     * Nastavenia: meno id riadku (`activity_settings.xml`, napr. `settings_export_holder`), na ktorý sa Nastavenia
+     * po otvorení posunú a ktorý krátko zvýraznia. Posiela ho karta Viac ([App.settingsAt]), číta `SettingsActivity`.
+     */
     const val EXTRA_FOCUS_ROW = "settings_focus_row"
 
     fun people(context: Context): Intent = Intent(context, PeopleActivity::class.java)
@@ -73,6 +76,9 @@ object Destinations {
     object App {
         /** Nastavenia sa otvárajú cez kontext appky (ako doteraz `launchSettings`). */
         fun settings(context: Context): Intent = Intent(context.applicationContext, SettingsActivity::class.java)
+
+        /** Nastavenia posunuté na riadok [row] (meno id riadku, [EXTRA_FOCUS_ROW]). */
+        fun settingsAt(context: Context, row: String): Intent = settings(context).putExtra(EXTRA_FOCUS_ROW, row)
 
         /** Čo je nové (história zmien appky). */
         fun changelog(context: Context): Intent = Intent(context, ChangelogActivity::class.java)

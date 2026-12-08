@@ -35,6 +35,28 @@ class DeletePatternTest {
         SourceTree.failIfAny("Cesta mazania číta preskočenie potvrdenia alebo Koša", violations)
     }
 
+    // E1a krok 3: dočasné prepínače tempSkip* sa čítajú a nulujú len v Config (vracajú vždy false, OD-12)
+    @Test
+    fun docasnePreskocenieLenVConfigu() {
+        val allowed = setOf("Config.kt", "Constants.kt")
+        val pattern = Regex("""\btempSkip(?:DeleteConfirmation|RecycleBin)\b""")
+        val files = SourceTree.kotlinFiles.filter {
+            !(it.name in allowed && it.parentFile.name == "helpers")
+        }
+        val violations = hits(files, pattern) { "$it (len helpers/Config.kt a helpers/Constants.kt)" }
+        SourceTree.failIfAny("tempSkip* mimo Config/Constants", violations)
+    }
+
+    // E1a krok 3: Kôš/natrvalo pri mazaní priečinkov z mriežky rozhoduje DeletePolicy.folderAction (tá istá
+    // funkcia ako veta potvrdenia), nie vlastná podmienka nad useRecycleBin
+    @Test
+    fun mazaniePriecinkovRozhodujeFolderAction() {
+        val body = MapSources.functionBody(file(MAIN_ACTIVITY).readText(), "deleteFolders")
+        assertTrue("deleteFolders nie je v MainActivity", body.isNotEmpty())
+        assertTrue("deleteFolders sa nepýta DeletePolicy.folderAction", "DeletePolicy.folderAction(" in body)
+        assertFalse("deleteFolders má vlastnú podmienku Koša", "config.useRecycleBin &&" in body)
+    }
+
     // N1: vysypanie Koša a zrušenie Obľúbených pri mazaní priečinkov len vo vetve svojej akcie, nikdy pri presune
     @Test
     fun vysypanieKosaLenVoVetveEmptyBin() {
@@ -87,9 +109,11 @@ class DeletePatternTest {
         const val BRANCH_LOOKBACK = 4
         const val DIRECTORY_ADAPTER = "org/fossify/gallery/adapters/DirectoryAdapter.kt"
         const val SEARCH = "org/fossify/gallery/activities/SearchActivity.kt"
+        const val MAIN_ACTIVITY = "org/fossify/gallery/activities/MainActivity.kt"
 
-        // MainActivity (mazanie priečinkov) pridá E1a v kroku 3
+        // MainActivity = mazanie priečinkov z mriežky (deleteFolders, od E1a kroku 3)
         val DELETE_PATHS = listOf(
+            MAIN_ACTIVITY,
             "org/fossify/gallery/adapters/MediaAdapter.kt",
             "org/fossify/gallery/activities/ViewPagerActivity.kt",
             "org/fossify/gallery/adapters/PhotoPathsAdapter.kt",

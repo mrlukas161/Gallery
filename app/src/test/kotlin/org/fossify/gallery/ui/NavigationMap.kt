@@ -8,6 +8,7 @@ import org.fossify.gallery.activities.CompareListActivity
 import org.fossify.gallery.activities.main.MainTab
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.helpers.DIRECTORY
+import org.fossify.gallery.helpers.Destinations
 import org.fossify.gallery.helpers.GET_ANY_INTENT
 import org.fossify.gallery.helpers.GET_IMAGE_INTENT
 import org.fossify.gallery.helpers.GET_VIDEO_INTENT
@@ -189,9 +190,6 @@ object NavigationMap {
         Row("r. 18", Place.TOOLBAR, "⋮ O aplikácii – núdzový režim", Trigger.Menu("about"),
             Target(activity = "org.fossify.commons.activities.AboutActivity"),
             note = "v ⋮ len v núdzovom režime (A35), inak riadok vo Viac"),
-        Row("r. 19", Place.TOOLBAR, "Ďalšie aplikácie Fossify", Trigger.Menu("more_apps_from_us"),
-            Target(action = Intent.ACTION_VIEW),
-            note = "vo variante foss skrytá (hide_google_relations), obsluha ostáva"),
     )
 
     private val photos = listOf(
@@ -300,7 +298,34 @@ object NavigationMap {
             Target(activity = "org.fossify.commons.activities.AboutActivity")),
         Row("A40", Place.MORE, "Čo je nové", Trigger.Click("more_whats_new", Screen.MORE_TAB),
             screen("ChangelogActivity"), note = "nový riadok (ako Čo je nové v Nastaveniach)"),
-    )
+        Row("r. 19", Place.MORE, "Ďalšie aplikácie Fossify", Trigger.Click("more_fossify_apps", Screen.MORE_TAB),
+            Target(action = Intent.ACTION_VIEW),
+            note = "riadok vo Viac len pri !hide_google_relations (A17; vo variante foss skrytý, obsluha ostáva); " +
+                "z ⋮ odstránená"),
+        Row("A40", Place.MORE, "Fotoaparát pre PC", Trigger.Click("more_pc_camera", Screen.MORE_TAB),
+            Target(activity = "$APP.pccamera.PcCameraActivity", onlyListedExtras = true),
+            note = "riadok len s kamerou (ako v Nastaveniach)"),
+        Row("A40", Place.MORE, "Prepojený telefón", Trigger.Click("more_pairing", Screen.MORE_TAB),
+            Target(activity = "$APP.family.PairingActivity", onlyListedExtras = true)),
+        Row("A40", Place.MORE, "Pomoc s batériou", Trigger.Click("more_battery", Screen.MORE_TAB),
+            Target(action = android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS),
+            note = "riadok len pri obmedzenom behu appky; náhradne zoznam optimalizácie batérie (BatterySettings.kt)"),
+    ) + settingsLinks()
+
+    // A40, D11: riadky, ktoré v 0.69.0 len otvoria Nastavenia posunuté na svoj riadok (Destinations.EXTRA_FOCUS_ROW);
+    // Skontrolovať aktualizácie sa v skúšobnej kópii ťuknúť nedá – stráži FunctionMap (Inspect) a MoreTabSmokeTest
+    private fun settingsLinks(): List<Row> = listOf(
+        "more_pc_server" to "settings_pc_server_holder",
+        "more_people_backup" to "settings_people_backup_holder",
+        "more_people_restore" to "settings_people_restore_holder",
+        "more_auto_backup" to "settings_auto_backup_holder",
+        "more_auto_restore" to "settings_auto_restore_holder",
+        "more_picasa_import" to "settings_picasa_import_holder",
+        "more_export_settings" to "settings_export_holder",
+    ).map { (id, row) ->
+        Row("A40", Place.MORE, "Odkaz do Nastavení: $row", Trigger.Click(id, Screen.MORE_TAB),
+            screen("SettingsActivity", Destinations.EXTRA_FOCUS_ROW to row))
+    }
 
     private val external = listOf(
         Row("X23", Place.MEDIA, "⋮ Zobraziť priečinky (návrat zo „Zobraziť všetko“)", Trigger.MediaMenu("folder_view"),

@@ -30,9 +30,6 @@ object MainMenuRules {
         /** Odobrať predvolený priečinok */
         DEFAULT_FOLDER,
 
-        /** Ďalšie aplikácie Fossify */
-        MORE_APPS,
-
         /** Sféra, Nastavenia, O aplikácii – v ⋮ len v núdzovom režime (A35), inak majú riadok vo Viac */
         APP,
     }
@@ -44,15 +41,16 @@ object MainMenuRules {
         val temporarilyShowExcluded: Boolean,
         val gridView: Boolean,
         val hasDefaultFolder: Boolean,
-        val moreApps: Boolean,
     )
 
-    private val PHOTOS = setOf(Group.CAMERA, Group.SHOW_ALL, Group.TEMP_HIDDEN, Group.MORE_APPS)
+    private val PHOTOS = setOf(Group.CAMERA, Group.SHOW_ALL, Group.TEMP_HIDDEN)
     private val FOLDERS = setOf(
         Group.CAMERA, Group.SHOW_ALL, Group.FOLDER_TOOLS, Group.TEMP_HIDDEN, Group.TEMP_EXCLUDED,
-        Group.DEFAULT_FOLDER, Group.MORE_APPS,
+        Group.DEFAULT_FOLDER,
     )
-    private val OTHER = setOf(Group.MORE_APPS)
+
+    // Hľadať a Viac nemajú v ⋮ nič (Ďalšie aplikácie Fossify sú od E1a kroku 3 riadok vo Viac, A17)
+    private val OTHER = emptySet<Group>()
 
     // výber pre inú appku má vlastné menu (menu_main_intent.xml) len so skrytými a vylúčenými
     private val PICK = setOf(Group.TEMP_HIDDEN, Group.TEMP_EXCLUDED)
@@ -81,7 +79,6 @@ object MainMenuRules {
         listOf(R.id.sort, R.id.filter, R.id.change_view_type, R.id.create_new_folder).forEach { set(menu, it, tools) }
         set(menu, R.id.column_count, tools && conditions.gridView)
         set(menu, R.id.set_as_default_folder, Group.DEFAULT_FOLDER in groups && conditions.hasDefaultFolder)
-        set(menu, R.id.more_apps_from_us, Group.MORE_APPS in groups && conditions.moreApps)
     }
 
     private fun applyVisibilityItems(menu: Menu, groups: Set<Group>, conditions: Conditions) {

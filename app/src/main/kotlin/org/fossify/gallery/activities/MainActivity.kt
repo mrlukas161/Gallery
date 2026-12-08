@@ -75,7 +75,6 @@ import org.fossify.commons.extensions.isPathOnOTG
 import org.fossify.commons.extensions.isRawFast
 import org.fossify.commons.extensions.isSvg
 import org.fossify.commons.extensions.isVideoFast
-import org.fossify.commons.extensions.launchMoreAppsFromUsIntent
 import org.fossify.commons.extensions.recycleBinPath
 import org.fossify.commons.extensions.sdCardPath
 import org.fossify.commons.extensions.setupDialogStuff
@@ -142,6 +141,7 @@ import org.fossify.gallery.extensions.tryDeleteFileDirItem
 import org.fossify.gallery.extensions.updateDBDirectory
 import org.fossify.gallery.extensions.updateWidgets
 import org.fossify.gallery.helpers.DIRECTORY
+import org.fossify.gallery.helpers.DeletePolicy
 import org.fossify.gallery.helpers.Destinations
 import org.fossify.gallery.helpers.GET_ANY_INTENT
 import org.fossify.gallery.helpers.GET_IMAGE_INTENT
@@ -151,6 +151,7 @@ import org.fossify.gallery.helpers.GROUP_BY_DATE_TAKEN_MONTHLY
 import org.fossify.gallery.helpers.GROUP_BY_LAST_MODIFIED_DAILY
 import org.fossify.gallery.helpers.GROUP_BY_LAST_MODIFIED_MONTHLY
 import org.fossify.gallery.helpers.GROUP_DESCENDING
+import org.fossify.gallery.helpers.IndexStartFlow
 import org.fossify.gallery.helpers.LOCATION_INTERNAL
 import org.fossify.gallery.helpers.MAX_COLUMN_COUNT
 import org.fossify.gallery.helpers.MONTH_MILLISECONDS
@@ -245,6 +246,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     private val mCollections by lazy { CollectionsRow(this, binding) { itemClicked(it) } }
     private var mPages: Map<MainTab, MainTabPage> = emptyMap()
     private var mShownTab: MainTab? = null
+
+    // posledný stav „spracovanie beží" z ticku – karta Viac sa obnoví aj raz po skončení behu
+    private var mTickRunning = false
     private val mShownTabs = HashSet<MainTab>()
 
     // ticker živého stavu spracovania (bodka na „Viac", riadok vo Viac; beží len keď je aktivita resumed)
@@ -272,8 +276,6 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         if (savedInstanceState == null) {
             config.temporarilyShowHidden = false
             config.temporarilyShowExcluded = false
-            config.tempSkipDeleteConfirmation = false
-            config.tempSkipRecycleBin = false
             removeTempFolder()
             checkRecycleBinItems()
             startNewPhotoFetcher()
@@ -822,14 +824,18 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     }
 
     private fun onHomeStatusTick() {
-        val running = org.fossify.gallery.services.IndexingService.liveProgress.isNotEmpty()
+        // A34: jedna spoločná funkcia „spracovanie beží" pre bodku na Viac aj pre riadky karty
+        val running = IndexStartFlow.isProcessingRunning()
         if (running) {
             binding.mainBottomNav.getOrCreateBadge(R.id.nav_more).isVisible = true
         } else {
             binding.mainBottomNav.getBadge(R.id.nav_more)?.isVisible = false
         }
 
-        if (running && mShownTab == MainTab.MORE) {
+        // aj raz po skončení behu: stav dopíše „Hotovo" a riadok „Zastaviť spracovanie" sa skryje
+        val changed = running != mTickRunning
+        mTickRunning = running
+        if ((running || changed) && mShownTab == MainTab.MORE) {
             (mPages[MainTab.MORE] as? MoreTab)?.refreshStatus()
         }
     }
@@ -848,12 +854,10 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     override fun onStop() {
         super.onStop()
 
-        if (config.temporarilyShowHidden || config.tempSkipDeleteConfirmation || config.temporarilyShowExcluded) {
+        if (config.temporarilyShowHidden || config.temporarilyShowExcluded) {
             mTempShowHiddenHandler.postDelayed({
                 config.temporarilyShowHidden = false
                 config.temporarilyShowExcluded = false
-                config.tempSkipDeleteConfirmation = false
-                config.tempSkipRecycleBin = false
                 // dočasne zobrazené skryté skončili — Fotky a Spomienka sa pri návrate prepočítajú
                 mState.visibilityChanged()
             }, SHOW_TEMP_HIDDEN_DURATION)
@@ -867,8 +871,6 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         if (!isChangingConfigurations) {
             config.temporarilyShowHidden = false
             config.temporarilyShowExcluded = false
-            config.tempSkipDeleteConfirmation = false
-            config.tempSkipRecycleBin = false
             mTempShowHiddenHandler.removeCallbacksAndMessages(null)
             removeTempFolder()
             unregisterFileUpdateListener()
@@ -982,7 +984,6 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         temporarilyShowExcluded = config.temporarilyShowExcluded,
         gridView = config.viewTypeFolders == VIEW_TYPE_GRID,
         hasDefaultFolder = config.defaultFolder.isNotEmpty(),
-        moreApps = !resources.getBoolean(org.fossify.commons.R.bool.hide_google_relations),
     )
 
     private fun setupOptionsMenu() {
@@ -1034,7 +1035,6 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 R.id.create_new_folder -> createNewFolder()
                 R.id.column_count -> changeColumnCount()
                 R.id.set_as_default_folder -> setAsDefaultFolder()
-                R.id.more_apps_from_us -> launchMoreAppsFromUsIntent()
                 R.id.settings -> launchSettings()
                 R.id.about -> launchAbout()
                 else -> return@setOnMenuItemClickListener false
@@ -1271,23 +1271,27 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             .map { FileDirItem(it.absolutePath, it.name, true) }
             .toMutableList() as ArrayList<FileDirItem>
 
+        // Kôš/natrvalo rozhoduje DeletePolicy – tá istá funkcia ako veta potvrdenia v DirectoryAdapter
+        val action = DeletePolicy.folderAction(fileDirItems.size, config.useRecycleBin)
+        val toBin = action == DeletePolicy.Action.TO_BIN
         when {
-            fileDirItems.isEmpty() -> return
+            action == DeletePolicy.Action.NOTHING -> return
             fileDirItems.size == 1 -> {
                 try {
-                    toast(
-                        String.format(
-                            getString(org.fossify.commons.R.string.deleting_folder),
-                            fileDirItems.first().name
-                        )
-                    )
+                    // pri Koši veta o presune do Koša, pri natrvalo „Odstraňuje sa priečinok…"
+                    val text = if (toBin) {
+                        R.string.e1a_deleting_folder_to_bin
+                    } else {
+                        org.fossify.commons.R.string.deleting_folder
+                    }
+                    toast(String.format(getString(text), fileDirItems.first().name))
                 } catch (e: Exception) {
                     showErrorToast(e)
                 }
             }
 
             else -> {
-                val baseString = if (config.useRecycleBin && !config.tempSkipRecycleBin) {
+                val baseString = if (toBin) {
                     org.fossify.commons.R.plurals.moving_items_into_bin
                 } else {
                     org.fossify.commons.R.plurals.delete_items
@@ -1317,7 +1321,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             }?.mapTo(itemsToDelete) { it.toFileDirItem(applicationContext) }
         }
 
-        if (config.useRecycleBin && !config.tempSkipRecycleBin) {
+        if (toBin) {
             val pathsToDelete = ArrayList<String>()
             itemsToDelete.mapTo(pathsToDelete) { it.path }
 

@@ -62,6 +62,8 @@ class FunctionMapTest {
             }
             println("DYM funkcia ${row.audit} ${row.screen.title} – ${row.label}: ${problem ?: "OK"}")
             if (problem != null) failures += "${row.audit} ${row.label}: $problem"
+            // riadok „Zastaviť spracovanie“ si nastaví beh spracovania – ďalšie riadky bežia mimo behu
+            IndexingService.liveProgress = ""
         }
         if (failures.isNotEmpty()) fail("FunctionMap (${failures.size}):\n" + failures.joinToString("\n"))
     }
