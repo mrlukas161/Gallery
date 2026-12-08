@@ -6,6 +6,7 @@ export const meta = {
     { title: 'Kontrola', detail: 'nezávislý recenzent číta diff vetvy', model: 'claude-opus-5-5' },
     { title: 'Dopracovanie', detail: 'oprava nálezov recenzenta a záverečné overenie' },
     { title: 'Kontrola dopracovania', detail: 'druhý nezávislý recenzent číta len opravy', model: 'claude-opus-5-5' },
+    { title: 'Druhé kolo', detail: 'oprava nálezov druhej kontroly a jej overenie' },
   ],
 }
 
@@ -66,6 +67,31 @@ const REVIEW = {
 const short = (o, n) => JSON.stringify(o || {}).slice(0, n)
 const files = A.steps.map(s => Z + '/' + s.file).join(', ')
 
+// Poistka: agent, ktorý vráti výsledok skôr, než dobehne overenie (napr. skončí správou „čakám na oznámenie"),
+// nechá zmeny necommitnuté. Vtedy jeho prácu dokončí ďalší agent; bez pushnutého commitu sa nepokračuje.
+const NOWAIT = `DÔLEŽITÉ o čakaní: dlhé príkazy (gw.sh) spusti v nástroji Bash s run_in_background: true a potom čakaj BLOKUJÚCO jedným príkazom Bash – \`until grep -q 'gw.sh: exit=' <súbor výstupu>; do sleep 15; done; tail -30 <súbor výstupu>\` (ak príkaz vyprší, zopakuj ho). NEPOUŽÍVAJ nástroj Monitor a NIKDY nenapíš správu bez volania nástroja, kým nie je všetko overené, commitnuté a pushnuté: správa bez nástroja ukončí tvoju prácu a zmeny ostanú necommitnuté.`
+const unfinished = r => !r || r.pushed !== true || !r.commit
+const finish = async (what, reported, verify, label, phaseName) => {
+  let r = reported
+  for (let n = 1; n <= 2 && unfinished(r); n++) {
+    log(`Línia ${A.key}: ${what} – výsledok bez pushnutého commitu, púšťam dokončenie (${n}/2).`)
+    const d = await agent(
+      `Si skúsený Android/Kotlin programátor. Na línii „${A.key}" (vetva ${A.branch}, pracovná kópia ${WT}, základ ${BASE}, verzia ${VER}) pracoval tvoj predchodca na tomto: ${what}. SKONČIL PREDČASNE – vrátil výsledok skôr, než dobehlo overenie; jeho zmeny môžu byť v pracovnej kópii necommitnuté a overenie mohlo zlyhať. Dokonči jeho prácu.
+1. Prečítaj CELÉ ${RULES} a zadania línie: ${files}.
+2. Zisti stav: \`git -C ${WT} status --short\`, \`git -C ${WT} diff\`, \`git -C ${WT} log --oneline ${BASE}..HEAD\`, a najnovšie logy \`ls -t ${SP}/tools/logs/${A.key}-*.log | head -3\` (čo zlyhalo a prečo).
+3. Prečítaj, čo predchodca ohlásil (JSON nižšie), a OVER v kóde, že je to naozaj spravené; čo chýba alebo je rozbité, dorob – len v rozsahu zadania a nálezov, nič navyše.
+4. Overenie: ${verify} – cez gw.sh, všetko musí skončiť exit=0. Čo zlyhá, oprav v kóde (nie v detekt-baseline.xml ani lint-baseline.xml) a spusti znova. \`git status --short app/schemas\` musí byť prázdny.
+5. Commitni (správa po slovensky, čo sa zmenilo a prečo), pushni vetvu ${A.branch} a over \`git ls-remote origin ${A.branch}\`. Vráť štruktúrovaný výsledok: commit = plné SHA po pushi, pushed = true len ak vzdialená vetva ukazuje na tvoj commit; v done uveď aj to, čo spravil predchodca a ty si overil; do verification počty testov.
+${NOWAIT}${CTX}
+Čo ohlásil predchodca:
+${short(r, 9000)}`,
+      { label: `${label}:dokoncenie${n}`, phase: phaseName, schema: RESULT, model: A.fixModel || 'claude-opus-5-5', effort: 'high' }
+    )
+    if (d) r = { ...(r || {}), ...d, done: [...((r && r.done) || []), ...(d.done || [])], finished_by_successor: n }
+  }
+  return r
+}
+
 phase('Implementácia')
 const steps = []
 for (let i = 0; i < A.steps.length; i++) {
@@ -74,7 +100,7 @@ for (let i = 0; i < A.steps.length; i++) {
     ? `\n\nVýsledok predchádzajúceho kroku tejto línie (nadväzuješ naň, vetva aj pracovná kópia už existujú):\n${short(steps[steps.length - 1], 7000)}`
     : ''
   const last = i === A.steps.length - 1
-  const r = await agent(
+  let r = await agent(
     `Si skúsený Android/Kotlin programátor v tíme, ktorý pracuje na verzii ${VER} appky „Galéria+". Vedúci vývoja ti zadal krok ${i + 1} z ${A.steps.length} línie „${A.key}" (vetva ${A.branch}, pracovná kópia ${WT}, základ ${BASE}).
 1. Prečítaj CELÉ ${RULES} – záväzné pravidlá projektu, gitu a overovania.
 2. Prečítaj CELÉ zadanie kroku ${Z}/${s.file} a podklady, na ktoré odkazuje.
@@ -87,6 +113,15 @@ for (let i = 0; i < A.steps.length; i++) {
   if (!r) {
     log(`Línia ${A.key}: krok ${i + 1} (${s.file}) skončil bez výsledku – línia sa zastavuje, treba ju obnoviť.`)
     return { key: A.key, branch: A.branch, steps, review: null, fix: null, stopped_at: s.file }
+  }
+  if (unfinished(r)) {
+    r = await finish(`krok ${i + 1} z ${A.steps.length} (zadanie ${Z}/${s.file})`, r,
+      last ? 'celé ' + GATE : 'kompilácia :app:compileFossDebugKotlin a cielené testy, ktoré zadanie kroku žiada',
+      `${A.key}:krok${i + 1}`, 'Implementácia')
+    if (unfinished(r)) {
+      log(`Línia ${A.key}: krok ${i + 1} (${s.file}) sa nepodarilo dokončiť ani po dvoch pokusoch – línia sa zastavuje.`)
+      return { key: A.key, branch: A.branch, steps: [...steps, r], review: null, fix: null, stopped_at: s.file }
+    }
   }
   steps.push(r)
   log(`Línia ${A.key}: krok ${i + 1}/${A.steps.length} hotový – ${String(r.summary).slice(0, 300)}`)
@@ -125,25 +160,60 @@ ${short(steps.map(s => ({ summary: s.summary, changelog: s.changelog, not_done: 
   log(`Línia ${A.key}: recenzent nenašiel nálezy (${review ? review.verdict : 'bez výsledku kontroly'}).`)
 }
 
-// Opravy z dopracovania číta druhý nezávislý recenzent (inak by išli do zlúčenia nepreverené).
-let recheck = null
+// Dopracovanie, ktoré skončilo bez pushnutého commitu, dokončí ďalší agent (inak by opravy ostali necommitnuté
+// a druhá kontrola by sa potichu preskočila).
 const lastStep = steps[steps.length - 1]
-if (fix && fix.commit && lastStep && lastStep.commit && fix.commit !== lastStep.commit) {
-  phase('Kontrola dopracovania')
-  recheck = await agent(
-    `Si nezávislý recenzent kódu Android appky „Galéria+" (Kotlin). Línia „${A.key}" (vetva ${A.branch}, pracovná kópia ${WT}) po prvej kontrole opravovala nálezy. Tvoja úloha je preveriť LEN tieto opravy, skôr než sa vetva zlúči do vydania ${VER}. Appka sa nedá vyskúšať na telefóne a používateľ v nej má nenahraditeľné dáta.
+if (need && unfinished(fix)) {
+  fix = await finish('dopracovanie nálezov prvej nezávislej kontroly (nálezy: ' + short((review.findings || []).map(f => f.severity + ' ' + f.title), 1500) + ')',
+    fix, 'celé ' + GATE, `${A.key}:dopracovanie`, 'Dopracovanie')
+}
+
+const recheckPrompt = (from, prevReview, fx) => `Si nezávislý recenzent kódu Android appky „Galéria+" (Kotlin). Línia „${A.key}" (vetva ${A.branch}, pracovná kópia ${WT}) po prvej kontrole opravovala nálezy. Tvoja úloha je preveriť LEN tieto opravy, skôr než sa vetva zlúči do vydania ${VER}. Appka sa nedá vyskúšať na telefóne a používateľ v nej má nenahraditeľné dáta.
 1. Prečítaj ${RULES} (pravidlá) a zadania línie: ${files}.
-2. Prejdi diff opráv: \`git -C ${WT} diff ${lastStep.commit}..HEAD\` (a \`git -C ${WT} log --oneline ${lastStep.commit}..HEAD\`). Ku každej zmenenej funkcii si prečítaj okolie a volajúcich.
+2. Prejdi diff opráv: \`git -C ${WT} diff ${from}..HEAD\` (a \`git -C ${WT} log --oneline ${from}..HEAD\`). Ku každej zmenenej funkcii si prečítaj okolie a volajúcich.
 3. Over: (a) každý nález prvej kontroly (JSON nižšie) je naozaj opravený, nie len zamaskovaný, a oprava má test, ktorý by bez nej zlyhal; (b) opravy nezaviedli novú chybu ani regresiu (súbeh, životný cyklus, otočenie, null, vstupy z iných appiek); (c) železné pravidlá: \`git -C ${WT} status --short app/schemas\` prázdny, žiadna zmena gradle.properties / changelog.html / detekt-baseline.xml / lint-baseline.xml / .github, žiadny zoznam ani počet bez filtra viditeľnosti; (d) nálezy, ktoré programátor odmietol ako neplatné (not_done), sú odmietnuté právom.
 4. Každý nález musí mať súbor:riadok, konkrétny scenár a návrh opravy. Nehlás štýl ani vkus, nehlás to, čo si neoveril v kóde. Kód NEMEŇ a nič necommituj; cielené testy smieš spustiť cez ${SP}/tools/gw.sh ${WT} … (na pozadí, čakaj).${CTX}
 Nálezy prvej kontroly:
-${short(review, 12000)}
+${short(prevReview, 12000)}
 Čo o opravách ohlásil programátor (neber to ako dôkaz):
-${short({ done: fix.done, not_done: fix.not_done, verification: fix.verification, not_verified: fix.not_verified, summary: fix.summary }, 8000)}
-Vráť verdikt: „ok" (dá sa zlúčiť), „opraviť" (ešte treba opravu) alebo „nezlúčiť".`,
-    { label: `${A.key}:kontrola2`, phase: 'Kontrola dopracovania', schema: REVIEW, model: 'claude-opus-5-5', effort: 'high' }
-  )
+${short({ done: fx.done, not_done: fx.not_done, verification: fx.verification, not_verified: fx.not_verified, summary: fx.summary }, 8000)}
+Vráť verdikt: „ok" (dá sa zlúčiť), „opraviť" (ešte treba opravu) alebo „nezlúčiť".`
+const fixPrompt = (findingsReview, round) => `Si skúsený Android/Kotlin programátor. Línia „${A.key}" (vetva ${A.branch}, pracovná kópia ${WT}, základ ${BASE}) prešla ${round} a recenzent našiel nálezy. Dopracuj ich.
+1. Prečítaj ${RULES} a zadania línie: ${files}.
+2. Nálezy recenzenta (JSON nižšie): každý si najprv OVER v kóde. Platné P1 a P2 oprav všetky; P3 oprav, ak je oprava malá a bezpečná. Ak nález neplatí, neopravuj ho a napíš dôkaz do not_done.
+3. Ku každej oprave logiky test. Potom záverečné overenie: celé ${GATE} cez gw.sh – všetko exit=0; \`git status --short app/schemas\` prázdny.
+4. Commitni, pushni ${A.branch} a vráť štruktúrovaný výsledok (commit = plné SHA po pushi; v changelog daj vety pre používateľa za CELÚ líniu).
+${NOWAIT}${CTX}
+Nálezy recenzenta:
+${short(findingsReview, 14000)}`
+
+// Opravy z dopracovania číta druhý nezávislý recenzent (inak by išli do zlúčenia nepreverené).
+let recheck = null, fix2 = null, recheck2 = null
+if (fix && fix.commit && lastStep && lastStep.commit && fix.commit !== lastStep.commit) {
+  phase('Kontrola dopracovania')
+  recheck = await agent(recheckPrompt(lastStep.commit, review, fix),
+    { label: `${A.key}:kontrola2`, phase: 'Kontrola dopracovania', schema: REVIEW, model: 'claude-opus-5-5', effort: 'high' })
   log(`Línia ${A.key}: kontrola dopracovania – ${recheck ? recheck.verdict + ', nálezov ' + (recheck.findings || []).length : 'bez výsledku'}.`)
+  // Druhé kolo: nálezy druhej kontroly sa opravia a opravu prečíta ešte jeden recenzent. Ďalšie kolá už rozhoduje vedúci.
+  if (recheck && recheck.findings && recheck.findings.length > 0) {
+    phase('Druhé kolo')
+    fix2 = await agent(fixPrompt(recheck, 'druhou nezávislou kontrolou (kontrola opráv)'),
+      { label: `${A.key}:dopracovanie2`, phase: 'Druhé kolo', schema: RESULT, model: A.fixModel || 'claude-opus-5-5', effort: 'high' })
+    if (unfinished(fix2)) {
+      fix2 = await finish('druhé dopracovanie (nálezy kontroly opráv: ' + short(recheck.findings.map(f => f.severity + ' ' + f.title), 1500) + ')',
+        fix2, 'celé ' + GATE, `${A.key}:dopracovanie2`, 'Druhé kolo')
+    }
+    if (fix2 && fix2.commit && fix2.commit !== fix.commit) {
+      recheck2 = await agent(recheckPrompt(fix.commit, recheck, fix2),
+        { label: `${A.key}:kontrola3`, phase: 'Druhé kolo', schema: REVIEW, model: 'claude-opus-5-5', effort: 'high' })
+      log(`Línia ${A.key}: kontrola druhého kola – ${recheck2 ? recheck2.verdict + ', nálezov ' + (recheck2.findings || []).length : 'bez výsledku'}.`)
+    }
+  }
+} else if (need) {
+  log(`Línia ${A.key}: POZOR – kontrola našla nálezy, ale dopracovanie neprinieslo nový commit (${fix ? 'commit ' + fix.commit + ', pushed ' + fix.pushed : 'bez výsledku'}). Druhá kontrola neprebehla.`)
 }
 
-return { key: A.key, branch: A.branch, steps, review, fix, recheck }
+const head = fix2 && fix2.commit ? fix2.commit : (fix && fix.commit ? fix.commit : (lastStep ? lastStep.commit : null))
+const open = recheck2 ? (recheck2.findings || []) : (recheck && !fix2 ? (recheck.findings || []) : [])
+return { key: A.key, branch: A.branch, head, steps, review, fix, recheck, fix2, recheck2, open_findings: open,
+  clean: !!head && open.length === 0 && (!need || (!!fix && fix.pushed === true)) && (!recheck || (recheck.findings || []).length === 0 || (!!recheck2 && (recheck2.findings || []).length === 0)) }

@@ -68,7 +68,11 @@ Lukáš sa sťažuje: „appka je nejednotná, veľa obrazoviek a preklikov". Ci
 - Linux kontajner, 4 jadrá, 15 GB RAM, bez emulátora a bez telefónu. Android SDK /opt/android-sdk.
 - Gradle VÝHRADNE cez `<scratchpad>/tools/gw.sh <pracovná kópia> <úlohy…>` (drží zámok – naraz stavia len jeden agent; beh môže
   čakať aj desiatky minút; vypíše chyby a posledný riadok `gw.sh: exit=<kód> log=<súbor>`). Spúšťaj ho v nástroji
-  Bash s `run_in_background: true` a počkaj na oznámenie. NIKDY nespúšťaj ten istý beh druhý raz, kým prvý čaká.
+  Bash s `run_in_background: true` a potom čakaj BLOKUJÚCO jedným príkazom Bash:
+  `until grep -q 'gw.sh: exit=' <súbor výstupu>; do sleep 15; done; tail -30 <súbor výstupu>` (ak príkaz vyprší,
+  zopakuj ho). NEPOUŽÍVAJ nástroj Monitor a NIKDY nenapíš správu bez volania nástroja, kým nie je všetko overené,
+  commitnuté a pushnuté – správa bez nástroja („čakám na výsledok") ukončí tvoju prácu a zmeny ostanú necommitnuté.
+  NIKDY nespúšťaj ten istý beh druhý raz, kým prvý čaká.
   Počas práce `:app:compileFossDebugKotlin` a cielené testy, spájaj úlohy do jedného volania.
   Na konci POSLEDNÉHO kroku línie RAZ: `:app:testFossDebugUnitTest :app:detekt :app:lintFossDebug`, potom
   `:app:testFossDebugUnitTest -Pui --tests 'org.fossify.gallery.ui.*'` (režim skúšobnej kópie) a potom

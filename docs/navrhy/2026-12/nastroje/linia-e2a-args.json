@@ -1,0 +1,30 @@
+{
+ "key": "e2a",
+ "branch": "ui069-e2a",
+ "wt": "<scratchpad>/wt69/e2a",
+ "zdir": "<scratchpad>/zadania69",
+ "rules": "<scratchpad>/zadania69/SPOLOCNE.md",
+ "base": "origin/rel-0.69",
+ "version": "0.69.0",
+ "lint": true,
+ "ui": true,
+ "extraVerify": ":app:testFossReleaseUnitTest -Pui -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false --tests 'org.fossify.gallery.ui.*' (režim ostrej appky; výsledky v app/build/test-results/testFossReleaseUnitTest/)",
+ "context": "Línia E0′ (MainTab, Destinations, NavigationMap, FunctionMap a ich testy) je už zlúčená v origin/rel-0.69 – stavaj na nej. Pracovnú kópiu si vytvor z origin/rel-0.69 (prvý krok), vetva ui069-e2a ešte neexistuje. SÚBEŽNE s tebou beží línia E1a (štyri karty dole) na vetve ui069-e1a vo vlastnej pracovnej kópii: prestavuje MainActivity, activity_main.xml, menu_main.xml a stránky hlavnej obrazovky. Tvoja línia sa zlúči do rel-0.69 PRVÁ a E1a sa potom zlúči s tebou – preto v súboroch hlavnej obrazovky (MainActivity.kt, activity_main.xml, page_*.xml, menu_main.xml, MainPagesAdapter) meň len to, čo zadanie výslovne žiada, čo najmenším zásahom a bez presúvania alebo preformátovania okolitého kódu.",
+ "steps": [
+  {
+   "file": "e2a-1.md",
+   "model": "claude-opus-5-5",
+   "effort": "high"
+  },
+  {
+   "file": "e2a-2.md",
+   "model": "claude-opus-5-5",
+   "effort": "high"
+  },
+  {
+   "file": "e2a-3.md",
+   "model": "claude-opus-5-5",
+   "effort": "high"
+  }
+ ]
+}
