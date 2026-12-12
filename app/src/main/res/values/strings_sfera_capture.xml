@@ -24,6 +24,13 @@
     <string name="sfera_c_hint_level">Narovnaj mobil</string>
     <string name="sfera_c_hint_hold">Drž</string>
     <string name="sfera_c_hint_move">Mier krúžkom na bod</string>
+    <string name="sfera_c_hint_turn_right">Otoč sa doprava</string>
+    <string name="sfera_c_hint_turn_left">Otoč sa doľava</string>
+    <string name="sfera_c_hint_aim_up">Namier vyššie</string>
+    <string name="sfera_c_hint_aim_down">Namier nižšie</string>
+    <string name="sfera_c_hint_roll_left">Pootoč mobil doľava</string>
+    <string name="sfera_c_hint_roll_right">Pootoč mobil doprava</string>
+    <string name="sfera_c_hint_portrait">Drž mobil na výšku</string>
     <string name="sfera_c_first_not_ready">Namier na horizont a drž mobil v pokoji</string>
 
     <string name="sfera_c_moved">Pohol si sa, skús znova</string>

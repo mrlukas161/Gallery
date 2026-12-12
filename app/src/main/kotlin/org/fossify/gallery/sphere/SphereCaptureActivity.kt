@@ -75,6 +75,7 @@ class SphereCaptureActivity : SimpleActivity() {
     // ladiaci ukážkový režim (len DEBUG): am start … --ez demo_sweep true [--ei demo_max N]
     private var demo = false
     private var demoMax = 0
+    private var demoJitter = false // ladenie: simulované chvenie ruky (--ez demo_jitter true)
     private var demoHold = 0 // ladenie: po N zábere sa simulácia zastaví a ďalej ovláda používateľ
 
     // kamera
@@ -108,6 +109,9 @@ class SphereCaptureActivity : SimpleActivity() {
     private var busy = false
     private var lastState: GuideState? = null
     private var lastHintKey = ""
+    private var prevAligned = false
+    private var tickTarget = -1
+    private var tickMs = 0L
     private var cameraStarted = false
     private var streaming = false
     private var bindAttempts = 0
@@ -152,6 +156,7 @@ class SphereCaptureActivity : SimpleActivity() {
         demo = BuildConfig.DEBUG && intent.getBooleanExtra("demo_sweep", false)
         demoMax = if (demo) intent.getIntExtra("demo_max", 0) else 0
         demoHold = if (demo) intent.getIntExtra("demo_hold", 0) else 0
+        demoJitter = demo && intent.getBooleanExtra("demo_jitter", false)
         binding.sphereGuide.setGuide(guide)
         setupClicks()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -269,7 +274,7 @@ class SphereCaptureActivity : SimpleActivity() {
             }
             capture(0)
         } else {
-            capture(-1) // ručný záber mimo cieľov
+            capture(guide.targetForManualShot(curR)) // −1 = ručný záber mimo cieľov
         }
     }
 
@@ -327,7 +332,7 @@ class SphereCaptureActivity : SimpleActivity() {
 
     private fun onCameraPermitted() {
         if (orientation == null) {
-            val o = if (demo) DemoOrientationSource { demoPose() } else SensorOrientationSource(this)
+            val o = if (demo) DemoOrientationSource({ demoPose() }, demoJitter) else SensorOrientationSource(this)
             if (o is SensorOrientationSource && !o.available) {
                 Toast.makeText(this, R.string.sfera_c_no_sensor, Toast.LENGTH_LONG).show()
                 finish()
@@ -527,7 +532,23 @@ class SphereCaptureActivity : SimpleActivity() {
         lastState = st
         binding.sphereGuide.update(r, st)
         updateHint(st)
+        tickWhenAligned(st)
         if (st.shouldCapture && !busy && mode == Mode.CAPTURE) capture(st.nearest)
+    }
+
+    /** Jemné cuknutie, keď sa mobil zarovná na cieľ (pre ten istý cieľ najviac raz za sekundu). */
+    private fun tickWhenAligned(st: GuideState) {
+        val was = prevAligned
+        prevAligned = st.aligned
+        if (!st.aligned || was || !st.hasFirstFrame || busy) return
+        val now = SystemClock.elapsedRealtime()
+        if (st.nearest == tickTarget && now - tickMs < 1000L) return
+        tickTarget = st.nearest
+        tickMs = now
+        try {
+            binding.sphereGuide.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        } catch (_: Throwable) {
+        }
     }
 
     private fun capture(target: Int) {
@@ -741,9 +762,14 @@ class SphereCaptureActivity : SimpleActivity() {
 
             else -> when (st.hint) {
                 GuideHint.SLOWER -> R.string.sfera_c_hint_slower
-                GuideHint.LEVEL -> R.string.sfera_c_hint_level
                 GuideHint.HOLD -> R.string.sfera_c_hint_hold
-                GuideHint.MOVE_TO_TARGET -> if (st.distanceDeg < 25.0) R.string.sfera_c_hint_move else null
+                GuideHint.TURN_RIGHT -> R.string.sfera_c_hint_turn_right
+                GuideHint.TURN_LEFT -> R.string.sfera_c_hint_turn_left
+                GuideHint.AIM_UP -> R.string.sfera_c_hint_aim_up
+                GuideHint.AIM_DOWN -> R.string.sfera_c_hint_aim_down
+                GuideHint.ROLL_LEFT -> R.string.sfera_c_hint_roll_left
+                GuideHint.ROLL_RIGHT -> R.string.sfera_c_hint_roll_right
+                GuideHint.PORTRAIT -> R.string.sfera_c_hint_portrait
                 else -> null
             }
         }

@@ -12,10 +12,13 @@ import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
 import org.fossify.gallery.spherecore.Mat3
+import org.fossify.gallery.spherecore.PanoFrame
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
@@ -40,11 +43,45 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
     private val src = FloatArray(8)
     private val dst = FloatArray(8)
     private val arrowPath = Path()
+    private val outlinePath = Path()
+    private val chevronPath = Path()
+    private val corners = FloatArray(8)
+
+    // obrys cieľového rámu: kamera cieľa sa prepočíta len pri zmene cieľa
+    private var outlineIdx = -1
+    private var outlinePf: PanoFrame? = null
+    private var outlineR: Mat3? = null
+
+    // poloha najbližšieho cieľa na obrazovke (nastaví drawTargets)
+    private var nearOnScreen = false
+    private var nearX = 0f
+    private var nearY = 0f
+
+    private val green = Color.parseColor("#FF4CD964")
+    private val amber = Color.parseColor("#FFFFC107")
 
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f * dp }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 5f * dp; strokeCap = Paint.Cap.ROUND; color = Color.parseColor("#FF4CD964")
+    }
+    private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 2f * dp; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
+        pathEffect = DashPathEffect(floatArrayOf(10f * dp, 6f * dp), 0f)
+    }
+    private val levelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 3f * dp; strokeCap = Paint.Cap.ROUND
+    }
+    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 2f * dp; strokeCap = Paint.Cap.ROUND; color = Color.WHITE
+    }
+    private val chevronPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 3f * dp; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        color = Color.WHITE
+    }
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL_AND_STROKE; strokeWidth = 5f * dp; strokeJoin = Paint.Join.ROUND
+        color = Color.argb(150, 0, 0, 0)
     }
     private val horizonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 1.5f * dp; color = Color.argb(90, 255, 255, 255)
@@ -79,7 +116,24 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
     fun update(r: Mat3, s: GuideState?) {
         rCw = r
         state = s
+        updateOutlineTarget(s)
         postInvalidateOnAnimation()
+    }
+
+    /** Kamera cieľového rámu pre najbližší cieľ (null pre pól); prepočíta sa len pri zmene cieľa. */
+    private fun updateOutlineTarget(s: GuideState?) {
+        val g = guide
+        val pf = g?.panoFrame
+        val n = s?.nearest ?: -1
+        if (g == null || pf == null || n < 0 || n >= g.targets.size) {
+            outlineIdx = -1; outlinePf = null; outlineR = null
+            return
+        }
+        if (n == outlineIdx && pf === outlinePf) return
+        val t = g.targets[n]
+        outlineIdx = n
+        outlinePf = pf
+        outlineR = if (t.isPole) null else PanoFrame.cameraLookingAt(pf, t.yawDeg, t.pitchDeg)
     }
 
     fun addThumb(key: String, bmp: Bitmap, r: Mat3) {
@@ -197,6 +251,7 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
         val pulse = 1f + 0.12f * sin(now / 180.0).toFloat()
         val nearCos = cos(Math.toRadians(25.0))
         var nearestVisible = false
+        nearOnScreen = false
         for (i in g.targets.indices) {
             val d = g.targetDir(i)
             val visible = proj(d)
@@ -210,7 +265,12 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
                 }
                 continue
             }
-            if (i == nearest && inView) nearestVisible = true
+            if (i == nearest && inView) {
+                nearestVisible = true
+                nearOnScreen = true
+                nearX = x
+                nearY = y
+            }
             if (!inView) continue
             val isNearest = i == nearest
             val near = out[2] > nearCos
@@ -221,8 +281,65 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
             }
             ringPaint.color = Color.WHITE
             canvas.drawCircle(x, y, r, ringPaint)
+            if (isNearest && g.targets[i].isPole) { // pól: väčší kruh, náklon sa tu nerieši
+                ringPaint.color = if (st?.aligned == true) green else Color.argb(180, 255, 255, 255)
+                canvas.drawCircle(x, y, 40f * dp, ringPaint)
+            }
         }
+        if (nearest >= 0) drawOutline(canvas, g, st)
         if (nearest >= 0 && !nearestVisible) drawEdgeArrow(canvas, g.targetDir(nearest), cx, cy)
+        else if (nearest >= 0 && nearOnScreen) drawChevrons(canvas, st, now, cx, cy)
+    }
+
+    /** Obrys záberu, ktorý sa má nasnímať: pri správnej polohe a náklone sedí rovnobežne s okrajmi náhľadu. */
+    private fun drawOutline(canvas: Canvas, g: CaptureGuide, st: GuideState?) {
+        val tr = outlineR ?: return
+        val n = st?.nearest ?: return
+        val td = g.targetDir(n)
+        if (rCw[0, 2] * td[0] + rCw[1, 2] * td[1] + rCw[2, 2] * td[2] < COS_50) return
+        val ok = SphereProjection.targetFrameCorners(
+            rCw, tr, hFov, vFov, 0.8, rect.left.toDouble(), rect.top.toDouble(),
+            rect.width().toDouble(), rect.height().toDouble(), corners
+        )
+        if (!ok) return
+        outlinePath.reset()
+        outlinePath.moveTo(corners[0], corners[1])
+        outlinePath.lineTo(corners[2], corners[3])
+        outlinePath.lineTo(corners[4], corners[5])
+        outlinePath.lineTo(corners[6], corners[7])
+        outlinePath.close()
+        outlinePaint.color = if (st.aligned) green else Color.argb(178, 255, 255, 255)
+        canvas.drawPath(outlinePath, outlinePaint)
+    }
+
+    /** Tri šípky od krúžku k najbližšiemu bodu (jemný posun v čase), keď je bod ďalej než 6° od osi. */
+    private fun drawChevrons(canvas: Canvas, st: GuideState?, now: Long, cx: Float, cy: Float) {
+        if (st == null || st.distanceDeg <= 6.0) return
+        val dx = nearX - cx
+        val dy = nearY - cy
+        val len = hypot(dx, dy)
+        val start = 28f * dp + 14f * dp
+        val step = 14f * dp
+        val s = 6f * dp
+        if (len < start + s) return
+        val ang = Math.toDegrees(atan2(dy, dx).toDouble()).toFloat()
+        val phase = (now % 1000L) / 1000f
+        chevronPath.reset()
+        chevronPath.moveTo(-s, -s)
+        chevronPath.lineTo(s * 0.4f, 0f)
+        chevronPath.lineTo(-s, s)
+        for (i in 0..2) {
+            val f = i + phase
+            val along = start + f * step
+            if (along > len - 24f * dp) continue
+            val a = (255 * (1f - f / 3f)).toInt().coerceIn(0, 255)
+            chevronPaint.alpha = a
+            canvas.save()
+            canvas.translate(cx + dx / len * along, cy + dy / len * along)
+            canvas.rotate(ang)
+            canvas.drawPath(chevronPath, chevronPaint)
+            canvas.restore()
+        }
     }
 
     /** Šípka na okraji obrazovky smerom k bodu, ktorý je mimo záberu. */
@@ -234,7 +351,7 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
         val ry = (height / 2f) - 150f * dp
         val px = cx + (cos(ang) * rx).toFloat().coerceIn(-rx, rx)
         val py = cy + (sin(ang) * ry).toFloat().coerceIn(-ry, ry)
-        val s = 16f * dp
+        val s = 24f * dp
         canvas.save()
         canvas.translate(px, py)
         canvas.rotate(Math.toDegrees(ang).toFloat())
@@ -244,6 +361,7 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
         arrowPath.lineTo(-s * 0.3f, 0f)
         arrowPath.lineTo(-s * 0.7f, s * 0.8f)
         arrowPath.close()
+        canvas.drawPath(arrowPath, shadowPaint) // tmavý podklad, aby bola šípka čitateľná aj na svetlom obraze
         fillPaint.color = Color.WHITE
         canvas.drawPath(arrowPath, fillPaint)
         canvas.restore()
@@ -252,14 +370,35 @@ class SphereGuideView @JvmOverloads constructor(context: Context, attrs: Attribu
     private fun drawReticle(canvas: Canvas, st: GuideState?, cx: Float, cy: Float) {
         val r = 28f * dp
         val aligned = st?.aligned == true
-        ringPaint.color = if (aligned) Color.parseColor("#FF4CD964") else Color.WHITE
+        drawLevel(canvas, st, cx, cy)
+        ringPaint.color = if (aligned) green else Color.WHITE
         canvas.drawCircle(cx, cy, r, ringPaint)
         fillPaint.color = ringPaint.color
         canvas.drawCircle(cx, cy, 2.5f * dp, fillPaint)
         val p = st?.holdProgress ?: 0f
         if (p > 0f) {
+            arcPaint.color = if (st?.assisted == true) amber else green
             val rr = r + 7f * dp
             canvas.drawArc(cx - rr, cy - rr, cx + rr, cy + rr, -90f, 360f * p, false, arcPaint)
         }
+    }
+
+    /** Vodováha: čiara rovnobežná so skutočným horizontom plus dve pevné značky vedľa nej. */
+    private fun drawLevel(canvas: Canvas, st: GuideState?, cx: Float, cy: Float) {
+        if (st == null || !st.rollMatters || abs(st.pitchDeg) > 75.0) return
+        val half = 56f * dp
+        val mark0 = 62f * dp
+        val mark1 = 70f * dp
+        canvas.drawLine(cx - mark1, cy, cx - mark0, cy, markPaint)
+        canvas.drawLine(cx + mark0, cy, cx + mark1, cy, markPaint)
+        levelPaint.color = if (st.rollOk) green else amber
+        canvas.save()
+        canvas.rotate(-st.rollDeg.toFloat(), cx, cy)
+        canvas.drawLine(cx - half, cy, cx + half, cy, levelPaint)
+        canvas.restore()
+    }
+
+    private companion object {
+        val COS_50 = cos(Math.toRadians(50.0))
     }
 }

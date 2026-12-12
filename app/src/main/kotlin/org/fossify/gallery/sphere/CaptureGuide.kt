@@ -8,11 +8,19 @@ import org.fossify.gallery.spherecore.TargetLayout
 import org.fossify.gallery.spherecore.Vec
 import kotlin.math.abs
 import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 
-/** Rada pod krúžkom. */
-enum class GuideHint { NONE, SLOWER, LEVEL, HOLD, MOVE_TO_TARGET, AIM_HORIZON }
+/**
+ * Rada pod krúžkom. `LEVEL` a `MOVE_TO_TARGET` sa už nevydávajú (ostali kvôli spätnej zlučiteľnosti).
+ * ROLL_LEFT = pootoč mobil proti smeru hodinových ručičiek (pri pohľade na displej), ROLL_RIGHT = v smere.
+ */
+enum class GuideHint {
+    NONE, SLOWER, LEVEL, HOLD, MOVE_TO_TARGET, AIM_HORIZON,
+    TURN_RIGHT, TURN_LEFT, AIM_UP, AIM_DOWN, ROLL_LEFT, ROLL_RIGHT, PORTRAIT,
+}
 
 /** Výsledok jedného kroku navádzania. `nearest` = index najbližšieho nenasnímaného cieľa, −1 = žiadny. */
 data class GuideState(
@@ -26,6 +34,13 @@ data class GuideState(
     /** Pred prvým záberom: mobil mieri približne na horizont a stojí. */
     val firstFrameReady: Boolean,
     val pitchDeg: Double,
+    /** Záber (alebo odpočet) sa spúšťa poistkou „mierim blízko“, nie presným zarovnaním. */
+    val assisted: Boolean = false,
+    /** Aktuálny náklon okolo optickej osi ([SphereGeo.rollDeg]). */
+    val rollDeg: Double = 0.0,
+    val rollOk: Boolean = true,
+    /** Náklon sa pri tomto cieli rieši (nie pri póloch ani keď už nie je čo snímať). */
+    val rollMatters: Boolean = false,
 )
 
 /**
@@ -49,9 +64,16 @@ class CaptureGuide(
     private var captured = BooleanArray(targets.size)
     private var dirs: List<DoubleArray> = emptyList()
     private val stack = ArrayList<Int>() // poradie záberov: index cieľa alebo −1 (ručný záber)
-    private var holdStartMs = -1L
     private var capturing = false
     private var startR: Mat3? = null
+
+    // vyhladenie rýchlosti a odpočet
+    private var lastMs = -1L
+    private var smoothSpeed = 0.0
+    private var holdMs = 0.0 // nahromadený odpočet 0..HOLD_MS
+    private var engaged = false // odpočet beží: platia voľnejšie prahy (hysteréza)
+    private var lastNearest = -1
+    private var nearStartMs = -1L // od kedy nepretržite platí „mierim blízko“
 
     val hasFirstFrame: Boolean get() = panoFrame != null
     val capturedCount: Int get() = stack.size
@@ -87,23 +109,19 @@ class CaptureGuide(
         captured[0] = true
         stack.clear()
         stack.add(0)
-        holdStartMs = -1L
+        resetHold()
+        lastNearest = -1
         capturing = false
     }
 
-    fun update(rCw: Mat3, angularSpeedRadS: Double, nowMs: Long): GuideState {
-        val axis = SphereGeo.opticalAxis(rCw)
-        val pitch = Math.toDegrees(asin(axis[2].coerceIn(-1.0, 1.0)))
-        val still = angularSpeedRadS < STILL_RAD_S
-        if (panoFrame == null) {
-            val level = abs(pitch) < MAX_FIRST_PITCH_DEG
-            val hint = when {
-                !level -> GuideHint.AIM_HORIZON
-                !still -> GuideHint.SLOWER
-                else -> GuideHint.NONE
-            }
-            return GuideState(false, -1, 0.0, false, 0f, false, hint, level && still, pitch)
-        }
+    private fun resetHold() {
+        holdMs = 0.0
+        engaged = false
+        nearStartMs = -1L
+    }
+
+    /** Najbližší nenasnímaný cieľ k optickej osi (−1 = žiadny). */
+    private fun nearestTarget(axis: DoubleArray): Int {
         var nearest = -1
         var bestDot = -2.0
         for (i in targets.indices) {
@@ -114,36 +132,140 @@ class CaptureGuide(
                 nearest = i
             }
         }
-        if (nearest < 0) return GuideState(true, -1, 0.0, false, 0f, false, GuideHint.NONE, false, pitch)
+        return nearest
+    }
 
-        val dist = Vec.angleDeg(axis, dirs[nearest])
-        val posOk = dist <= ALIGN_DEG
-        val rollOk = targets[nearest].isPole || abs(SphereGeo.rollDeg(rCw)) <= MAX_ROLL_DEG
-        val aligned = posOk && rollOk
-        var progress = 0f
-        var trigger = false
-        if (capturing) {
-            holdStartMs = -1L
-        } else if (aligned && still) {
-            if (holdStartMs < 0) holdStartMs = nowMs
-            progress = min(1f, (nowMs - holdStartMs).toFloat() / HOLD_MS)
-            if (progress >= 1f) {
-                trigger = true
-                capturing = true
-                holdStartMs = -1L
-            }
+    /** Ručný záber po prvom zábere: najbližší nenasnímaný cieľ, ak je optická os do 10° od neho, inak −1. */
+    fun targetForManualShot(rCw: Mat3): Int {
+        if (panoFrame == null) return -1
+        val axis = SphereGeo.opticalAxis(rCw)
+        val n = nearestTarget(axis)
+        if (n < 0) return -1
+        return if (Vec.angleDeg(axis, dirs[n]) <= MANUAL_TARGET_DEG) n else -1
+    }
+
+    fun update(rCw: Mat3, angularSpeedRadS: Double, nowMs: Long): GuideState {
+        val axis = SphereGeo.opticalAxis(rCw)
+        val pitch = Math.toDegrees(asin(axis[2].coerceIn(-1.0, 1.0)))
+        val roll = SphereGeo.rollDeg(rCw)
+        val absRoll = abs(roll)
+
+        // vyhladená rýchlosť (exponenciálny priemer); pri medzere začíname odznova
+        val gap = if (lastMs < 0) -1L else nowMs - lastMs
+        val dt: Double
+        if (gap < 0 || gap > GAP_MS) {
+            smoothSpeed = angularSpeedRadS
+            resetHold()
+            dt = 0.0
         } else {
-            holdStartMs = -1L
+            dt = gap.toDouble()
+            smoothSpeed += (1.0 - exp(-dt / SMOOTH_TAU_MS)) * (angularSpeedRadS - smoothSpeed)
         }
+        lastMs = nowMs
+
+        if (panoFrame == null) {
+            val level = abs(pitch) < MAX_FIRST_PITCH_DEG
+            val still = smoothSpeed < STILL_START_RAD_S
+            val hint = when {
+                !level -> GuideHint.AIM_HORIZON
+                !still -> GuideHint.SLOWER
+                else -> GuideHint.NONE
+            }
+            return GuideState(
+                false, -1, 0.0, false, 0f, false, hint, level && still, pitch,
+                rollDeg = roll, rollOk = absRoll <= ROLL_ENTER_DEG, rollMatters = true,
+            )
+        }
+        val nearest = nearestTarget(axis)
+        if (nearest < 0) return GuideState(true, -1, 0.0, false, 0f, false, GuideHint.NONE, false, pitch, rollDeg = roll)
+
+        if (nearest != lastNearest) { // nový cieľ: hysteréza aj odpočet začínajú odznova
+            lastNearest = nearest
+            resetHold()
+        }
+        val t = targets[nearest]
+        val pole = t.isPole
+        val steep = abs(t.pitchDeg) > STEEP_PITCH_DEG
+        val dist = Vec.angleDeg(axis, dirs[nearest])
+
+        val alignLim = if (engaged) ALIGN_HOLD_DEG else ALIGN_ENTER_DEG
+        val rollLim = when {
+            steep -> if (engaged) ROLL_STEEP_HOLD_DEG else ROLL_STEEP_ENTER_DEG
+            else -> if (engaged) ROLL_HOLD_DEG else ROLL_ENTER_DEG
+        }
+        val posOk = dist <= alignLim
+        val rollOk = pole || absRoll <= rollLim
+        val aligned = posOk && rollOk
+        val stillOk = smoothSpeed < (if (engaged) STILL_HOLD_RAD_S else STILL_START_RAD_S)
+
+        var trigger = false
+        var viaAssist = false
+        var assistProgress = 0f
+        if (capturing) {
+            resetHold()
+        } else {
+            if (aligned && stillOk) {
+                engaged = true
+                holdMs = min(HOLD_MS.toDouble(), holdMs + dt)
+            } else {
+                holdMs = max(0.0, holdMs - dt * HOLD_MS / DECAY_MS)
+                if (holdMs <= 0.0) engaged = false
+            }
+            if (holdMs >= HOLD_MS) trigger = true
+
+            // poistka „mierim blízko“: nepretržite blízko cieľa, v pokoji, bez presného zarovnania
+            val nearOk = dist <= NEAR_DEG && (pole || absRoll <= NEAR_ROLL_DEG) && smoothSpeed < NEAR_STILL_RAD_S
+            if (nearOk) {
+                if (nearStartMs < 0) nearStartMs = nowMs
+                val held = nowMs - nearStartMs
+                assistProgress = min(1f, held.toFloat() / NEAR_HOLD_MS)
+                if (!trigger && held >= NEAR_HOLD_MS) {
+                    trigger = true
+                    viaAssist = true
+                }
+            } else {
+                nearStartMs = -1L
+            }
+        }
+        val normalProgress = if (trigger && !viaAssist) 1f else (holdMs / HOLD_MS).toFloat()
+        val progress = if (viaAssist) 1f else max(normalProgress, assistProgress)
+        val assisted = viaAssist || (assistProgress > normalProgress && assistProgress > 0f)
+        val running = holdMs > 0.0
+        if (trigger) {
+            capturing = true
+            resetHold()
+        }
+
         val hint = when {
             capturing -> GuideHint.HOLD
-            posOk && !rollOk -> GuideHint.LEVEL
-            posOk && !still -> GuideHint.SLOWER
-            aligned && still -> GuideHint.HOLD
-            dist <= NEAR_SLOWER_DEG && !still -> GuideHint.SLOWER
-            else -> GuideHint.MOVE_TO_TARGET
+            !pole && absRoll > PORTRAIT_ROLL_DEG -> GuideHint.PORTRAIT
+            posOk && !rollOk -> if (roll > 0) GuideHint.ROLL_LEFT else GuideHint.ROLL_RIGHT
+            aligned && !stillOk -> GuideHint.SLOWER
+            aligned && running -> GuideHint.HOLD
+            aligned -> GuideHint.HOLD
+            dist <= NEAR_SLOWER_DEG && !stillOk -> GuideHint.SLOWER
+            else -> directionHint(axis, t, pole)
         }
-        return GuideState(true, nearest, dist, aligned, progress, trigger, hint, false, pitch)
+        return GuideState(
+            true, nearest, dist, aligned, progress, trigger, hint, false, pitch,
+            assisted = assisted, rollDeg = roll, rollOk = rollOk, rollMatters = !pole,
+        )
+    }
+
+    /** Smer k cieľu z rozdielu azimutu a výšky v ráme panorámy. */
+    private fun directionHint(axis: DoubleArray, t: Target, pole: Boolean): GuideHint {
+        val pf = panoFrame ?: return GuideHint.NONE
+        val yp = pf.yawPitch(axis)
+        var dyaw = (t.yawDeg - yp[0]) % 360.0
+        if (dyaw > 180.0) dyaw -= 360.0 else if (dyaw < -180.0) dyaw += 360.0
+        val dpitch = t.pitchDeg - yp[1]
+        val midPitch = Math.toRadians((yp[1] + t.pitchDeg) / 2)
+        val vertical = pole || abs(dpitch) >= abs(dyaw) * cos(midPitch)
+        return if (vertical) {
+            if (dpitch >= 0) GuideHint.AIM_UP else GuideHint.AIM_DOWN
+        } else {
+            if (dyaw >= 0) GuideHint.TURN_RIGHT else GuideHint.TURN_LEFT
+        }
     }
 
     /** Začiatok expozície (aj pri ručnom zábere): zapamätá natočenie a blokuje ďalšiu automatickú spúšť. */
@@ -164,7 +286,7 @@ class CaptureGuide(
     fun abortCapture() {
         capturing = false
         startR = null
-        holdStartMs = -1L
+        resetHold()
     }
 
     /** Označí cieľ ako nasnímaný; −1 = ručný záber mimo cieľov. */
@@ -172,7 +294,7 @@ class CaptureGuide(
         if (index >= 0) captured[index] = true
         stack.add(index)
         capturing = false
-        holdStartMs = -1L
+        resetHold()
     }
 
     /** Vráti späť posledný záber a vráti jeho cieľ (−1 = ručný), null ak nie je čo. Po prvom zábere zruší aj rám. */
@@ -190,11 +312,26 @@ class CaptureGuide(
     }
 
     companion object {
-        const val ALIGN_DEG = 3.0
-        const val MAX_ROLL_DEG = 10.0
-        const val STILL_RAD_S = 0.15
-        const val HOLD_MS = 400f
-        const val MAX_MOVE_DEG = 2.0
+        const val ALIGN_ENTER_DEG = 3.5
+        const val ALIGN_HOLD_DEG = 5.5
+        const val ROLL_ENTER_DEG = 12.0
+        const val ROLL_HOLD_DEG = 16.0
+        const val ROLL_STEEP_ENTER_DEG = 20.0
+        const val ROLL_STEEP_HOLD_DEG = 25.0
+        const val STEEP_PITCH_DEG = 60.0
+        const val PORTRAIT_ROLL_DEG = 45.0
+        const val STILL_START_RAD_S = 0.22
+        const val STILL_HOLD_RAD_S = 0.35
+        const val SMOOTH_TAU_MS = 120.0
+        const val GAP_MS = 500L
+        const val HOLD_MS = 350f
+        const val DECAY_MS = 250f
+        const val NEAR_DEG = 7.0
+        const val NEAR_ROLL_DEG = 25.0
+        const val NEAR_STILL_RAD_S = 0.30
+        const val NEAR_HOLD_MS = 1200f
+        const val MANUAL_TARGET_DEG = 10.0
+        const val MAX_MOVE_DEG = 3.0
         const val MAX_FIRST_PITCH_DEG = 25.0
         const val NEAR_SLOWER_DEG = 10.0
     }

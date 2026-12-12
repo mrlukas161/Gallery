@@ -11,6 +11,7 @@ import android.os.SystemClock
 import org.fossify.gallery.spherecore.Mat3
 import org.fossify.gallery.spherecore.PanoFrame
 import org.fossify.gallery.spherecore.SphereGeo
+import org.fossify.gallery.spherecore.Vec
 import kotlin.math.atan2
 
 /** Zdroj natočenia mobilu. Všetky volania prichádzajú na hlavnom vlákne. */
@@ -130,7 +131,7 @@ class SensorOrientationSource(context: Context) : OrientationSource {
  * Ukážkový režim (len ladiaci build): simuluje používateľa, ktorý pomaly (~45 °/s) mieri na každý ďalší
  * nenasnímaný cieľ a stojí, kým sa záber dokončí. `targetPose` vráti požadované natočenie, null = stáť.
  */
-class DemoOrientationSource(private val targetPose: () -> Mat3?) : OrientationSource {
+class DemoOrientationSource(private val targetPose: () -> Mat3?, private val jitter: Boolean = false) : OrientationSource {
     override val sensorName: String = "game_rotation_vector"
     private val handler = Handler(Looper.getMainLooper())
     private val slewer = DemoSlewer(
@@ -142,6 +143,8 @@ class DemoOrientationSource(private val targetPose: () -> Mat3?) : OrientationSo
     private var listener: OrientationSource.Listener? = null
     private var lastNs = 0L
     private var running = false
+    private val shake = DemoJitter()
+    private var startNs = 0L
 
     private val tick = object : Runnable {
         override fun run() {
@@ -149,8 +152,15 @@ class DemoOrientationSource(private val targetPose: () -> Mat3?) : OrientationSo
             val now = SystemClock.elapsedRealtimeNanos()
             val dt = if (lastNs == 0L) 0.0 else (now - lastNs) / 1e9
             lastNs = now
-            val speed = slewer.step(targetPose(), dt.coerceAtMost(0.1))
-            listener?.onOrientation(slewer.r, speed, now)
+            var speed = slewer.step(targetPose(), dt.coerceAtMost(0.1))
+            var r = slewer.r
+            if (jitter) {
+                if (startNs == 0L) startNs = now
+                val ts = (now - startNs) / 1e9
+                r = shake.apply(r, ts)
+                speed += shake.speedNoise(ts)
+            }
+            listener?.onOrientation(r, speed, now)
             handler.postDelayed(this, 16)
         }
     }
@@ -161,6 +171,7 @@ class DemoOrientationSource(private val targetPose: () -> Mat3?) : OrientationSo
         this.listener = listener
         running = true
         lastNs = 0L
+        startNs = 0L
         handler.post(tick)
     }
 
@@ -168,5 +179,37 @@ class DemoOrientationSource(private val targetPose: () -> Mat3?) : OrientationSo
         running = false
         handler.removeCallbacks(tick)
         listener = null
+    }
+}
+
+/**
+ * Ladenie: chvenie ruky pre ukážkový režim. Natočenie kmitá do ±0,8° okolo pevnej náhodnej osi
+ * (súčet sínusov 3 Hz a 7 Hz) a k hlásenej rýchlosti sa pridáva šum 0,05–0,30 rad/s. Deterministické.
+ */
+class DemoJitter(seed: Long = 12345L) {
+    private val axis: DoubleArray
+    private val ph1: Double
+    private val ph2: Double
+    private val ph3: Double
+
+    init {
+        val rnd = java.util.Random(seed)
+        axis = Vec.normalize(doubleArrayOf(rnd.nextGaussian(), rnd.nextGaussian(), rnd.nextGaussian()))
+        ph1 = rnd.nextDouble() * 2 * Math.PI
+        ph2 = rnd.nextDouble() * 2 * Math.PI
+        ph3 = rnd.nextDouble() * 2 * Math.PI
+    }
+
+    /** Natočenie z parametra r s malým kmitaním v čase tS (s). */
+    fun apply(r: Mat3, tS: Double): Mat3 {
+        val a = Math.toRadians(MAX_DEG) * (0.6 * Math.sin(2 * Math.PI * 3.0 * tS + ph1) + 0.4 * Math.sin(2 * Math.PI * 7.0 * tS + ph2))
+        return Mat3.exp(Vec.scale(axis, a)) * r
+    }
+
+    /** Šum rýchlosti (rad/s), striedavo v rozsahu 0,05–0,30. */
+    fun speedNoise(tS: Double): Double = 0.175 + 0.125 * Math.sin(2 * Math.PI * 9.0 * tS + ph3)
+
+    companion object {
+        const val MAX_DEG = 0.8
     }
 }

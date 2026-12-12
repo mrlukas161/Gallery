@@ -2,6 +2,7 @@ package org.fossify.gallery.sphere
 
 import org.fossify.gallery.spherecore.Mat3
 import kotlin.math.atan
+import kotlin.math.sqrt
 import kotlin.math.tan
 
 /** Premietanie svetových smerov do náhľadu (dierková kamera so zorným poľom aktuálneho objektívu). */
@@ -26,6 +27,41 @@ object SphereProjection {
         out[1] = top + height / 2 + c[1] / c[2] * fy
         return true
     }
+
+    /**
+     * Štyri rohy záberu kamery v polohe `targetRcw`, ako ich vidí kamera v polohe `viewRcw`
+     * (poradie: vľavo hore, vpravo hore, vpravo dole, vľavo dole; x, y po dvojiciach do `out8`).
+     * `scale` zmenšuje dotyčnice polovičných uhlov (0,8 = 80 % náhľadu). Vráti false, ak je niektorý roh
+     * pred kamerou menej než z = 0,1 (jednotkový smer). Bez alokácií.
+     */
+    fun targetFrameCorners(
+        viewRcw: Mat3, targetRcw: Mat3, hFovDeg: Double, vFovDeg: Double, scale: Double,
+        left: Double, top: Double, width: Double, height: Double, out8: FloatArray,
+    ): Boolean {
+        val tx = tan(Math.toRadians(hFovDeg) / 2) * scale
+        val ty = tan(Math.toRadians(vFovDeg) / 2) * scale
+        val fx = (width / 2) / tan(Math.toRadians(hFovDeg) / 2)
+        val fy = (height / 2) / tan(Math.toRadians(vFovDeg) / 2)
+        for (k in 0..3) {
+            val cx = if (k == 0 || k == 3) -tx else tx
+            val cy = if (k < 2) -ty else ty
+            // smer vo svete: T · (cx, cy, 1)
+            val wx = targetRcw[0, 0] * cx + targetRcw[0, 1] * cy + targetRcw[0, 2]
+            val wy = targetRcw[1, 0] * cx + targetRcw[1, 1] * cy + targetRcw[1, 2]
+            val wz = targetRcw[2, 0] * cx + targetRcw[2, 1] * cy + targetRcw[2, 2]
+            // v súradniciach pohľadu: Vᵀ · w
+            val vx = viewRcw[0, 0] * wx + viewRcw[1, 0] * wy + viewRcw[2, 0] * wz
+            val vy = viewRcw[0, 1] * wx + viewRcw[1, 1] * wy + viewRcw[2, 1] * wz
+            val vz = viewRcw[0, 2] * wx + viewRcw[1, 2] * wy + viewRcw[2, 2] * wz
+            val len = sqrt(wx * wx + wy * wy + wz * wz)
+            if (vz / len <= CORNER_MIN_Z) return false
+            out8[k * 2] = (left + width / 2 + vx / vz * fx).toFloat()
+            out8[k * 2 + 1] = (top + height / 2 + vy / vz * fy).toFloat()
+        }
+        return true
+    }
+
+    const val CORNER_MIN_Z = 0.1
 }
 
 /** Zorné pole objektívu pre obraz na výšku. */
