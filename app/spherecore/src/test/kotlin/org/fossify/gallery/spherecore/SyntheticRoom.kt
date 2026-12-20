@@ -315,6 +315,8 @@ class SynthParams(
     val aimDeg: Double = 1.5,
     /** Náhodný zisk jasu na záber: 1 ± gainRange (0 = vypnuté). */
     val gainRange: Double = 0.0,
+    /** Celkový násobok jasu všetkých záberov (1 = bez zmeny; napr. 0,4 = podexponovaná guľa). */
+    val exposureScale: Double = 1.0,
     val seed: Long = 42,
     /** Filter cieľov (napr. len horizont). */
     val targetFilter: (Target) -> Boolean = { true },
@@ -358,8 +360,9 @@ object SyntheticSession {
             val nang = Math.toRadians(abs(gauss(r, p.sensorNoiseDeg)))
             val rec = Mat3.exp(Vec.scale(nn, nang)) * rt
             val img = room.renderView(rt, cp, f, p.imageWidth, p.imageHeight)
-            if (p.gainRange > 0) {
-                gains[k] = 1.0 + (r.nextDouble() * 2 - 1) * p.gainRange
+            if (p.gainRange > 0 || p.exposureScale != 1.0) {
+                // náhodný prvok sa losuje len pri gainRange > 0, aby sa pri 0 nezmenil tok náhodných čísel
+                gains[k] = (if (p.gainRange > 0) 1.0 + (r.nextDouble() * 2 - 1) * p.gainRange else 1.0) * p.exposureScale
                 val g = Mat()
                 img.convertTo(g, CvType.CV_8UC3, gains[k])
                 g.copyTo(img)

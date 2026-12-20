@@ -8,13 +8,18 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Matrix
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
+import android.media.AudioManager
 import android.media.MediaActionSound
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.Surface
 import android.view.View
@@ -26,6 +31,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.camera.camera2.interop.Camera2CameraControl
 import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
@@ -118,6 +124,41 @@ class SphereCaptureActivity : SimpleActivity() {
 
     private var sound: MediaActionSound? = null
 
+    // expozícia z výsledkov kamery (náhľad aj ostrý záber); píše vlákno kamery, číta hlavné
+    @Volatile private var lastSnap: ExposureSnap? = null
+    @Volatile private var lastStillSnap: ExposureSnap? = null
+    private var captureStartMs = 0L
+    private val exposureCallback = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
+            val snap = ExposureSnap(
+                aeState = result.get(CaptureResult.CONTROL_AE_STATE),
+                aeLockReq = request.get(CaptureRequest.CONTROL_AE_LOCK),
+                expNs = result.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: 0L,
+                iso = result.get(CaptureResult.SENSOR_SENSITIVITY) ?: 0,
+                atMs = SystemClock.elapsedRealtime(),
+            )
+            lastSnap = snap
+            if (request.get(CaptureRequest.CONTROL_CAPTURE_INTENT) == CaptureRequest.CONTROL_CAPTURE_INTENT_STILL_CAPTURE) lastStillSnap = snap
+        }
+    }
+
+    // overenie zámku expozície a čakanie na ustálenie po návrate z pozadia
+    private var lockChecked = false
+    private var lockConfirmedState: Boolean? = null
+    private var lockHeldState: Boolean? = null
+    private val verifyLockRunnable = Runnable { verifyLock() }
+    private var settleDeadlineMs = 0L
+    private val settleRunnable = object : Runnable {
+        override fun run() {
+            if (isDestroyed || !exposureLocked) return
+            val settled = aeSettled(lastSnap?.aeState)
+            if (settled || SystemClock.elapsedRealtime() >= settleDeadlineMs) {
+                Log.i(TAG, "návrat z pozadia: zámok po ustálení AE (aeState=${lastSnap?.aeState}, ustálené=$settled)")
+                if (setAeAwbLock(true)) scheduleVerifyLock()
+            } else handler.postDelayed(this, 100)
+        }
+    }
+
     // výsledok
     private var resultDir: File? = null
     private var thumbShownFor: String? = null
@@ -187,6 +228,12 @@ class SphereCaptureActivity : SimpleActivity() {
         else if (mode == Mode.RESULT) handler.post(pollRunnable)
     }
 
+    override fun onPause() {
+        handler.removeCallbacks(settleRunnable)
+        handler.removeCallbacks(verifyLockRunnable)
+        super.onPause()
+    }
+
     override fun onStop() {
         orientation?.stop()
         handler.removeCallbacks(pollRunnable)
@@ -217,7 +264,15 @@ class SphereCaptureActivity : SimpleActivity() {
         }
         binding.sphereLensWide.setOnClickListener { if (frames.isEmpty()) applyLens(true) }
         binding.sphereLensMain.setOnClickListener { if (frames.isEmpty()) applyLens(false) }
-        binding.sphereLockExposure.setOnCheckedChangeListener { _, _ -> /* platí od prvého záberu */ }
+        // voľby sa pamätajú; zámok platí od prvého záberu, zvuk sa smie prepínať aj počas snímania
+        binding.sphereLockExposure.isChecked = optPrefs().getBoolean(OPT_LOCK_EXPOSURE, true)
+        binding.sphereShutterSound.isChecked = optPrefs().getBoolean(OPT_SHUTTER_SOUND, true)
+        binding.sphereLockExposure.setOnCheckedChangeListener { _, checked ->
+            optPrefs().edit().putBoolean(OPT_LOCK_EXPOSURE, checked).apply()
+        }
+        binding.sphereShutterSound.setOnCheckedChangeListener { _, checked ->
+            optPrefs().edit().putBoolean(OPT_SHUTTER_SOUND, checked).apply()
+        }
         binding.sphereTipsOk.setOnClickListener {
             binding.sphereTips.visibility = View.GONE
             prefs().edit().putBoolean(PREF_TIPS, true).apply()
@@ -232,6 +287,9 @@ class SphereCaptureActivity : SimpleActivity() {
     }
 
     private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
+
+    /** Voľby obrazovky snímania (zvuk spúšte, zámok expozície). */
+    private fun optPrefs() = getSharedPreferences("sfera", MODE_PRIVATE)
 
     private fun showCaptureViews() {
         mode = Mode.CAPTURE
@@ -291,6 +349,7 @@ class SphereCaptureActivity : SimpleActivity() {
             sessionDir?.let { SphereStore.delete(it) }
             sessionDir = null
         } else {
+            recomputeLockHeld(false)
             saveSession(false)
         }
         updateUi()
@@ -395,13 +454,14 @@ class SphereCaptureActivity : SimpleActivity() {
         p.unbindAll()
         binding.spherePreview.scaleType = PreviewView.ScaleType.FIT_CENTER
         binding.spherePreview.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-        val pv = Preview.Builder()
+        val pvBuilder = Preview.Builder()
             .setResolutionSelector(
                 ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build()
             )
-            .build()
+        Camera2Interop.Extender(pvBuilder).setSessionCaptureCallback(exposureCallback)
+        val pv = pvBuilder.build()
         pv.surfaceProvider = binding.spherePreview.surfaceProvider
-        val ic = ImageCapture.Builder()
+        val icBuilder = ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
             .setJpegQuality(95)
             .setTargetRotation(Surface.ROTATION_0)
@@ -413,7 +473,8 @@ class SphereCaptureActivity : SimpleActivity() {
                     )
                     .build()
             )
-            .build()
+        Camera2Interop.Extender(icBuilder).setSessionCaptureCallback(exposureCallback)
+        val ic = icBuilder.build()
         preview = pv
         imageCapture = ic
         val cam = p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, pv, ic)
@@ -463,7 +524,12 @@ class SphereCaptureActivity : SimpleActivity() {
         } else {
             // po návrate do popredia: objektív ostáva, zoom sa len obnoví
             camera?.cameraControl?.setZoomRatio(lens.zoomRatio.toFloat())
-            if (exposureLocked) setAeAwbLock(true)
+            if (exposureLocked) {
+                // nezamykať hneď po štarte kamery (neustálená hodnota): počkať na CONVERGED/FLASH_REQUIRED, najviac 2,5 s
+                handler.removeCallbacks(settleRunnable)
+                settleDeadlineMs = SystemClock.elapsedRealtime() + 2500L
+                handler.postDelayed(settleRunnable, 100)
+            }
         }
         if (demo) handler.postDelayed({ demoFirstShot() }, 1500)
     }
@@ -558,12 +624,14 @@ class SphereCaptureActivity : SimpleActivity() {
         val dir = ensureSessionDir()
         val file = File(dir, "f_%03d.jpg".format(frames.size))
         var shutterR = curR
+        captureStartMs = SystemClock.elapsedRealtime()
         guide.onCaptureStarted(shutterR)
         val options = ImageCapture.OutputFileOptions.Builder(file).build()
         ic.takePicture(options, ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
             override fun onCaptureStarted() {
                 // okamih spúšte: natočenie sa uloží k záberu
                 shutterR = curR
+                captureStartMs = SystemClock.elapsedRealtime()
                 guide.onCaptureStarted(shutterR)
                 feedback()
             }
@@ -582,13 +650,72 @@ class SphereCaptureActivity : SimpleActivity() {
         })
     }
 
+    /** Okamih spúšte: len zvuk, a len keď to režim zvonenia a voľba dovoľujú. Vibrácia počas expozície by rozmazala záber. */
     private fun feedback() {
         try {
-            binding.sphereGuide.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            val ringer = (getSystemService(AUDIO_SERVICE) as? AudioManager)?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
+            val must = Build.VERSION.SDK_INT >= 33 && MediaActionSound.mustPlayShutterSound()
+            if (!shutterSoundAllowed(ringer, binding.sphereShutterSound.isChecked, must)) return
             if (sound == null) sound = MediaActionSound().also { it.load(MediaActionSound.SHUTTER_CLICK) }
             sound?.play(MediaActionSound.SHUTTER_CLICK)
         } catch (_: Throwable) {
         }
+    }
+
+    /** Po úspešnom uložení záberu: jemné „hotovo, môžeš ísť ďalej“. */
+    private fun savedHaptic() {
+        try {
+            val type = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
+            binding.sphereGuide.performHapticFeedback(type)
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** Expozícia záberu: čerstvý výsledok kamery (do 3 s), inak EXIF súboru. Vráti (čas s, ISO, AE stav, AE lock z požiadavky, zdroj). */
+    private class FrameExposure(val expSec: Double?, val iso: Int?, val aeState: Int?, val aeLockReq: Boolean?, val source: String)
+
+    private fun frameExposure(file: File): FrameExposure {
+        val snap = lastStillSnap
+        // musí byť z tohto záberu (prišla po okamihu spúšte), nie z predchádzajúceho
+        if (ExposureWatch.isFresh(snap, SystemClock.elapsedRealtime()) && snap != null && snap.atMs >= captureStartMs && snap.expNs > 0L && snap.iso > 0) {
+            return FrameExposure(snap.expSec, snap.iso, snap.aeState, snap.aeLockReq, "výsledok kamery")
+        }
+        return try {
+            val ex = ExifInterface(file.path)
+            val t = ex.getAttributeDouble(ExifInterface.TAG_EXPOSURE_TIME, 0.0)
+            var iso = ex.getAttributeInt(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0)
+            if (iso <= 0) iso = ex.getAttributeInt(ExifInterface.TAG_ISO_SPEED_RATINGS, 0)
+            val okT = t > 0.0
+            val okI = iso > 0
+            FrameExposure(if (okT) t else null, if (okI) iso else null, null, null, "EXIF")
+        } catch (_: Throwable) {
+            FrameExposure(null, null, null, null, "žiadny")
+        }
+    }
+
+    /** Porovná expozíciu záberov s prvým (len keď je zámok zapnutý): |EV| > 0,5 → zámok nedržal. Snímanie sa neprerušuje. */
+    private fun recomputeLockHeld(logNew: Boolean) {
+        val f0 = frames.firstOrNull()
+        val e0 = f0?.expSec
+        val i0 = f0?.iso
+        if (!exposureLocked || e0 == null || i0 == null) {
+            lockHeldState = null
+            return
+        }
+        var compared = false
+        var held = true
+        for ((k, f) in frames.withIndex()) {
+            if (k == 0) continue
+            val e = f.expSec ?: continue
+            val i = f.iso ?: continue
+            compared = true
+            val ev = evDiff(e0, i0, e, i)
+            if (ExposureWatch.exceeds(ev)) {
+                held = false
+                if (logNew && k == frames.size - 1) Log.w(TAG, "zámok expozície nedržal: záber $k má $e s ISO $i, prvý $e0 s ISO $i0, rozdiel ${"%.2f".format(ev)} EV")
+            }
+        }
+        lockHeldState = if (compared) held else null
     }
 
     private fun onFrameSaved(file: File, target: Int, shutterR: Mat3) {
@@ -600,6 +727,7 @@ class SphereCaptureActivity : SimpleActivity() {
             Toast.makeText(this, R.string.sfera_c_moved, Toast.LENGTH_SHORT).show()
             return
         }
+        savedHaptic()
         val first = !guide.hasFirstFrame
         var frameTarget = target
         if (first) {
@@ -613,7 +741,15 @@ class SphereCaptureActivity : SimpleActivity() {
         } else {
             guide.markCaptured(target)
         }
-        frames.add(SphereFrame(file.name, frameTarget, System.currentTimeMillis(), shutterR, moved))
+        val ex = frameExposure(file)
+        frames.add(
+            SphereFrame(
+                file.name, frameTarget, System.currentTimeMillis(), shutterR, moved,
+                expSec = ex.expSec, iso = ex.iso, aeState = ex.aeState, aeLockReq = ex.aeLockReq,
+            )
+        )
+        Log.i(TAG, "záber ${frames.size - 1}: expSec=${ex.expSec} iso=${ex.iso} aeState=${ex.aeState} aeLockReq=${ex.aeLockReq} zdroj=${ex.source}")
+        recomputeLockHeld(true)
         saveSession(false)
         addThumb(file, shutterR)
         busy = false
@@ -656,6 +792,8 @@ class SphereCaptureActivity : SimpleActivity() {
                 frames = frames.toList(),
                 startedMs = startedMs,
                 finished = finished,
+                lockConfirmed = if (exposureLocked) lockConfirmedState else null,
+                lockHeld = if (exposureLocked) lockHeldState else null,
             ).save(d)
         } catch (e: Throwable) {
             Toast.makeText(this, R.string.sfera_c_save_failed, Toast.LENGTH_SHORT).show()
@@ -665,15 +803,55 @@ class SphereCaptureActivity : SimpleActivity() {
     private fun lockExposure() {
         if (!binding.sphereLockExposure.isChecked) return
         exposureLocked = setAeAwbLock(true)
+        val s = lastSnap
+        Log.i(TAG, "zámok expozície nastavený=$exposureLocked, posledný stav AE=${s?.aeState} čas=${s?.expSec} iso=${s?.iso}")
+        if (exposureLocked) scheduleVerifyLock()
+    }
+
+    /** Po zamknutí počká ~700 ms a z náhľadu zistí, či kamera zámok prijala (AE_LOCK v požiadavke a AE_STATE LOCKED). */
+    private fun scheduleVerifyLock() {
+        lockChecked = false
+        lockConfirmedState = null
+        handler.removeCallbacks(verifyLockRunnable)
+        handler.postDelayed(verifyLockRunnable, 700)
+        updateLockText()
+    }
+
+    private fun verifyLock() {
+        if (isDestroyed || !exposureLocked) return
+        val s = lastSnap
+        val fresh = s != null && ExposureWatch.isFresh(s, SystemClock.elapsedRealtime())
+        // bez snímky z náhľadu (spätné volanie nefunguje) = neznáme
+        lockConfirmedState = if (fresh) lockConfirmed(s?.aeLockReq, s?.aeState) else null
+        lockChecked = true
+        Log.i(TAG, "overenie zámku: potvrdený=$lockConfirmedState aeLockReq=${s?.aeLockReq} aeState=${s?.aeState} čerstvá snímka=$fresh")
+        updateLockText()
+        saveSession(false)
+    }
+
+    private fun updateLockText() {
+        val res = when {
+            !exposureLocked || !lockChecked -> R.string.sfera_c_lock_exposure
+            lockConfirmedState == false -> R.string.sfera_c_lock_unconfirmed
+            else -> R.string.sfera_c_lock_confirmed
+        }
+        binding.sphereLockExposure.setText(res)
     }
 
     private fun unlockExposure() {
-        if (!exposureLocked) return
-        try {
-            camera?.let { Camera2CameraControl.from(it.cameraControl).clearCaptureRequestOptions() }
-        } catch (_: Throwable) {
+        handler.removeCallbacks(verifyLockRunnable)
+        handler.removeCallbacks(settleRunnable)
+        if (exposureLocked) {
+            try {
+                camera?.let { Camera2CameraControl.from(it.cameraControl).clearCaptureRequestOptions() }
+            } catch (_: Throwable) {
+            }
         }
         exposureLocked = false
+        lockChecked = false
+        lockConfirmedState = null
+        lockHeldState = null
+        updateLockText()
     }
 
     private fun setAeAwbLock(lock: Boolean): Boolean {
@@ -965,7 +1143,7 @@ class SphereCaptureActivity : SimpleActivity() {
         sessionDir = null
         resultDir = null
         headingDeg = null
-        exposureLocked = false
+        unlockExposure()
         busy = false
         lastState = null
         thumbShownFor = null
@@ -1019,6 +1197,9 @@ class SphereCaptureActivity : SimpleActivity() {
         const val EXTRA_SHOW_RESULT = "show_result"
         private const val PREFS = "galeria_sfera"
         private const val PREF_TIPS = "tips_shown"
+        private const val OPT_SHUTTER_SOUND = "shutter_sound"
+        private const val OPT_LOCK_EXPOSURE = "lock_exposure"
+        private const val TAG = "Sfera"
         private const val PREF_NOTIF_ASKED = "notif_asked"
     }
 }

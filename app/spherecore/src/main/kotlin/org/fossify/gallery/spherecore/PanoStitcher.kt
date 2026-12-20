@@ -10,6 +10,8 @@ class StitchOptions(
     val refine: Boolean = true,
     /** Vyrovnať jas/farbu medzi zábermi. */
     val gainCompensation: Boolean = true,
+    /** Zosvetliť celkovo podexponovanú guľu (99. percentil jasu < 200 → násobok najviac 1,8). */
+    val autoBrighten: Boolean = true,
     /** Hľadať švy mimo rozdielov (paralaxa, pohyb); false = švy len podľa geometrie. */
     val seamOptimization: Boolean = true,
     /** Počet pásiem viacpásmového prelínania; 0 = jednoduché plynulé prelínanie. */
@@ -54,6 +56,8 @@ class StitchResult(
     val gains: List<Double> = emptyList(),
     /** Stredný rozdiel farby (0..255) medzi susednými zábermi pozdĺž švov; NaN ak sa nemeral. */
     val seamMismatch: Double = Double.NaN,
+    /** Súčiniteľ zosvetlenia podexponovanej gule (1,0 = bez zmeny). */
+    val brightnessBoost: Double = 1.0,
 )
 
 class StitchCancelledException : RuntimeException("cancelled")

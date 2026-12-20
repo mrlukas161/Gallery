@@ -278,6 +278,16 @@ internal class PanoStitcherImpl(
             gains = GainCompensator.solve(lows, lw) { check() }
             note("zisky: " + gains.joinToString(" ") { "%.3f".format(it) })
         }
+        var boost = 1.0
+        if (opt.autoBrighten && lows.isNotEmpty()) {
+            val p99 = GainCompensator.p99Brightness(lows, gains)
+            if (p99 >= 0.0) {
+                boost = GainCompensator.brightnessBoost(p99)
+                note("jas gule: p99 ${"%.0f".format(p99)}, zosvetlenie ×${"%.2f".format(boost)}")
+                // horné orezanie 2,5 platí pred zosvetlením; po ňom sa už neorezáva
+                if (boost != 1.0) gains = DoubleArray(gains.size) { gains[it] * boost }
+            }
+        }
         progress(StitchStage.EXPOSURE, 0.33f)
 
         // ---------- 6. švy ----------
@@ -379,6 +389,7 @@ internal class PanoStitcherImpl(
             warnings = warnings.toList(),
             refinedRotations = rot.toList(), usedFrameIndices = used.map { it.idx },
             panoFrame = panoFrame, gains = gainOf.toList(), seamMismatch = seam.mismatch,
+            brightnessBoost = boost,
         )
     }
 

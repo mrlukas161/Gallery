@@ -22,6 +22,7 @@ internal object GainCompensator {
         val n = frames.size
         val a = Array(n) { DoubleArray(n) }
         val b = DoubleArray(n)
+        val weights = DoubleArray(n)
         val sn2 = SIGMA_N * SIGMA_N
         val sg2 = SIGMA_G * SIGMA_G
         for (i in 0 until n) {
@@ -56,6 +57,8 @@ internal object GainCompensator {
                     a[j][i] -= nn * ii * ij / sn2
                     b[i] += nn / sg2
                     b[j] += nn / sg2
+                    weights[i] += nn
+                    weights[j] += nn
                 }
                 m1.release(); m2.release(); wi.release(); wj.release()
             }
@@ -64,7 +67,51 @@ internal object GainCompensator {
         // rámce bez prekryvov: zisk 1
         for (i in 0 until n) if (a[i][i] == 0.0) { a[i][i] = 1.0; b[i] = 1.0 }
         val g = gauss(a, b) ?: DoubleArray(n) { 1.0 }
-        return DoubleArray(n) { g[it].coerceIn(0.5, 2.0) }
+        return normalizeGains(DoubleArray(n) { g[it].coerceIn(0.5, 2.0) }, weights)
+    }
+
+    /**
+     * Vynásobí zisky číslom k tak, aby vážený priemer bol 1 (riešenie Brown–Lowe je systematicky posunuté pod 1,
+     * čo by guľu stmavilo). Záber s váhou 0 (bez prekryvov) ostáva so ziskom 1 a priemer sa neúčastní.
+     * Potom orezanie na 0,4–2,5.
+     */
+    internal fun normalizeGains(gains: DoubleArray, weights: DoubleArray): DoubleArray {
+        var sw = 0.0
+        var sg = 0.0
+        for (i in gains.indices) {
+            if (weights[i] > 0.0) { sw += weights[i]; sg += weights[i] * gains[i] }
+        }
+        val k = if (sw > 0.0 && sg > 1e-9) sw / sg else 1.0
+        return DoubleArray(gains.size) { if (weights[it] > 0.0) (gains[it] * k).coerceIn(0.4, 2.5) else 1.0 }
+    }
+
+    /** Zosvetlenie podexponovanej gule: z 99. percentilu jasu (0..255) súčiniteľ najviac 1,8; p99 ≥ 200 = bez zmeny. */
+    internal fun brightnessBoost(p99: Double): Double =
+        if (p99 < 200.0) minOf(1.8, 225.0 / maxOf(p99, 1.0)) else 1.0
+
+    /** 99. percentil jasu (priemer kanálov) po uplatnení ziskov cez platné body (váha > W_THR); -1 keď nie je čo merať. */
+    fun p99Brightness(frames: List<LowFrame>, gains: DoubleArray): Double {
+        val hist = LongArray(256)
+        var total = 0L
+        for ((fi, f) in frames.withIndex()) {
+            val img = ByteArray(f.img.rows() * f.img.cols() * 3)
+            f.img.get(0, 0, img)
+            val w = ByteArray(f.wgt.rows() * f.wgt.cols())
+            f.wgt.get(0, 0, w)
+            val g = gains[fi]
+            for (p in w.indices) {
+                if ((w[p].toInt() and 0xFF) <= W_THR) continue
+                val o = p * 3
+                val v = ((img[o].toInt() and 0xFF) + (img[o + 1].toInt() and 0xFF) + (img[o + 2].toInt() and 0xFF)) / 3.0 * g
+                hist[v.roundToInt().coerceIn(0, 255)]++
+                total++
+            }
+        }
+        if (total == 0L) return -1.0
+        val target = total * 0.99
+        var acc = 0L
+        for (v in 0..255) { acc += hist[v]; if (acc >= target) return v.toDouble() }
+        return 255.0
     }
 
     private fun gauss(a: Array<DoubleArray>, b: DoubleArray): DoubleArray? {

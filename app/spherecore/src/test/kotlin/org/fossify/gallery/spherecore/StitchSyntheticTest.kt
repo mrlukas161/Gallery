@@ -116,7 +116,8 @@ class StitchSyntheticTest {
 
     private fun opts(width: Int = W, name: String, block: StitchOptions.() -> Unit = {}): StitchOptions {
         val dbg = File(SynthEval.outDir, "${name}_dbg")
-        return StitchOptions(outWidth = width, debugDir = dbg)
+        // autoBrighten vypnuté: tieto testy merajú geometriu a presnosť voči pravde bez úpravy jasu (zosvetlenie testujú f_ a g_)
+        return StitchOptions(outWidth = width, debugDir = dbg, autoBrighten = false)
     }
 
     private fun checkFarScene(s: SynthSession, name: String, minPsnr: Double) {
@@ -159,6 +160,45 @@ class StitchSyntheticTest {
         println("[gain] zapnuté: MAE ${"%.2f".format(cOn.meanAbs)} PSNR ${"%.2f".format(cOn.psnr)} nesúlad ${"%.2f".format(on.seamMismatch)} | vypnuté: MAE ${"%.2f".format(cOff.meanAbs)} PSNR ${"%.2f".format(cOff.psnr)} nesúlad ${"%.2f".format(off.seamMismatch)}")
         assertTrue("MAE ${cOn.meanAbs} vs ${cOff.meanAbs}", cOn.meanAbs < cOff.meanAbs * 0.85)
         assertTrue("nesúlad ${on.seamMismatch} vs ${off.seamMismatch}", on.seamMismatch < off.seamMismatch * 0.7)
+    }
+
+    /** Priemerný jas (0..255) výsledku cez body, ktoré nie sú čierne. */
+    private fun meanBrightness(res: StitchResult): Double {
+        val img = Imgcodecs.imread(res.outFile.absolutePath)
+        val a = ByteArray(img.cols() * img.rows() * 3)
+        img.get(0, 0, a)
+        var sum = 0.0
+        var n = 0
+        for (p in 0 until a.size / 3) {
+            val v = (a[p * 3].toInt() and 0xFF) + (a[p * 3 + 1].toInt() and 0xFF) + (a[p * 3 + 2].toInt() and 0xFF)
+            if (v < 6) continue
+            sum += v / 3.0
+            n++
+        }
+        img.release()
+        return if (n == 0) 0.0 else sum / n
+    }
+
+    @Test fun f_gainNormalizationDoesNotDarken() {
+        val flat = SyntheticSession.generate(farRoom, SynthEval.fresh("far_flat"), SynthParams(armM = 0.25, sensorNoiseDeg = 1.5, gainRange = 0.0, seed = 13, pivot = FAR_PIVOT))
+        val varied = SyntheticSession.generate(farRoom, SynthEval.fresh("far_varied"), SynthParams(armM = 0.25, sensorNoiseDeg = 1.5, gainRange = 0.35, seed = 13, pivot = FAR_PIVOT))
+        val a = stitch(flat, "f_flat", StitchOptions(outWidth = W, autoBrighten = false))
+        val b = stitch(varied, "f_varied", StitchOptions(outWidth = W, autoBrighten = false))
+        val ma = meanBrightness(a)
+        val mb = meanBrightness(b)
+        println("[normalizácia] jas rovnaké expozície ${"%.2f".format(ma)}, rozdielne ${"%.2f".format(mb)}, pomer ${"%.3f".format(mb / ma)}")
+        assertTrue("výsledok s rozdielnymi expozíciami stmavol: $mb vs $ma", mb >= 0.93 * ma)
+    }
+
+    @Test fun g_autoBrightenLiftsUnderexposedSphere() {
+        val dark = SyntheticSession.generate(farRoom, SynthEval.fresh("far_dark"), SynthParams(armM = 0.25, sensorNoiseDeg = 1.5, exposureScale = 0.4, seed = 16, pivot = FAR_PIVOT))
+        val off = stitch(dark, "g_dark_off", StitchOptions(outWidth = W, autoBrighten = false))
+        val on = stitch(dark, "g_dark_on", StitchOptions(outWidth = W, autoBrighten = true))
+        val mo = meanBrightness(off)
+        val mn = meanBrightness(on)
+        println("[zosvetlenie] vypnuté ${"%.2f".format(mo)}, zapnuté ${"%.2f".format(mn)}, boost ${"%.2f".format(on.brightnessBoost)}")
+        assertTrue("boost ${on.brightnessBoost}", on.brightnessBoost > 1.0)
+        assertTrue("zosvetlenie $mn vs $mo", mn >= 1.5 * mo)
     }
 
     @Test fun d_nearRoomSeams() {

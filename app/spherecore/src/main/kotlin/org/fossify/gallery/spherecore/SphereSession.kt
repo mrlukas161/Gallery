@@ -30,6 +30,11 @@ data class SphereFrame(
     val rCw: Mat3,
     /** O koľko stupňov sa mobil pohol počas expozície (kontrola ostrosti). */
     val movedDeg: Double = 0.0,
+    /** Expozícia záberu (voliteľné): expozičný čas v s, ISO, stav AE a či požiadavka niesla AE_LOCK. */
+    val expSec: Double? = null,
+    val iso: Int? = null,
+    val aeState: Int? = null,
+    val aeLockReq: Boolean? = null,
 )
 
 data class SphereSession(
@@ -45,6 +50,10 @@ data class SphereSession(
     val startedMs: Long = 0L,
     /** true = používateľ ukončil snímanie (aj predčasne); false = relácia je rozrobená. */
     val finished: Boolean = false,
+    /** Kamera po zamknutí hlásila stav AE LOCKED (null = neznáme). */
+    val lockConfirmed: Boolean? = null,
+    /** Žiadny záber sa neodchýlil od prvého o viac než 0,5 EV (null = neznáme). */
+    val lockHeld: Boolean? = null,
 ) {
     fun toJson(): String {
         val o = JSONObject()
@@ -56,6 +65,8 @@ data class SphereSession(
         o.put("exposureLocked", exposureLocked)
         o.put("startedMs", startedMs)
         o.put("finished", finished)
+        if (lockConfirmed != null) o.put("lockConfirmed", lockConfirmed)
+        if (lockHeld != null) o.put("lockHeld", lockHeld)
         o.put(
             "lens", JSONObject()
                 .put("zoomRatio", lens.zoomRatio)
@@ -69,14 +80,17 @@ data class SphereSession(
         for (f in frames) {
             val r = JSONArray()
             for (v in f.rCw.m) r.put(v)
-            arr.put(
-                JSONObject()
-                    .put("file", f.file)
-                    .put("target", f.target)
-                    .put("timeMs", f.timeMs)
-                    .put("movedDeg", f.movedDeg)
-                    .put("r", r)
-            )
+            val fo = JSONObject()
+                .put("file", f.file)
+                .put("target", f.target)
+                .put("timeMs", f.timeMs)
+                .put("movedDeg", f.movedDeg)
+                .put("r", r)
+            if (f.expSec != null) fo.put("expSec", f.expSec)
+            if (f.iso != null) fo.put("iso", f.iso)
+            if (f.aeState != null) fo.put("aeState", f.aeState)
+            if (f.aeLockReq != null) fo.put("aeLockReq", f.aeLockReq)
+            arr.put(fo)
         }
         o.put("frames", arr)
         return o.toString(1)
@@ -120,6 +134,10 @@ data class SphereSession(
                         timeMs = f.optLong("timeMs", 0L),
                         rCw = Mat3(DoubleArray(9) { r.getDouble(it) }),
                         movedDeg = f.optDouble("movedDeg", 0.0),
+                        expSec = if (f.has("expSec")) f.optDouble("expSec") else null,
+                        iso = if (f.has("iso")) f.optInt("iso") else null,
+                        aeState = if (f.has("aeState")) f.optInt("aeState") else null,
+                        aeLockReq = if (f.has("aeLockReq")) f.optBoolean("aeLockReq") else null,
                     )
                 )
             }
@@ -133,6 +151,8 @@ data class SphereSession(
                 frames = frames,
                 startedMs = o.optLong("startedMs", 0L),
                 finished = o.optBoolean("finished", false),
+                lockConfirmed = if (o.has("lockConfirmed")) o.optBoolean("lockConfirmed") else null,
+                lockHeld = if (o.has("lockHeld")) o.optBoolean("lockHeld") else null,
             )
         }
 

@@ -7,6 +7,9 @@
     <string name="sfera_c_lens_wide">Široký</string>
     <string name="sfera_c_lens_main">Hlavný</string>
     <string name="sfera_c_lock_exposure">Zamknúť expozíciu</string>
+    <string name="sfera_c_lock_confirmed">Expozícia zamknutá</string>
+    <string name="sfera_c_lock_unconfirmed">Zámok expozície nepotvrdený</string>
+    <string name="sfera_c_shutter_sound">Zvuk spúšte</string>
     <string name="sfera_c_undo">Späť o záber</string>
     <string name="sfera_c_done">Hotovo</string>
     <string name="sfera_c_shutter">Odfotiť</string>
@@ -16,6 +19,7 @@
     <string name="sfera_c_tip_1">Drž mobil na výšku a otáčaj ho okolo objektívu, nie okolo seba.</string>
     <string name="sfera_c_tip_2">Mier krúžkom na bod a chvíľu drž — odfotí sám.</string>
     <string name="sfera_c_tip_3">Blízke predmety (do 1,5 m) sa môžu na spojoch rozchádzať.</string>
+    <string name="sfera_c_tip_4">Jas celej gule určí prvý záber – začni tam, kde je svetlo priemerné, nie oproti oknu ani lampe.</string>
     <string name="sfera_c_tip_ok">Rozumiem</string>
 
     <string name="sfera_c_hint_first">Namier na horizont a stlač spúšť</string>
