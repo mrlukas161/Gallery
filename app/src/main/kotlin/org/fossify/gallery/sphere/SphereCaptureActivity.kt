@@ -81,6 +81,8 @@ class SphereCaptureActivity : SimpleActivity() {
     // ladiaci ukážkový režim (len DEBUG): am start … --ez demo_sweep true [--ei demo_max N]
     private var demo = false
     private var demoMax = 0
+    private var demoManualLock = false // ladenie: ručný zámok prepínačom pred prvým záberom (--ez demo_manual_lock true)
+    private var demoManualLockDone = false
     private var demoJitter = false // ladenie: simulované chvenie ruky (--ez demo_jitter true)
     private var demoHold = 0 // ladenie: po N zábere sa simulácia zastaví a ďalej ovláda používateľ
 
@@ -127,6 +129,8 @@ class SphereCaptureActivity : SimpleActivity() {
     // expozícia z výsledkov kamery (náhľad aj ostrý záber); píše vlákno kamery, číta hlavné
     @Volatile private var lastSnap: ExposureSnap? = null
     @Volatile private var lastStillSnap: ExposureSnap? = null
+    // len náhľad: ostrý záber môže mať iný čas a ISO pri rovnakom jase, zámok sa posudzuje z náhľadu
+    @Volatile private var lastPreviewSnap: ExposureSnap? = null
     private var captureStartMs = 0L
     private val exposureCallback = object : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
@@ -139,6 +143,7 @@ class SphereCaptureActivity : SimpleActivity() {
             )
             lastSnap = snap
             if (request.get(CaptureRequest.CONTROL_CAPTURE_INTENT) == CaptureRequest.CONTROL_CAPTURE_INTENT_STILL_CAPTURE) lastStillSnap = snap
+            else lastPreviewSnap = snap
         }
     }
 
@@ -148,13 +153,23 @@ class SphereCaptureActivity : SimpleActivity() {
     private var lockHeldState: Boolean? = null
     private val verifyLockRunnable = Runnable { verifyLock() }
     private var settleDeadlineMs = 0L
+    private var settleStartMs = 0L
+    private var lockRef: ExposureSnap? = null // expozícia náhľadu v čase overenia zámku
+    private var previewHeldState: Boolean? = null // drží náhľad expozíciu od zamknutia?
+    private var settleWhy = "" // do logu: prečo sa zamyká
+    private val lockWatchRunnable = object : Runnable { override fun run() { watchLock() } }
     private val settleRunnable = object : Runnable {
         override fun run() {
             if (isDestroyed || !exposureLocked) return
-            val settled = aeSettled(lastSnap?.aeState)
+            // rozhoduje len snímka náhľadu, ktorá prišla až po žiadosti o zámok (stará by mohla hlásiť ustálené z minula)
+            val s = lastPreviewSnap
+            val settled = s != null && s.atMs >= settleStartMs && aeSettled(s.aeState)
             if (settled || SystemClock.elapsedRealtime() >= settleDeadlineMs) {
-                Log.i(TAG, "návrat z pozadia: zámok po ustálení AE (aeState=${lastSnap?.aeState}, ustálené=$settled)")
-                if (setAeAwbLock(true)) scheduleVerifyLock()
+                Log.i(TAG, "zámok ($settleWhy): AE aeState=${s?.aeState} ustálené=$settled čas=${s?.expSec} iso=${s?.iso}")
+                if (setAeAwbLock(true)) scheduleVerifyLock() else {
+                    exposureLocked = false
+                    updateLockText()
+                }
             } else handler.postDelayed(this, 100)
         }
     }
@@ -198,6 +213,7 @@ class SphereCaptureActivity : SimpleActivity() {
         demoMax = if (demo) intent.getIntExtra("demo_max", 0) else 0
         demoHold = if (demo) intent.getIntExtra("demo_hold", 0) else 0
         demoJitter = demo && intent.getBooleanExtra("demo_jitter", false)
+        demoManualLock = demo && intent.getBooleanExtra("demo_manual_lock", false)
         binding.sphereGuide.setGuide(guide)
         setupClicks()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -228,9 +244,25 @@ class SphereCaptureActivity : SimpleActivity() {
         else if (mode == Mode.RESULT) handler.post(pollRunnable)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (mode == Mode.CAPTURE && exposureLocked) {
+            if (lockChecked) {
+                handler.removeCallbacks(lockWatchRunnable)
+                handler.postDelayed(lockWatchRunnable, 1000)
+            } else {
+                // zamykanie prerušila pauza
+                settleDeadlineMs = SystemClock.elapsedRealtime() + 1500L
+                handler.removeCallbacks(settleRunnable)
+                handler.post(settleRunnable)
+            }
+        }
+    }
+
     override fun onPause() {
         handler.removeCallbacks(settleRunnable)
         handler.removeCallbacks(verifyLockRunnable)
+        handler.removeCallbacks(lockWatchRunnable)
         super.onPause()
     }
 
@@ -267,8 +299,10 @@ class SphereCaptureActivity : SimpleActivity() {
         // voľby sa pamätajú; zámok platí od prvého záberu, zvuk sa smie prepínať aj počas snímania
         binding.sphereLockExposure.isChecked = optPrefs().getBoolean(OPT_LOCK_EXPOSURE, true)
         binding.sphereShutterSound.isChecked = optPrefs().getBoolean(OPT_SHUTTER_SOUND, true)
+        updateLockText()
         binding.sphereLockExposure.setOnCheckedChangeListener { _, checked ->
             optPrefs().edit().putBoolean(OPT_LOCK_EXPOSURE, checked).apply()
+            onLockSwitch(checked)
         }
         binding.sphereShutterSound.setOnCheckedChangeListener { _, checked ->
             optPrefs().edit().putBoolean(OPT_SHUTTER_SOUND, checked).apply()
@@ -526,10 +560,18 @@ class SphereCaptureActivity : SimpleActivity() {
             camera?.cameraControl?.setZoomRatio(lens.zoomRatio.toFloat())
             if (exposureLocked) {
                 // nezamykať hneď po štarte kamery (neustálená hodnota): počkať na CONVERGED/FLASH_REQUIRED, najviac 2,5 s
-                handler.removeCallbacks(settleRunnable)
-                settleDeadlineMs = SystemClock.elapsedRealtime() + 2500L
-                handler.postDelayed(settleRunnable, 100)
+                // voľby Camera2CameraControl môžu prežiť nové viazanie kamery a zamkli by neustálenú hodnotu
+                setAeAwbLock(false)
+                beginLock("návrat z pozadia", 2500L)
             }
+        }
+        if (demo && demoManualLock && !demoManualLockDone) {
+            demoManualLockDone = true
+            handler.postDelayed({
+                if (isDestroyed) return@postDelayed
+                binding.sphereLockExposure.isChecked = false
+                binding.sphereLockExposure.isChecked = true
+            }, 300)
         }
         if (demo) handler.postDelayed({ demoFirstShot() }, 1500)
     }
@@ -563,6 +605,7 @@ class SphereCaptureActivity : SimpleActivity() {
     }
 
     private fun applyLens(wide: Boolean) {
+        if (exposureLocked && frames.isEmpty()) unlockExposure()
         wideChosen = wide
         val zoom = if (wide && minZoom < 0.95f) minZoom else 1f
         camera?.cameraControl?.setZoomRatio(zoom)
@@ -699,6 +742,7 @@ class SphereCaptureActivity : SimpleActivity() {
         val i0 = f0?.iso
         if (!exposureLocked || e0 == null || i0 == null) {
             lockHeldState = null
+            updateLockText()
             return
         }
         var compared = false
@@ -715,6 +759,7 @@ class SphereCaptureActivity : SimpleActivity() {
             }
         }
         lockHeldState = if (compared) held else null
+        updateLockText()
     }
 
     private fun onFrameSaved(file: File, target: Int, shutterR: Mat3) {
@@ -792,7 +837,7 @@ class SphereCaptureActivity : SimpleActivity() {
                 startedMs = startedMs,
                 finished = finished,
                 lockConfirmed = if (exposureLocked) lockConfirmedState else null,
-                lockHeld = if (exposureLocked) lockHeldState else null,
+                lockHeld = if (exposureLocked) ExposureWatch.mergeHeld(lockHeldState, previewHeldState) else null,
             ).save(d)
         } catch (e: Throwable) {
             Toast.makeText(this, R.string.sfera_c_save_failed, Toast.LENGTH_SHORT).show()
@@ -801,10 +846,52 @@ class SphereCaptureActivity : SimpleActivity() {
 
     private fun lockExposure() {
         if (!binding.sphereLockExposure.isChecked) return
-        exposureLocked = setAeAwbLock(true)
-        val s = lastSnap
-        Log.i(TAG, "zámok expozície nastavený=$exposureLocked, posledný stav AE=${s?.aeState} čas=${s?.expSec} iso=${s?.iso}")
-        if (exposureLocked) scheduleVerifyLock()
+        if (exposureLocked) return // ručný zámok pred prvým záberom ostáva
+        beginLock("prvý záber", 1000L)
+    }
+
+    /** Zamkne expozíciu po ustálení AE (CONVERGED/FLASH_REQUIRED), najneskôr po waitMs. */
+    private fun beginLock(why: String, waitMs: Long) {
+        exposureLocked = true
+        lockChecked = false
+        lockConfirmedState = null
+        previewHeldState = null
+        lockRef = null
+        settleWhy = why
+        handler.removeCallbacks(settleRunnable)
+        handler.removeCallbacks(verifyLockRunnable)
+        handler.removeCallbacks(lockWatchRunnable)
+        settleStartMs = SystemClock.elapsedRealtime()
+        settleDeadlineMs = settleStartMs + waitMs
+        handler.post(settleRunnable)
+        updateLockText()
+    }
+
+    /** Ťuknutie na prepínač pred prvým záberom: zapnutie zamyká hneď, vypnutie odomyká. */
+    private fun onLockSwitch(checked: Boolean) {
+        if (frames.isNotEmpty() || mode != Mode.CAPTURE) { updateLockText(); return }
+        if (checked) {
+            if (camera == null) { updateLockText(); return } // kamera ešte nebeží: ostane „zamkne prvý záber“
+            beginLock("ručne prepínačom", 1500L)
+            Toast.makeText(this, R.string.sfera_c_lock_now_toast, Toast.LENGTH_SHORT).show()
+        } else unlockExposure()
+    }
+
+    private fun watchLock() {
+        if (isDestroyed || !exposureLocked || !lockChecked || mode != Mode.CAPTURE) return
+        val s = lastPreviewSnap
+        if (s != null && ExposureWatch.isFresh(s, SystemClock.elapsedRealtime())) {
+            val conf = lockConfirmed(s.aeLockReq, s.aeState)
+            val held = ExposureWatch.previewHeld(lockRef, s)
+            if (conf != lockConfirmedState || held != previewHeldState) {
+                Log.i(TAG, "sledovanie zámku: potvrdený=$conf drží=$held aeLockReq=${s.aeLockReq} aeState=${s.aeState} čas=${s.expSec} iso=${s.iso}, pri zamknutí čas=${lockRef?.expSec} iso=${lockRef?.iso}")
+                lockConfirmedState = conf
+                previewHeldState = held
+                updateLockText()
+                if (frames.isNotEmpty()) saveSession(false)
+            }
+        }
+        handler.postDelayed(lockWatchRunnable, 1000)
     }
 
     /** Po zamknutí počká ~700 ms a z náhľadu zistí, či kamera zámok prijala (AE_LOCK v požiadavke a AE_STATE LOCKED). */
@@ -818,21 +905,31 @@ class SphereCaptureActivity : SimpleActivity() {
 
     private fun verifyLock() {
         if (isDestroyed || !exposureLocked) return
-        val s = lastSnap
+        val s = lastPreviewSnap
         val fresh = s != null && ExposureWatch.isFresh(s, SystemClock.elapsedRealtime())
         // bez snímky z náhľadu (spätné volanie nefunguje) = neznáme
         lockConfirmedState = if (fresh) lockConfirmed(s?.aeLockReq, s?.aeState) else null
+        if (fresh && s != null && s.expNs > 0 && s.iso > 0) lockRef = s
         lockChecked = true
+        handler.removeCallbacks(lockWatchRunnable)
+        handler.postDelayed(lockWatchRunnable, 1000)
         Log.i(TAG, "overenie zámku: potvrdený=$lockConfirmedState aeLockReq=${s?.aeLockReq} aeState=${s?.aeState} čerstvá snímka=$fresh")
         updateLockText()
         saveSession(false)
     }
 
     private fun updateLockText() {
-        val res = when {
-            !exposureLocked || !lockChecked -> R.string.sfera_c_lock_exposure
-            lockConfirmedState == false -> R.string.sfera_c_lock_unconfirmed
-            else -> R.string.sfera_c_lock_confirmed
+        val label = ExposureWatch.lockLabel(
+            binding.sphereLockExposure.isChecked, exposureLocked, lockChecked, lockConfirmedState,
+            ExposureWatch.mergeHeld(lockHeldState, previewHeldState)
+        )
+        val res = when (label) {
+            LockLabel.OFF -> R.string.sfera_c_lock_exposure
+            LockLabel.PENDING -> R.string.sfera_c_lock_pending
+            LockLabel.LOCKING -> R.string.sfera_c_lock_locking
+            LockLabel.LOCKED -> R.string.sfera_c_lock_confirmed
+            LockLabel.UNCONFIRMED -> R.string.sfera_c_lock_unconfirmed
+            LockLabel.NOT_HELD -> R.string.sfera_c_lock_not_held
         }
         binding.sphereLockExposure.setText(res)
     }
@@ -840,6 +937,9 @@ class SphereCaptureActivity : SimpleActivity() {
     private fun unlockExposure() {
         handler.removeCallbacks(verifyLockRunnable)
         handler.removeCallbacks(settleRunnable)
+        handler.removeCallbacks(lockWatchRunnable)
+        lockRef = null
+        previewHeldState = null
         if (exposureLocked) {
             try {
                 camera?.let { Camera2CameraControl.from(it.cameraControl).clearCaptureRequestOptions() }

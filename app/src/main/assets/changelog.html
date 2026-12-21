@@ -51,6 +51,16 @@
 </div>
 
 <div class="ver">
+  <h2><span class="v">0.67.8</span> <span class="d">Sféra – zámok expozície zamkne hneď a ukazuje, či drží</span></h2>
+  <ul>
+    <li><span class="tag t-fix">OPRAVA</span> <b>Prepínač zámku expozície pred prvým záberom nerobil nič:</b> expozícia sa zamykala až po uložení prvého záberu a prepínač to nehovoril. Teraz ťuknutie na prepínač zamkne expozíciu hneď podľa toho, kam práve mieriš; vypnutie ju odomkne.</li>
+    <li><span class="tag t-new">NOVÉ</span> <b>Prepínač hovorí, čo sa deje:</b> „Expozíciu zamkne prvý záber“ (zapnutý z minula, ešte nezamknuté), „Expozícia zamknutá“, „Zámok expozície nepotvrdený“ (kamera zámok nehlási) a „Zámok expozície nedrží“ (jas sa aj tak mení). Appka to kontroluje každú sekundu počas celého snímania.</li>
+    <li><span class="tag t-fix">ÚPRAVA</span> Zamyká sa až po ustálení expozície; po návrate z pozadia sa zámok najprv uvoľní a zamkne nanovo.</li>
+  </ul>
+  <div class="test">🔎 <b>Vyskúšaj:</b> namier na priemerne svetlé miesto, prepínač zámku vypni a zapni – má napísať „Expozícia zamknutá“. Potom namier na lampu alebo okno: obraz sa nemá stmaviť. Ak sa stmaví alebo prepínač napíše niečo iné, napíš mi presne ten text.</div>
+</div>
+
+<div class="ver">
   <h2><span class="v">0.67.7</span> <span class="d">Sféra – zvuk spúšte sa naozaj dá vypnúť (Xiaomi)</span></h2>
   <ul>
     <li><span class="tag t-fix">OPRAVA</span> <b>Zvuk spúšte hral stále:</b> mobily Xiaomi hlásia zvuk spúšte ako „povinný“ a appka ho preto prehrala bez ohľadu na prepínač, tichý režim aj hlasitosť. Teraz rozhoduje len prepínač „Zvuk spúšte“ a režim zvonenia: pri vypnutom prepínači, v tichom režime a pri vibráciách nezaznie nič.</li>

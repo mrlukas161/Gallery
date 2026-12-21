@@ -9,6 +9,10 @@
     <string name="sfera_c_lock_exposure">Zamknúť expozíciu</string>
     <string name="sfera_c_lock_confirmed">Expozícia zamknutá</string>
     <string name="sfera_c_lock_unconfirmed">Zámok expozície nepotvrdený</string>
+    <string name="sfera_c_lock_pending">Expozíciu zamkne prvý záber</string>
+    <string name="sfera_c_lock_locking">Zamykám expozíciu…</string>
+    <string name="sfera_c_lock_not_held">Zámok expozície nedrží</string>
+    <string name="sfera_c_lock_now_toast">Expozícia zamknutá podľa toho, kam práve mieriš</string>
     <string name="sfera_c_shutter_sound">Zvuk spúšte</string>
     <string name="sfera_c_undo">Späť o záber</string>
     <string name="sfera_c_done">Hotovo</string>
@@ -19,7 +23,7 @@
     <string name="sfera_c_tip_1">Drž mobil na výšku a otáčaj ho okolo objektívu, nie okolo seba.</string>
     <string name="sfera_c_tip_2">Mier krúžkom na bod a chvíľu drž — odfotí sám.</string>
     <string name="sfera_c_tip_3">Blízke predmety (do 1,5 m) sa môžu na spojoch rozchádzať.</string>
-    <string name="sfera_c_tip_4">Jas celej gule určí prvý záber – začni tam, kde je svetlo priemerné, nie oproti oknu ani lampe.</string>
+    <string name="sfera_c_tip_4">Jas celej gule určí prvý záber – začni tam, kde je svetlo priemerné, nie oproti oknu ani lampe. Alebo namier na priemerné svetlo a ešte pred prvým záberom vypni a zapni zámok expozície.</string>
     <string name="sfera_c_tip_ok">Rozumiem</string>
 
     <string name="sfera_c_hint_first">Namier na horizont a stlač spúšť</string>

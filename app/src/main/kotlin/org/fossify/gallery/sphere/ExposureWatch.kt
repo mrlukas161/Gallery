@@ -51,7 +51,38 @@ object ExposureWatch {
 
     /** Odchýlka je neprijateľná (|EV| nad hranicou)? */
     fun exceeds(ev: Double): Boolean = abs(ev) > MAX_EV_DIFF
+
+    /**
+     * switchOn = prepínač zapnutý; locked = zámok poslaný kamere (alebo sa naň čaká);
+     * checked = overenie už prebehlo; confirmed = kamera hlási LOCKED (null = neznáme);
+     * held = expozícia sa od zamknutia nezmenila (null = neznáme).
+     */
+    fun lockLabel(switchOn: Boolean, locked: Boolean, checked: Boolean, confirmed: Boolean?, held: Boolean?): LockLabel = when {
+        !switchOn -> LockLabel.OFF
+        !locked -> LockLabel.PENDING
+        !checked -> LockLabel.LOCKING
+        held == false -> LockLabel.NOT_HELD
+        confirmed == false -> LockLabel.UNCONFIRMED
+        else -> LockLabel.LOCKED
+    }
+
+    /** Drží náhľad expozíciu zo zamknutia? null = nie je z čoho rozhodnúť (chýba snímka alebo čas/ISO). */
+    fun previewHeld(ref: ExposureSnap?, now: ExposureSnap?): Boolean? {
+        if (ref == null || now == null) return null
+        if (ref.expNs <= 0L || ref.iso <= 0 || now.expNs <= 0L || now.iso <= 0) return null
+        return !exceeds(evDiff(ref.expSec, ref.iso, now.expSec, now.iso))
+    }
+
+    /** Spojí dva zdroje (zábery, náhľad): false ak aspoň jeden false, true ak aspoň jeden true, inak null. */
+    fun mergeHeld(a: Boolean?, b: Boolean?): Boolean? = when {
+        a == false || b == false -> false
+        a == true || b == true -> true
+        else -> null
+    }
 }
+
+/** Čo má prepínač zámku expozície práve ukazovať. */
+enum class LockLabel { OFF, PENDING, LOCKING, LOCKED, UNCONFIRMED, NOT_HELD }
 
 fun evDiff(expSecA: Double, isoA: Int, expSecB: Double, isoB: Int): Double =
     ExposureWatch.evDiff(expSecA, isoA, expSecB, isoB)
