@@ -654,8 +654,7 @@ class SphereCaptureActivity : SimpleActivity() {
     private fun feedback() {
         try {
             val ringer = (getSystemService(AUDIO_SERVICE) as? AudioManager)?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
-            val must = Build.VERSION.SDK_INT >= 33 && MediaActionSound.mustPlayShutterSound()
-            if (!shutterSoundAllowed(ringer, binding.sphereShutterSound.isChecked, must)) return
+            if (!shutterSoundAllowed(ringer, binding.sphereShutterSound.isChecked)) return
             if (sound == null) sound = MediaActionSound().also { it.load(MediaActionSound.SHUTTER_CLICK) }
             sound?.play(MediaActionSound.SHUTTER_CLICK)
         } catch (_: Throwable) {

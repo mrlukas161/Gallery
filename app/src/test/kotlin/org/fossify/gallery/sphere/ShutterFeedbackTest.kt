@@ -7,20 +7,17 @@ import org.junit.Test
 
 class ShutterFeedbackTest {
     @Test fun normalAndEnabled_plays() =
-        assertTrue(shutterSoundAllowed(AudioManager.RINGER_MODE_NORMAL, userEnabled = true, mustPlay = false))
+        assertTrue(shutterSoundAllowed(AudioManager.RINGER_MODE_NORMAL, userEnabled = true))
 
     @Test fun silent_noSound() =
-        assertFalse(shutterSoundAllowed(AudioManager.RINGER_MODE_SILENT, userEnabled = true, mustPlay = false))
+        assertFalse(shutterSoundAllowed(AudioManager.RINGER_MODE_SILENT, userEnabled = true))
 
     @Test fun vibrate_noSound() =
-        assertFalse(shutterSoundAllowed(AudioManager.RINGER_MODE_VIBRATE, userEnabled = true, mustPlay = false))
+        assertFalse(shutterSoundAllowed(AudioManager.RINGER_MODE_VIBRATE, userEnabled = true))
 
-    @Test fun disabledByUser_noSound() =
-        assertFalse(shutterSoundAllowed(AudioManager.RINGER_MODE_NORMAL, userEnabled = false, mustPlay = false))
-
-    @Test fun mustPlay_alwaysPlays() {
+    @Test fun disabledByUser_neverPlays() {
         for (mode in listOf(AudioManager.RINGER_MODE_NORMAL, AudioManager.RINGER_MODE_SILENT, AudioManager.RINGER_MODE_VIBRATE)) {
-            for (user in listOf(true, false)) assertTrue(shutterSoundAllowed(mode, user, mustPlay = true))
+            assertFalse(shutterSoundAllowed(mode, userEnabled = false))
         }
     }
 }
