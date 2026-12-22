@@ -8,7 +8,7 @@
      dostal „Origin: null“ a server by ho odmietol (kontrola Origin pri zmenách) -->
 <meta name="referrer" content="same-origin">
 <!-- poradie verzie webu: pomocník v PC (tools/galeria_pc) podľa neho použije novšiu z dvojice súbor v PC / stránka z mobilu -->
-<meta name="gp-web" content="676">
+<meta name="gp-web" content="677">
 <title>Galéria+ Sync</title>
 <style>
   :root{
@@ -374,7 +374,7 @@
   <h1>Galéria+ Sync</h1>
   <span class="count" id="count" aria-live="polite">…</span>
   <label class="sr" for="q">Hľadať</label>
-  <input type="search" id="q" title="Názov, priečinok alebo čas: 2024, jún 2024, 21.12.2025, 2023–2024, od 1.6.2024 do 15.6.2024" placeholder="Hľadať názov, text na fotke, čas (jún 2024)…" autocomplete="off">
+  <input type="search" id="q" title="Názov, priečinok alebo čas: 2024, jún 2024, 21.12.2025, 2023–2024, od 1.6.2024 do 15.6.2024" placeholder="Hľadať názov, text na fotke, miesto, čas (jún 2024)…" autocomplete="off">
   <label class="sr" for="filter">Filter</label>
   <select id="filter" title="Filter (F)">
     <option value="all">Všetko</option>
@@ -787,6 +787,18 @@ var GCore = (function () {
   // hide = „Skryť označené na zmazanie“: označené zmiznú (okrem filtra „Na zmazanie“); fav = obľúbené (Set)
   // folder = celá cesta priečinka (folderOf) alebo prázdne = všetko
   // hits = Set id fotiek, na ktorých mobil našiel hľadaný text (OCR) – rátajú sa ako zhoda
+  // kľúč polohy na ~1 km (rovnaké miesto = jedno hľadanie názvu v počítači)
+  function placeKey(it) {
+    return it && typeof it.lat === "number" && typeof it.lon === "number" ? Math.round(it.lat * 100) / 100 + "," + Math.round(it.lon * 100) / 100 : null;
+  }
+  // najčastejšie miesta v úseku zoznamu (nadpis dňa): ["Prešov", "Košice"]
+  function topPlaces(view, start, end, max) {
+    var n = {}, out = [];
+    for (var i = start; i <= end; i++) { var p = view[i] && view[i].place; if (p) n[p] = (n[p] || 0) + 1; }
+    for (var k in n) out.push(k);
+    out.sort(function (a, b) { return n[b] - n[a] || (a < b ? -1 : 1); });
+    return out.slice(0, max || 2);
+  }
   function filterItems(items, q, f, marked, synced, hide, fav, folder, hits) {
     var tm = parseTime(q || "");
     q = (tm ? tm.rest : (q || "")).trim().toLowerCase();
@@ -795,7 +807,7 @@ var GCore = (function () {
       if (hide && marked.has(it.id)) return false;
       if (folder && folderOf(it) !== folder) return false;
       if (tm && !(it.taken >= tm.from && it.taken < tm.to)) return false;
-      if (q && !(hits && hits.has(it.id)) && fold(it.name + " " + (it.dir || "") + " " + (it.relpath || it.bucket || "")).toLowerCase().indexOf(q) < 0) return false;
+      if (q && !(hits && hits.has(it.id)) && fold(it.name + " " + (it.dir || "") + " " + (it.relpath || it.bucket || "") + " " + (it.place || "")).toLowerCase().indexOf(q) < 0) return false;
       switch (f) {
         case "new": return !synced.has(it.id);
         case "synced": return synced.has(it.id);
@@ -1866,7 +1878,7 @@ var GCore = (function () {
     byDate: byDate, applyDelta: applyDelta, isImage: isImage, filterItems: filterItems, filterOrder: filterOrder,
     browserNative: browserNative, dlName: dlName,
     FAV_MAX: FAV_MAX, favChunks: favChunks, favPlan: favPlan, favChanged: favChanged, favPrev: favPrev, absorbFav: absorbFav,
-    favNeedsFetch: favNeedsFetch, liveState: liveState, fileParams: fileParams, query: query, selLabel: selLabel, markBtnText: markBtnText, folderOf: folderOf, dayKey: dayKey, monthKey: monthKey, groupLabel: groupLabel, gridLayout: gridLayout, gridMoveVis: gridMoveVis, parseTime: parseTime, stackView: stackView, MONTHS: MONTHS, folderName: folderName, folderList: folderList, onPhoto: onPhoto, mvNorm: mvNorm, mvFolders: mvFolders, mvRecent: mvRecent, relOfPath: relOfPath, xAction: xAction, XMODE_TXT: XMODE_TXT, selDiff: selDiff,
+    favNeedsFetch: favNeedsFetch, liveState: liveState, fileParams: fileParams, query: query, selLabel: selLabel, markBtnText: markBtnText, folderOf: folderOf, dayKey: dayKey, monthKey: monthKey, placeKey: placeKey, topPlaces: topPlaces, groupLabel: groupLabel, gridLayout: gridLayout, gridMoveVis: gridMoveVis, parseTime: parseTime, stackView: stackView, MONTHS: MONTHS, folderName: folderName, folderList: folderList, onPhoto: onPhoto, mvNorm: mvNorm, mvFolders: mvFolders, mvRecent: mvRecent, relOfPath: relOfPath, xAction: xAction, XMODE_TXT: XMODE_TXT, selDiff: selDiff,
     DRAG_MULTI_TXT: DRAG_MULTI_TXT, clipSrc: clipSrc, flagsTip: flagsTip, CLIP_INSECURE_TXT: CLIP_INSECURE_TXT,
     ZIP_PARALLEL: ZIP_PARALLEL, zipFree: zipFree,
     stateOf: stateOf, markedCount: markedCount, sortGroups: sortGroups, filterGroups: filterGroups,
@@ -2156,6 +2168,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       applyFeatures(true);
       applyFilter(true);
       stackLoad();
+      placesLoad();
       get("/api/groupstate").then(function (g) { S.gstates = g.states || {}; refreshGroupViews(); }).catch(function () { });
       if (hasFav()) refreshFavs(); // pri štarte aj celom načítaní: server si pri tom obnoví obľúbené z appky
     }).catch(function (e) {
@@ -2198,6 +2211,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       if (hadSel && !S.sel.size) selSync();
       absorbStateFields(r.upserts, false);
     }
+    placesLoad();
     keepMarks(since);
     S.gen = r.gen;
     S.groupsGen = -2; // skupiny sú zastarané
@@ -2709,6 +2723,31 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       og.hidden = !(r.groups || []).length;
     }).catch(function () { DOCS.loaded = false; });
   }
+
+  // ================= miesta (poloha z mobilu → názov zo zoznamu GeoNames v počítači) =================
+  // Súradnice idú len do pomocníka v tomto počítači (/pc/miesta), nikam na internet.
+  var PLC = { names: new Map(), busy: false, src: "" };
+  function placesApply() {
+    var any = false;
+    S.items.forEach(function (it) { var k = C.placeKey(it); if (k && PLC.names.get(k)) { it.place = PLC.names.get(k); any = true; } });
+    return any;
+  }
+  function placesLoad() {
+    if (document.documentElement.dataset.pc !== "1" || PLC.busy || !S.items || !S.items.length) return;
+    var keys = [], seen = {};
+    S.items.forEach(function (it) { var k = C.placeKey(it); if (k && !PLC.names.has(k) && !seen[k]) { seen[k] = 1; keys.push(k); } });
+    if (!keys.length) { placesApply(); return; }
+    keys = keys.slice(0, 20000);
+    var pts = [];
+    keys.forEach(function (k) { var a = k.split(","); pts.push(+a[0], +a[1]); });
+    PLC.busy = true;
+    post("/pc/miesta", { pts: pts }).then(function (r) {
+      keys.forEach(function (k, i) { PLC.names.set(k, (r.names && r.names[i]) || ""); });
+      PLC.src = r.src || "";
+      if (placesApply()) { applyFilter(false, true); renderHdrs(0, 0, true, true); }
+    }).catch(function () { }).then(function () { PLC.busy = false; });
+  }
+  function hdrPlaces(h) { var p = C.topPlaces(S.view, h.start, h.end, 2); return p.length ? " · 📍 " + p.join(", ") : ""; }
 
   // ================= séria (burst) ako kôpka =================
   // Skupiny série počíta mobil (/api/groups, tie isté ako „Podobné a duplikáty“). Kôpka = prvá zobrazená fotka série;
@@ -3228,7 +3267,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     });
     selSync(); repaintMounted(); updateSelbar(); renderHdrs(0, 0, true, true);
   }
-  function hdrText(h) { return C.groupLabel(DG.mode, h.ms) + " · " + C.photos(h.end - h.start + 1); }
+  function hdrText(h) { return C.groupLabel(DG.mode, h.ms) + " · " + C.photos(h.end - h.start + 1) + hdrPlaces(h); }
   function renderHdrs(lo, hi, force, keep) {
     var L = GV.L;
     if (keep) { var top = -grid.getBoundingClientRect().top; lo = top - 3 * GV.rowH; hi = top + window.innerHeight + 3 * GV.rowH; }
@@ -3240,7 +3279,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       var e = el("div", "ghdr"), b = el("button");
       b.type = "button"; b.title = "Vybrať celý deň (znova = odznačiť)"; b.setAttribute("aria-pressed", hdrSel(h) ? "true" : "false");
       b.addEventListener("click", function () { hdrToggle(h); });
-      e.appendChild(b); e.appendChild(el("span", "", C.groupLabel(DG.mode, h.ms))); e.appendChild(el("small", "", C.photos(h.end - h.start + 1)));
+      e.appendChild(b); e.appendChild(el("span", "", C.groupLabel(DG.mode, h.ms))); e.appendChild(el("small", "", C.photos(h.end - h.start + 1) + hdrPlaces(h)));
+      if (PLC.src) e.title = PLC.src;
       e.style.top = h.y + "px"; e.style.height = DG.hdrH + "px";
       grid.appendChild(e); DG.els.set(k, e);
     });
@@ -3254,12 +3294,12 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if (top < L.hdrs[0].y + DG.hdrH) { s.classList.remove("on"); return; }
     while (a < b) { var m = (a + b + 1) >> 1; if (L.hdrs[m].y <= top) a = m; else b = m - 1; }
     var h = L.hdrs[a];
-    if (s.dataset.k !== String(h.key) + "|" + hdrSel(h)) {
-      s.dataset.k = String(h.key) + "|" + hdrSel(h);
+    if (s.dataset.k !== String(h.key) + "|" + hdrSel(h) + "|" + PLC.names.size) {
+      s.dataset.k = String(h.key) + "|" + hdrSel(h) + "|" + PLC.names.size;
       s.textContent = "";
       var btn = el("button"); btn.type = "button"; btn.title = "Vybrať celý deň"; btn.setAttribute("aria-pressed", hdrSel(h) ? "true" : "false");
       btn.addEventListener("click", function () { hdrToggle(h); s.dataset.k = ""; stickyHdr(); });
-      s.appendChild(btn); s.appendChild(el("span", "", C.groupLabel(DG.mode, h.ms))); s.appendChild(el("small", "", C.photos(h.end - h.start + 1)));
+      s.appendChild(btn); s.appendChild(el("span", "", C.groupLabel(DG.mode, h.ms))); s.appendChild(el("small", "", C.photos(h.end - h.start + 1) + hdrPlaces(h)));
     }
     s.classList.add("on");
   }

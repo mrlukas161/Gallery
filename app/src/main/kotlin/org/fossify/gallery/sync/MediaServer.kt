@@ -545,7 +545,7 @@ class MediaServer(
         val sinceGen = param(session, "sinceGen")?.toLongOrNull()
         val since = param(session, "since")?.toLongOrNull()
         val stateGen = SyncStore.stateGen(syncPrefs)
-        val etag = ETags.of("l", epoch, s.gen, stateGen, sinceGen ?: "a", since ?: "a")
+        val etag = ETags.of("l", epoch, s.gen, stateGen, text.geoCount(), sinceGen ?: "a", since ?: "a")
         if (ETags.matches(session.headers["if-none-match"], etag)) return Http.notModified(etag)
         val marked = SyncStore.markedPaths(syncPrefs)
         val synced = SyncedStore.syncedMap(syncPrefs)

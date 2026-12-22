@@ -957,3 +957,15 @@ test("sféra: hlavička sa číta len pri širokej fotke alebo podľa mena, bez 
   assert.equal(C.sphereGuess(im({ w: 8000, h: 3000 })), null);
   assert.equal(C.sphereGuess(im({ w: 6000, h: 3000 })).u1, 1);
 });
+
+test("miesta: kľúč polohy na ~1 km a najčastejšie miesta dňa", () => {
+  assert.equal(C.placeKey({ lat: 48.98333, lon: 21.23333 }), "48.98,21.23");
+  assert.equal(C.placeKey({ lat: null, lon: 21 }), null);
+  assert.equal(C.placeKey({}), null);
+  const v = [{ place: "Prešov" }, { place: "Košice" }, { place: "Prešov" }, {}, { place: "Ihľany" }];
+  assert.deepEqual([...C.topPlaces(v, 0, 4, 2)], ["Prešov", "Ihľany"]);
+  assert.deepEqual([...C.topPlaces(v, 3, 3, 2)], []);
+  const items = [{ id: 1, name: "a.jpg", place: "Prešov", taken: Date.UTC(2024, 5, 3) }, { id: 2, name: "b.jpg", place: "Wien (AT)", taken: Date.UTC(2024, 5, 3) }];
+  assert.deepEqual([...C.filterItems(items, "presov", "all", new Set(), new Map())].map((x) => x.id), [1]);
+  assert.deepEqual([...C.filterItems(items, "jún 2024 wien", "all", new Set(), new Map())].map((x) => x.id), [2]);
+});

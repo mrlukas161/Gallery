@@ -6,6 +6,8 @@
 // Nič sa nikam nezapisuje a k mobilu sa nepripája; fotky sú obrázky SVG s číslom.
 "use strict";
 const http = require("node:http");
+// poloha pár skúšobných fotiek (Prešov, Košice, Viedeň) – ako lat/lon v /api/list z mobilu s polohou
+const GEO = { 1: [48.99839, 21.23393], 2: [48.99, 21.24], 3: [48.71644, 21.26108], 4: [48.20849, 16.37208] };
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -76,7 +78,7 @@ http.createServer(async (req, res) => {
   if (p === "/api/login") { json(res, { ok: true }); return; }
   if (p === "/api/ping") { json(res, { epoch: "e1", gen, stateGen, favGen, allFiles: true, recycleBin: true, features: ["favorites", "motion", "move", "textsearch", "docs", "geo"] }); return; }
   if (p === "/api/list") {
-    const out = (it) => Object.assign({ ...it, relpath: it.bucket + "/" + it.name, marked: marked.has(it.id) }, favs.has(it.id) ? { fav: true } : {}, MOTION_LIST.has(it.id) ? { motion: true } : {});
+    const out = (it) => Object.assign({ ...it, relpath: it.bucket + "/" + it.name, marked: marked.has(it.id) }, favs.has(it.id) ? { fav: true } : {}, MOTION_LIST.has(it.id) ? { motion: true } : {}, GEO[it.id] ? { lat: GEO[it.id][0], lon: GEO[it.id][1] } : {});
     json(res, { gen, epoch: "e1", stateGen, full: true, upserts: items.map(out), removed: [] }); return;
   }
   if (p === "/api/favorites") { json(res, { ids: [...favs], gen: favGen }); return; }

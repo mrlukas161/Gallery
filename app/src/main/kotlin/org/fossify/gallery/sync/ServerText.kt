@@ -96,6 +96,9 @@ class ServerText(
 
     fun hasGeo(): Boolean = geoMap().isNotEmpty()
 
+    // počet fotiek s polohou: je v ETagu zoznamu, aby PC po doplnení polôh nedostal starú odpoveď 304
+    fun geoCount(): Int = geoMap().size
+
     fun hasText(): Boolean = try {
         OcrDatabase.getInstance(appContext).OcrDao().count() > 0
     } catch (e: Throwable) {
