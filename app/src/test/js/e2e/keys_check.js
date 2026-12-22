@@ -35,7 +35,7 @@
   function curIdx() { var c = $(".cell.cur"); return c ? Number(c.dataset.i) : -1; }
   function selIdx() { return $$(".cell.sel").map(function (c) { return Number(c.dataset.i); }).sort(function (a, b) { return a - b; }); }
   function overlays() { return $$(".ov.on").map(function (o) { return o.id; }); }
-  async function closeAll() { for (var k = 0; k < 6 && overlays().length; k++) { key("Escape"); await sleep(30); } key("Escape"); await sleep(30); }
+  async function closeAll() { for (var k = 0; k < 6 && overlays().length; k++) { key("Escape"); await sleep(30); } key("d", { ctrl: true }); await sleep(30); }
   function helpCur() { var s = $("#help section.cur"); return s ? s.dataset.s : null; }
 
   // ---------- štart ----------
@@ -76,18 +76,20 @@
   key(" "); await sleep(150);
   ok("druhý medzerník fotku z výberu odoberie", !cell(0).classList.contains("sel"), cell(0).className);
   key(" ", { repeat: true }); key(" ", { repeat: true }); await sleep(150);
+  ok("po odznačení poslednej fotky sa režim výberu vypne (ďalší klik fotku otvorí)", $("#selBtn").getAttribute("aria-pressed") === "false" && !$("#selbar").classList.contains("on"), $("#selBtn").getAttribute("aria-pressed"));
   ok("držaný medzerník (repeat) neprepína", !cell(0).classList.contains("sel"), cell(0).className);
   $("#selBtn").focus();
-  var pr = $("#selBtn").getAttribute("aria-pressed");
   var sp2 = key(" "); await sleep(150);
-  ok("medzerník s fokusom na tlačidle ho nestlačí a vyberie fotku", $("#selBtn").getAttribute("aria-pressed") === pr && sp2.defaultPrevented && cell(0).classList.contains("sel"), pr + "/" + $("#selBtn").getAttribute("aria-pressed") + " " + cell(0).className);
+  ok("medzerník s fokusom na tlačidle ho nestlačí a vyberie fotku", $("#selBtn").getAttribute("aria-pressed") === "false" && sp2.defaultPrevented && cell(0).classList.contains("sel"), $("#selBtn").getAttribute("aria-pressed") + " " + cell(0).className);
   document.activeElement.blur();
   key("ArrowRight"); key(" "); await sleep(150); // vybrané 0 a 1
   key("x"); await sleep(250);
-  ok("X označí celý výber naraz na zmazanie", cell(0).classList.contains("ismark") && cell(1).classList.contains("ismark"), cell(0).className + " | " + cell(1).className);
+  ok("X v mriežke dá celý výber naraz na zmazanie", cell(0).classList.contains("ismark") && cell(1).classList.contains("ismark"), cell(0).className + " | " + cell(1).className);
+  ok("fotky dané na zmazanie vo výbere neostanú", selIdx().length === 0 && !$("#selbar").classList.contains("on"), JSON.stringify(selIdx()));
   key("z", { ctrl: true }); await sleep(250);
   ok("Ctrl+Z vráti dávku (fotka 1 ostáva označená zo začiatku testu)", !cell(0).classList.contains("ismark") && cell(1).classList.contains("ismark"), cell(0).className + " | " + cell(1).className);
-  key("Escape"); await sleep(50); key("Home"); await sleep(50);
+  ok("Ctrl+Z vráti aj výber", JSON.stringify(selIdx()) === "[0,1]", JSON.stringify(selIdx()));
+  key("d", { ctrl: true }); await sleep(50); key("Home"); await sleep(50);
   // myš: bunka pod myšou sa stane kurzorom
   cell(7).dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 400 + Math.random() * 50, clientY: 300 + Math.random() * 50 }));
   ok("myš nad bunkou presunie kurzor", curIdx() === 7, curIdx());
@@ -106,11 +108,13 @@
   click(cell(14), { shift: true });
   ok("Shift+klik od novej kotvy (12–14)", JSON.stringify(selIdx()) === "[0,1,2,3,4,5,6,7,8,9,12,13,14]", JSON.stringify(selIdx()));
   key("Escape"); await sleep(50);
-  ok("Esc zruší výber", selIdx().length === 0 && !$("#selbar").classList.contains("on"), JSON.stringify(selIdx()));
+  ok("Esc výber nechá", selIdx().length === 13 && $("#selbar").classList.contains("on"), JSON.stringify(selIdx()));
+  key("d", { ctrl: true }); await sleep(50);
+  ok("Ctrl+D zruší výber", selIdx().length === 0 && !$("#selbar").classList.contains("on"), JSON.stringify(selIdx()));
 
   // Shift+šípky
   click(cell(20), { ctrl: true }); click(cell(20), { ctrl: true }); // kotva = 20, výber prázdny
-  key("Escape"); await sleep(30);
+  key("d", { ctrl: true }); await sleep(30);
   cell(20).dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 10, clientY: 10 }));
   key("ArrowRight"); // kurzor 21, kotva 21
   key("ArrowRight", { shift: true }); key("ArrowRight", { shift: true }); key("ArrowRight", { shift: true });
@@ -119,13 +123,15 @@
   ok("Shift+← výber zmenší (21–23)", JSON.stringify(selIdx()) === "[21,22,23]", JSON.stringify(selIdx()));
   key("ArrowDown", { shift: true, ctrl: true });
   ok("Ctrl+Shift+↓ rozšíri o riadok", selIdx().length > 4 && selIdx()[0] === 21, JSON.stringify(selIdx()));
-  key("Escape"); await sleep(30);
+  key("z", { ctrl: true }); await sleep(30);
+  ok("celý ťah so Shift je jeden krok: jedno Ctrl+Z ho vráti", selIdx().length === 0, JSON.stringify(selIdx()));
+  key("d", { ctrl: true }); await sleep(30);
 
   // ---------- Shift+medzerník = výber ----------
   key("ArrowRight"); var ci = curIdx();
   key(" ", { shift: true });
   ok("Shift+medzerník pridá do výberu (nie na zmazanie)", selIdx().length === 1 && !cell(ci).classList.contains("ismark"), JSON.stringify(selIdx()));
-  key("Escape"); await sleep(30);
+  key("d", { ctrl: true }); await sleep(30);
 
   // ---------- 6. Do chatu ----------
   dl.length = 0;
@@ -139,7 +145,7 @@
   dl.length = 0;
   click($("#selChat")); await sleep(2500);
   ok("tlačidlo 💬 Do chatu v lište výberu", dl.length === 2, JSON.stringify(dl));
-  key("Escape"); await sleep(30);
+  key("d", { ctrl: true }); await sleep(30);
   // bez výberu: fotka pod kurzorom
   dl.length = 0;
   cell(3).dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 111, clientY: 222 }));
@@ -166,7 +172,7 @@
   ok("Enter otvorí prehliadač", overlays().indexOf("viewer") >= 0, overlays());
   key(" "); await sleep(200);
   ok("medzerník v prehliadači vyberie aktuálnu fotku", /✓ vybraná · vybraných 1/.test($("#vState").textContent) && !/na zmazanie/.test($("#vState").textContent), $("#vState").textContent);
-  ok("tlačidlo 🗑 v prehliadači ukáže výber", /Označiť výber \(1\)/.test($("#vMark").textContent), $("#vMark").textContent);
+  ok("vybraná fotka má v prehliadači modrý rám, 🗑 platí len pre ňu", $("#vStage").classList.contains("issel") && !$("#vStage").classList.contains("ismark") && $("#vMark").textContent === "🗑 Na zmazanie", $("#vMark").textContent);
   $("#vNext").focus();
   var info0 = $("#vInfo").textContent;
   key(" "); await sleep(200);
@@ -259,9 +265,11 @@
   key(" "); await sleep(250);
   ok("druhý medzerník ju znova vyberie", /vybraná/.test(st1()), st1());
   key("x"); await sleep(250);
-  ok("X s výberom označí celý výber naraz (oba panely)", /na zmazanie/.test(st1()) && /na zmazanie/.test(st0()), st1() + " | " + st0());
+  ok("X označí len fotku aktívneho panela a z výberu ju vyradí", /na zmazanie/.test(st1()) && !/vybraná/.test(st1()) && !/na zmazanie/.test(st0()) && /vybraná/.test(st0()), st1() + " | " + st0());
+  key("x", { repeat: true }); await sleep(250);
+  ok("držané X neprepína", /na zmazanie/.test(st1()), st1());
   key("x"); await sleep(250);
-  ok("druhé X značky výberu zruší", !/na zmazanie/.test(st1()) && !/na zmazanie/.test(st0()), st1() + " | " + st0());
+  ok("druhé X značku zruší", !/na zmazanie/.test(st1()) && !/na zmazanie/.test(st0()), st1() + " | " + st0());
   // koliesko = listovanie v paneli pod kurzorom
   var st0 = $('#cmp .pane[data-p="0"] .stage'), n0 = pName(0);
   var cw = new WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true, clientX: 200, clientY: 300 });
@@ -339,9 +347,18 @@
   key("f"); await sleep(150);
   ok("F (bez Shift) ostáva prepnutie filtra", $("#filter").value === "new", $("#filter").value);
   $("#filter").value = "all"; $("#filter").dispatchEvent(new Event("change", { bubbles: true })); await sleep(150);
-  var dt = new DataTransfer(), dev = new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: dt });
-  cell(0).querySelector("img").dispatchEvent(dev);
-  ok("ťahanie dlaždice: natívny obrázok (nie DownloadURL, ťahanie sa nezruší)", !dev.defaultPrevented && !dt.getData("DownloadURL") && cell(0).querySelector("img").draggable, dt.getData("DownloadURL"));
+  // ťahanie miniatúry: kým nie je pripravené veľké JPEG, nespustí sa (nikdy neodíde miniatúra 256 px); potom natívny obrázok
+  var dImg = cell(0).querySelector("img");
+  function dragEv() { var e = new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }); dImg.dispatchEvent(e); return e; }
+  function ptr(t) { dImg.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, button: 0, buttons: t === "pointerdown" ? 1 : 0, pointerType: "mouse" })); }
+  ptr("pointerdown");
+  var d1 = dragEv();
+  ok("ťahanie dlaždice hneď: miniatúra sa nepustí", d1.defaultPrevented || /\/api\/file\?id=1$/.test(dImg.src), dImg.src);
+  ptr("pointerup"); await sleep(900);
+  ptr("pointerdown");
+  var d2 = dragEv();
+  ok("ťahanie dlaždice: originál v plnom rozlíšení (nie DownloadURL, ťahanie sa nezruší)", !d2.defaultPrevented && !d2.dataTransfer.getData("DownloadURL") && dImg.draggable && /\/api\/file\?id=1$/.test(dImg.src), dImg.src);
+  ptr("pointerup"); await sleep(120);
   click(cell(2)); await sleep(600); // #3 = živá podľa zoznamu
   var lv = $("#vStage .live");
   ok("živá fotka v prehliadači: odznak ŽIVÁ a ▶ Prehrať", overlays().indexOf("viewer") >= 0 && lv && !lv.hidden, lv && lv.hidden);

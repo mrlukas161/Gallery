@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const PORT = Number(process.argv[2]) || 8787;
-const HTML = path.join(__dirname, "../../../main/assets/gallery.html");
+const HTML = process.env.GP_HTML || path.join(__dirname, "../../../main/assets/gallery.html");
 
 const N = 60;
 const items = [];
@@ -18,10 +18,30 @@ for (let i = 1; i <= N; i++) {
   items.push({
     id: i, name: "IMG_" + String(i).padStart(4, "0") + ".jpg", mime: "image/jpeg", size: 2_000_000 + i * 1000,
     taken: Date.UTC(2026, 9, 1) + (N - i) * 3600_000, mtime: 1, w: 4000, h: 3000, orient: 0,
-    bucket: i % 2 ? "Camera" : "WhatsApp", relpath: "DCIM/" + (i % 2 ? "Camera" : "WhatsApp") + "/", marked: false, synced: 0
+    bucket: i % 2 ? "Camera" : "WhatsApp", dir: "DCIM/" + (i % 2 ? "Camera" : "WhatsApp") + "/", marked: false, synced: 0
   });
 }
 items[4].mime = "video/mp4"; items[4].name = "VID_0005.mp4"; items[4].dur = 12000;
+// GP_JPEG=<priečinok>: namiesto SVG skutočné JPEG (ťahanie do inej aplikácie, guľová fotka #8). Súbory: o.jpg originál
+// 3000 × 4000, r.jpg 2048 px, p.jpg 2560 px, t.jpg miniatúra; s predponou „s“ to isté pre guľovú fotku (so.jpg má XMP GPano)
+const JPEG_DIR = process.env.GP_JPEG || "";
+const SPHERE_ID = 8;
+if (JPEG_DIR) {
+  items.forEach((it) => { if (it.mime === "image/jpeg") { it.w = 3000; it.h = 4000; } });
+  Object.assign(items[SPHERE_ID - 1], { name: "SFERA_20261126_074734.jpg", w: 4096, h: 2048, dir: "Pictures/Sfera/", bucket: "Sfera" });
+}
+function jpeg(req, res, id, kind) {
+  const b = fs.readFileSync(path.join(JPEG_DIR, (id === SPHERE_ID ? "s" : "") + kind + ".jpg"));
+  const name = items[id - 1] ? items[id - 1].name : "foto.jpg";
+  const h = { "Content-Type": "image/jpeg", "Cache-Control": "private, no-cache", "Content-Disposition": 'inline; filename="' + name + '"', "Accept-Ranges": "bytes" };
+  const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
+  if (m) {
+    const a = Number(m[1]), z = Math.min(b.length - 1, m[2] ? Number(m[2]) : b.length - 1);
+    res.writeHead(206, { ...h, "Content-Range": `bytes ${a}-${z}/${b.length}`, "Content-Length": z - a + 1 }); res.end(b.subarray(a, z + 1)); return;
+  }
+  const wait = kind === "t" ? 0 : Number(process.env.GP_DELAY) || 0; // ako pomalý mobil
+  setTimeout(() => { res.writeHead(200, { ...h, "Content-Length": b.length }); res.end(b); }, wait);
+}
 const marked = new Set();
 let stateGen = 1;
 // Obľúbené (ako v telefóne) a živé fotky: #3 je živá podľa zoznamu, #7 len podľa /api/meta (zoznam to nevie)
@@ -54,9 +74,9 @@ http.createServer(async (req, res) => {
   if (p === "/__api") { json(res, api); return; }
   if (p === "/__quit") { res.end("koniec"); setTimeout(() => process.exit(0), 100); return; } // ukončenie bez hľadania PID
   if (p === "/api/login") { json(res, { ok: true }); return; }
-  if (p === "/api/ping") { json(res, { epoch: "e1", gen, stateGen, favGen, allFiles: true, recycleBin: true, features: ["favorites", "motion"] }); return; }
+  if (p === "/api/ping") { json(res, { epoch: "e1", gen, stateGen, favGen, allFiles: true, recycleBin: true, features: ["favorites", "motion", "move"] }); return; }
   if (p === "/api/list") {
-    const out = (it) => Object.assign({ ...it, marked: marked.has(it.id) }, favs.has(it.id) ? { fav: true } : {}, MOTION_LIST.has(it.id) ? { motion: true } : {});
+    const out = (it) => Object.assign({ ...it, relpath: it.bucket + "/" + it.name, marked: marked.has(it.id) }, favs.has(it.id) ? { fav: true } : {}, MOTION_LIST.has(it.id) ? { motion: true } : {});
     json(res, { gen, epoch: "e1", stateGen, full: true, upserts: items.map(out), removed: [] }); return;
   }
   if (p === "/api/favorites") { json(res, { ids: [...favs], gen: favGen }); return; }
@@ -112,14 +132,45 @@ http.createServer(async (req, res) => {
     });
     json(res, out); return;
   }
+  // presun / kópia: ako mobil – nové id (nové zaradenie), nikdy neprepíše (meno_1), voliteľne pomalší (GP_DELAY)
+  if (p === "/api/move") {
+    const b = await body(req), dir = String(b.dir || "");
+    if (!/^[^./][^:*?"<>|]*\/$/.test(dir) || dir.split("/").includes("..")) { json(res, { error: "bad_dir" }, 400); return; }
+    const done = [], skipped = {}, failed = {};
+    let maxId = Math.max(...items.map((x) => x.id));
+    for (const id of b.ids || []) {
+      const it = items.find((x) => x.id === id);
+      if (!it) { failed[id] = "missing"; continue; }
+      if (it.dir === dir && !b.copy) { skipped[id] = "same_dir"; continue; }
+      let name = it.name, k = 0;
+      while (items.some((x) => x.dir === dir && x.name === name)) name = it.name.replace(/(\.[^.]*)?$/, (m) => "_" + ++k + m);
+      const nw = { ...it, id: ++maxId, name, dir, bucket: dir.split("/").slice(-2, -1)[0] };
+      done.push({ id, from: "/storage/emulated/0/" + it.dir + it.name, to: "/storage/emulated/0/" + dir + name });
+      if (!b.copy) items.splice(items.indexOf(it), 1);
+      items.push(nw);
+    }
+    api.push({ move: b });
+    gen++;
+    json(res, { done, failed, skipped, copy: !!b.copy, allFiles: true }); return;
+  }
+  if (p === "/api/delete") {
+    const b = await body(req);
+    const del = (b.ids || []).filter((id) => items.some((x) => x.id === id));
+    if (!b.dryRun) del.forEach((id) => items.splice(items.findIndex((x) => x.id === id), 1));
+    if (!b.dryRun) gen++;
+    api.push({ delete: b.ids });
+    json(res, b.dryRun ? { count: del.length, freedBytes: 0, recycleBin: true } : { deleted: del, failed: {}, freedBytes: 0, recycleBin: true, batchId: "b" + gen }); return;
+  }
   if (p === "/api/bin") { json(res, { items: [], allFiles: true, locked: false }); return; }
   if (p === "/api/thumb") {
     const id = Number(q.get("id")) || 0, big = Number(q.get("max")) > 0;
+    if (JPEG_DIR) { jpeg(req, res, id, big ? "p" : "t"); return; }
     res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" });
     res.end(svg(id, big ? 1600 : 300, big ? 1200 : 225)); return;
   }
   if (p === "/api/file") {
     requests.push({ id: Number(q.get("id")), q: q.get("q"), max: q.get("max"), dl: q.get("dl") });
+    if (JPEG_DIR) { jpeg(req, res, Number(q.get("id")) || 1, q.get("q") ? "r" : "o"); return; }
     res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" });
     res.end(svg(Number(q.get("id")) || 0, 4000, 3000)); return;
   }

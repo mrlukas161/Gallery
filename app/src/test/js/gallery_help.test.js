@@ -110,12 +110,13 @@ test("pomocník: nemúdrosti z myši — Shift+klik, koliesko, Do chatu, kontext
   assert.ok(/role="menu"/.test(html) && /setAttribute\("role", "menuitem"\)/.test(script), "menu má role menu / menuitem");
 });
 
-test("medzerník = výber: vo všetkých obsluhách ide cez spaceSel, X / Delete označí výber naraz", () => {
+test("medzerník = výber: vo všetkých obsluhách ide cez spaceSel, X / Delete platí len pre zobrazenú fotku", () => {
   for (const fn of ["viewerKeys", "cmpKeys", "fcmpKeys"]) {
     assert.ok(/case " ": spaceSel\(e, /.test(bodyOf(fn)), fn);
-    assert.ok(/case "x": case "X": case "Delete":[^\n]*markSelOrCur\(/.test(bodyOf(fn)), fn + ": X = výber naraz, inak aktuálna");
+    assert.ok(/case "x": case "X": case "Delete":[^\n]*xOne\(e, /.test(bodyOf(fn)), fn + ": X = len zobrazená fotka");
   }
   assert.ok(bodyOf("listKeys").includes("spaceSel(e,"), "listKeys (mriežka aj náhľad)");
+  assert.ok(bodyOf("xOne").includes("e.repeat") && bodyOf("listKeys").includes("e.repeat"), "držané X neprepína dookola");
   assert.ok(!script.includes("spaceMark"), "starý spaceMark (medzerník = na zmazanie) už nemá byť");
   const sm = bodyOf("spaceSel");
   assert.ok(sm.includes("e.preventDefault()") && sm.includes("e.repeat") && sm.includes("toggleSel("), "spaceSel: preventDefault, e.repeat, toggleSel");

@@ -139,7 +139,7 @@ class ServerCleanup(
 
     // jedno mazanie / obnova naraz: NanoHTTPD obsluhuje každé spojenie vo vlastnom vlákne a dve súbežné
     // požiadavky s rovnakým id by kopírovali do toho istého súboru v Koši
-    private val deleteLock = Any()
+    val deleteLock = Any()
 
     @Volatile
     private var binCache: Pair<Long, Map<String, PcBin.BinItem>>? = null

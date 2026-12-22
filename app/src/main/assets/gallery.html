@@ -7,6 +7,8 @@
 <!-- same-origin: cudzím stránkam sa adresa nikdy neposiela; vlastnému serveru áno, inak by formulár POST /api/zip
      dostal „Origin: null“ a server by ho odmietol (kontrola Origin pri zmenách) -->
 <meta name="referrer" content="same-origin">
+<!-- poradie verzie webu: pomocník v PC (tools/galeria_pc) podľa neho použije novšiu z dvojice súbor v PC / stránka z mobilu -->
+<meta name="gp-web" content="676">
 <title>Galéria+ Sync</title>
 <style>
   :root{
@@ -16,7 +18,7 @@
     --ok:#3ecf8e; --warn:#f5b941; --chip:#20242e;
     --p1:#1976D2; --p2:#FB8C00; --p3:#43A047; --p4:#AB47BC;
     /* veľkosti miniatúr (Ctrl + koliesko); nastavuje ich skript, každé miesto zvlášť */
-    --thumb:140px; --lthumb:120px; --gthumb:60px; --sthumb:72px; --hdr:52px; --selh:0px;
+    --thumb:140px; --lthumb:120px; --gthumb:60px; --sthumb:72px; --hdr:52px; --selh:0px; --foldw:230px;
   }
   *{box-sizing:border-box}
   /* atribút hidden vždy skryje (inak by ho prebilo display:flex, napr. pri posuvníku kvality alebo priebehu) */
@@ -56,8 +58,21 @@
   .chipbtn{border-radius:999px;padding:.35rem .7rem;font-size:.82rem}
   .chipbtn.del{border-color:var(--danger)}
   .chipbtn.del b{color:var(--danger)}
+  #markedChip{min-width:13rem} #count{min-width:6.5rem}
 
   main#main{padding:.6rem;padding-bottom:80px}
+  /* stĺpec priečinkov telefónu (rozlíšené podľa celej cesty) */
+  #fold{position:fixed;left:0;top:var(--hdr);bottom:var(--selh);width:var(--foldw);overflow:auto;border-right:1px solid var(--line);background:var(--bg);padding:.4rem;z-index:20;display:none}
+  body.fold #fold{display:block}
+  body.fold main#main{margin-left:var(--foldw)}
+  body.fold #pv{left:var(--foldw)}
+  #fold button{display:grid;grid-template-columns:40px 1fr;grid-template-rows:auto auto;column-gap:.5rem;width:100%;text-align:left;background:none;border:1px solid transparent;padding:.3rem;margin-bottom:2px}
+  #fold button img,#fold button .ic{grid-row:1/3;width:40px;height:40px;object-fit:cover;border-radius:6px;background:var(--bg2);display:flex;align-items:center;justify-content:center;font-size:1.2rem}
+  #fold button b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #fold button small{color:var(--mut);font-size:.7rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #fold button.on{background:var(--accent2);border-color:var(--accent)}
+  #fold button.drop{border-color:var(--ok);background:rgba(60,180,110,.18)}
+  #fold .fh{color:var(--mut);font-size:.72rem;padding:.2rem .3rem .4rem}
   #grid{position:relative;user-select:none;-webkit-user-select:none}
   .cell{position:absolute;overflow:hidden;border-radius:8px;background:var(--bg2);padding:0;border:0;
     outline:2px solid transparent;outline-offset:-2px;display:block;text-align:left}
@@ -67,17 +82,25 @@
   .cell .nm{position:absolute;left:0;right:0;bottom:0;padding:3px 6px;font-size:.68rem;line-height:1.25;
     background:linear-gradient(transparent,rgba(0,0,0,.85));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dfe5ee}
   .cell .nm small{display:block;color:#aab3c2;font-size:.62rem}
-  .cell.sel{outline-color:var(--accent)}
+  /* dva rôzne stavy: vybraná = modrý rám, na zmazanie = červený rám (obe naraz: červený a v ňom modrý) */
+  .cell.sel::before,.cell.ismark::after{content:"";position:absolute;inset:0;border:4px solid var(--accent);border-radius:8px;pointer-events:none;z-index:1}
+  .cell.ismark::after{border-color:var(--danger)}
+  .cell.sel.ismark::before{inset:4px;border-radius:5px}
   .cell .badge{position:absolute;right:6px;top:6px;min-width:22px;height:22px;border-radius:11px;padding:0 5px;
     background:var(--accent);color:#fff;font-weight:700;display:none;align-items:center;justify-content:center;font-size:.8rem}
   .cell.sel .badge{display:flex}
+  /* „Celé náhľady“: celá fotka v tej istej dlaždici, popis je pod ňou; rám výberu / zmazania ostáva okolo dlaždice */
+  body.whole #grid .cell img,body.whole #pList .cell img{object-fit:contain;position:absolute;left:6px;top:6px;width:calc(100% - 12px);height:calc(100% - 42px)}
+  body.whole #grid .cell .nm,body.whole #pList .cell .nm{background:none}
+  body.whole .mcell .mimg img{object-fit:contain}
+  /* popisky na miniatúre nezachytávajú myš: ťahať sa dá za celú plochu */
+  .cell .nm,.cell .badge,.cell .sync,.cell .mark,.cell .vid,.cell .live{pointer-events:none}
   .cell .sync{position:absolute;right:6px;bottom:30px;background:rgba(20,60,40,.9);color:var(--ok);
     border-radius:6px;padding:0 5px;font-size:.72rem;display:none}
   .cell.issync .sync{display:block}
-  .cell.ismark{outline-color:var(--danger)}
   .cell .mark{position:absolute;left:6px;bottom:30px;background:rgba(70,20,20,.9);color:var(--danger);
-    border-radius:6px;padding:0 5px;font-size:.72rem;display:none}
-  .cell.ismark .mark{display:block}
+    border-radius:6px;padding:0 5px;font-size:.72rem;display:none;z-index:2}
+  .cell.ismark .mark{display:block;background:#b3261e;color:#fff;font-size:.95rem;padding:1px 7px}
   /* zobrazené označené (prepínač „Skryť označené“ vypnutý): stlmené so značkou */
   .cell.ismark img.on{filter:brightness(.45) saturate(.4)}
   /* ★ Obľúbené: plná pri obľúbenej, pri prejdení myšou obrys na kliknutie (len keď server má obľúbené) */
@@ -92,8 +115,7 @@
     padding:0 5px;font-size:.62rem;font-weight:700;letter-spacing:.05em;color:#fff}
   .cell.shown{outline:3px solid #fff;outline-offset:-3px}
   .cell.cur{outline:3px dashed #fff;outline-offset:-3px}
-  .cell.cur.sel{outline-color:var(--accent)}
-  .cell.cur.ismark{outline-color:var(--danger)}
+  .cell.cur.sel,.cell.cur.ismark{outline-width:2px;outline-offset:-8px}
   .empty{color:var(--mut);text-align:center;padding:3rem 1rem}
 
   #selbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:none;gap:.5rem;align-items:center;
@@ -115,7 +137,15 @@
   .tag.del{color:var(--danger);border-color:var(--danger)}
   .tag.ok{color:var(--ok);border-color:var(--ok)}
   .tag.sel{color:var(--accent);border-color:var(--accent)}
+  .tag.big{color:#fff;font-weight:700;font-size:.82rem}
+  .tag.big.sel{background:var(--accent2)}
+  .tag.big.del{background:#b3261e}
   .tag.skip{color:var(--warn);border-color:var(--warn)}
+  /* tlačidlá sa pod myšou nesmú posunúť, keď sa zmení ich text alebo štítok stavu (ďalší klik by trafil iné) */
+  #vMark,#pMark{min-width:9.2rem} #vSel,#pSel{min-width:6.6rem} .xmode{min-width:13rem} .undob{min-width:6.6rem}
+  .favbtn{min-width:7.2rem}
+  #viewer .bar .t,.pvmain .bar .t{flex:1 1 0;min-width:4rem}
+  #viewer .bar .tag,.pvmain .bar .tag{max-width:22rem;overflow:hidden;text-overflow:ellipsis}
   .hint{color:var(--mut);font-size:.78rem}
   .progress{font-size:.8rem;color:var(--mut);padding:.35rem .7rem;border-bottom:1px solid var(--line);display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
   .progress .pbar{flex:0 0 140px;height:6px;background:var(--chip);border-radius:3px;overflow:hidden}
@@ -125,6 +155,9 @@
   /* fotka sa kreslí do canvasu veľkosti plochy (žiadny obrovský <img> so scale → žiadne čiary na hranách dlaždíc) */
   .stage canvas.vimg{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
   .stage canvas.vimg[hidden]{display:none}
+  .stage.issel::before,.stage.ismark::after{content:"";position:absolute;inset:0;border:6px solid var(--accent);pointer-events:none;z-index:4}
+  .stage.ismark::after{border-color:var(--danger)}
+  .stage.issel.ismark::before{inset:6px}
   .stage video{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:96%;max-height:96%}
   /* neviditeľný obrázok nad fotkou: ťahá sa ako súbor do inej aplikácie (plátno sa ťahať nedá) */
   .stage img.dragpx{position:absolute;opacity:0;z-index:1;max-width:none;margin:0}
@@ -135,6 +168,14 @@
   .stage.zoomable{cursor:zoom-in}
   .stage.zoomable.zoomed{cursor:zoom-out}
   .stage .hd:empty{display:none}
+  /* sférický pohľad: tlačidlo vľavo hore a plátno WebGL cez celú plochu */
+  .stage .sphb{position:absolute;left:8px;top:8px;z-index:5;padding:.3rem .7rem;font-size:.85rem;background:rgba(20,22,28,.85)}
+  .stage .sphb[hidden]{display:none}
+  .stage .sphv{position:absolute;inset:0;z-index:6;background:#000;display:flex;flex-direction:column}
+  .stage .sphv canvas{flex:1 1 auto;min-height:0;width:100%;display:block;cursor:grab;touch-action:none}
+  .stage .sphv canvas.grab{cursor:grabbing}
+  .stage .sphv .mbar{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;padding:.3rem .6rem;background:rgba(14,15,19,.96);font-size:.8rem;color:var(--mut)}
+  .stage .sphv .mbar button{padding:.25rem .6rem}
   .stage .vmsg{position:absolute;inset:auto 0 45% 0;text-align:center;color:var(--mut);z-index:2}
   /* živá fotka: odznak a ▶ Prehrať vľavo hore, video so zvukom cez prekrytie nad fotkou */
   .stage .live{position:absolute;left:8px;top:8px;z-index:5;display:flex;gap:.4rem;align-items:center}
@@ -270,6 +311,15 @@
   kbd{background:var(--chip);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;
     font:600 .8rem ui-monospace,Consolas,monospace;color:var(--fg)}
 
+  /* Presunúť / Kopírovať do priečinka v mobile */
+  #mv .card{max-width:560px;display:flex;flex-direction:column;max-height:86vh}
+  #mv input[type=search]{width:100%;font-size:1rem;margin:.3rem 0 .5rem}
+  #mvList{overflow:auto;min-height:8rem;display:flex;flex-direction:column;gap:2px}
+  #mvList button{background:none;border:1px solid transparent;text-align:left;display:flex;gap:.6rem;align-items:baseline;padding:.4rem .6rem}
+  #mvList button .n{margin-left:auto;color:var(--mut);font-size:.78rem}
+  #mvList button.on{background:var(--accent2);border-color:var(--accent)}
+  #mvList .lab{color:var(--mut);font-size:.74rem;padding:.4rem .6rem .1rem}
+  #mvList button.new{color:var(--ok)}
   /* login + ask */
   .center{flex:1;display:flex;align-items:center;justify-content:center;padding:1rem}
   .card{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:1.2rem;max-width:420px;width:100%}
@@ -279,7 +329,7 @@
   .card input[type=password]{flex:1 1 140px;font-size:1.1rem;letter-spacing:.2em}
   .card .err{color:var(--danger);min-height:1.2em}
 
-  .toast{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--line);
+  .toast{position:fixed;left:50%;bottom:max(72px,calc(var(--selh) + 12px));transform:translateX(-50%);background:var(--bg2);border:1px solid var(--line);
     border-radius:10px;padding:.5rem .9rem;z-index:99;opacity:0;transition:opacity .25s;pointer-events:none;
     display:flex;gap:.7rem;align-items:center;max-width:92vw}
   .toast.on{opacity:1}
@@ -312,6 +362,8 @@
     <label class="sr" for="thSize">Veľkosť miniatúr</label><input type="range" id="thSize" min="80" max="400" step="2" value="140">
     <button id="thPlus" aria-label="Väčšie miniatúry (Ctrl + +)">+</button>
   </span>
+  <button class="chipbtn" id="foldBtn" aria-pressed="false" title="Stĺpec priečinkov z telefónu (zap/vyp, pamätá sa)">📁 Priečinky</button>
+  <button class="chipbtn" id="wholeBtn" aria-pressed="false" title="Zapnuté: miniatúry ukážu celú fotku. Vypnuté: štvorcový výrez">Celé náhľady</button>
   <button class="chipbtn" id="hideMarkedBtn" aria-pressed="true" title="Skryť fotky označené na zmazanie zo zoznamov (H)">Skryť označené</button>
   <span class="spacer"></span>
   <label class="sr" for="dlmode">Sťahovanie</label>
@@ -325,11 +377,15 @@
     <small>platí len pre zmenšené sťahovanie</small>
   </span>
   <button class="chipbtn" id="groupsBtn" title="Podobné a duplikáty (G)">Podobné a duplikáty</button>
-  <button class="chipbtn" id="selBtn" aria-pressed="false" title="Výberový režim (S)">Vybrať</button>
+  <button class="chipbtn" id="selBtn" aria-pressed="false" title="Klik bude označovať namiesto otvárania (S). Aj bez toho: Ctrl + klik označí, klik otvorí">Vyberať klikom</button>
+  <button class="chipbtn xmode"></button>
+  <span class="seg"><button class="chipbtn undob" title="Vráti posledný krok (Ctrl+Z)"></button><button class="chipbtn histb" aria-label="História krokov" title="História krokov: vrátiť viac naraz">▾</button></span>
   <button class="chipbtn" id="binBtn" title="Kôš Galérie+ (B)">Kôš</button>
-  <button class="chipbtn del" id="markedChip" hidden title="Prehľad označených na zmazanie (M)">🗑 Na zmazanie: <b id="markedN">0</b></button>
+  <button class="chipbtn del" id="markedChip" title="Prehľad označených na zmazanie (M)">🗑 Na zmazanie: <b id="markedN">0</b></button>
   <button class="chipbtn" id="helpBtn" data-help title="Klávesové skratky (?)" aria-label="Klávesové skratky">⌨ ?</button>
 </header>
+
+<nav id="fold" aria-label="Priečinky v telefóne"></nav>
 
 <main id="main">
   <div id="grid" role="list" aria-label="Fotky a videá"></div>
@@ -347,7 +403,8 @@
       <button id="pOne" title="1">1:1</button>
       <button class="fqbtn" id="pFq" aria-pressed="false" title="Plná kvalita: hneď originál, HEIC/DNG ako JPEG v plnom rozlíšení (O)">Plná kvalita</button>
       <button class="favbtn" id="pFav" hidden aria-pressed="false" title="Obľúbené – tie isté ako v telefóne (Shift+F)">☆ Obľúbená</button>
-      <button class="warn" id="pMark" title="X — s výberom celý výber naraz">🗑 Označiť</button>
+      <button class="selb" id="pSel" aria-pressed="false" title="Medzerník">✓ Vybrať</button>
+      <button class="warn" id="pMark" title="Delete — len táto fotka">🗑 Na zmazanie</button>
       <button class="pri" id="pDl" title="D">⬇ Stiahnuť</button>
       <button id="pWith" title="C">Porovnať s…</button>
       <button id="pOpen" title="Enter alebo dvojklik">⛶ Celá obrazovka</button>
@@ -359,17 +416,19 @@
 </div>
 
 <div id="selbar" role="toolbar" aria-label="Výber">
-  <span class="info" id="selInfo">0 vybraných</span>
+  <span class="info" id="selInfo">0 vybraných</span><span class="info" id="selDrag" role="status"></span>
   <button class="pri" id="selDl">⬇ Stiahnuť</button>
   <button id="selChat" title="Shift+D — zmenšené JPEG (2048 px) s predponou Claude_ do Stiahnutých, na pretiahnutie do chatu">💬 Do chatu</button>
+  <button id="selMove" hidden title="P — presunúť vybrané do iného priečinka v mobile (Ctrl+Z vráti)">📂 Presunúť do…</button>
+  <button id="selCopy" hidden title="Shift+P — kópia vybraných do iného priečinka v mobile">⧉ Kopírovať do…</button>
   <button id="selCmp" disabled title="C">Porovnať</button>
   <button id="selWith" disabled title="C — jedna vybraná fotka vľavo, vpravo listuješ inými">Porovnať s…</button>
   <button id="selDir" hidden title="Uloží originály vybraných fotiek priamo do zvoleného priečinka (len cez localhost / USB)">📁 Uložiť do priečinka…</button>
   <button id="selFav" hidden title="Shift+F — Obľúbené, tie isté ako v telefóne">★ Pridať do obľúbených</button>
-  <button class="warn" id="selMark" title="X / Delete">🗑 Označiť vybrané na zmazanie</button>
+  <button class="warn" id="selMark" title="Delete (v mriežke aj X)">🗑 Vybrané na zmazanie</button>
   <button id="selUnmark">↩ Zrušiť značku vybraným</button>
   <button id="selAll" title="A / Ctrl+A">Vybrať zobrazené</button>
-  <button id="selOff" title="Esc / Ctrl+D">Zrušiť výber</button>
+  <button id="selOff" title="Ctrl+D">Zrušiť výber</button>
 </div>
 
 <!-- jedna fotka / video -->
@@ -383,7 +442,12 @@
     <button class="fqbtn" id="vFq" aria-pressed="false" title="Plná kvalita: hneď originál, HEIC/DNG ako JPEG v plnom rozlíšení (O)">Plná kvalita</button>
     <button id="vWith" title="C — táto fotka vľavo, vpravo listuješ inými">Porovnať s…</button>
     <button class="favbtn" id="vFav" hidden aria-pressed="false" title="Obľúbené – tie isté ako v telefóne (Shift+F)">☆ Obľúbená</button>
-    <button class="warn" id="vMark" title="X — s výberom celý výber naraz">🗑 Označiť</button>
+    <button class="selb" id="vSel" aria-pressed="false" title="Medzerník">✓ Vybrať</button>
+    <button class="warn" id="vMark" title="Delete — len táto fotka">🗑 Na zmazanie</button>
+    <button class="xmode"></button>
+    <button class="autob" id="vAuto" aria-pressed="false" title="Videá a živé fotky sa spustia samy (A)">▶ Spúšťať samo</button>
+    <button class="sndb" id="vSnd" aria-pressed="false" title="Zvuk pri samospustení (M)">🔊 Zvuk</button>
+    <span class="seg"><button class="undob" title="Vráti posledný krok (Ctrl+Z)"></button><button class="histb" aria-label="História krokov" title="História krokov: vrátiť viac naraz">▾</button></span>
     <button class="pri" id="vDl" title="D">⬇ Stiahnuť</button>
     <button id="vChat" title="Shift+D — zmenšená kópia pre chat Claude">💬 Do chatu</button>
     <button class="hbtn" data-help title="Klávesové skratky tejto obrazovky (?)" aria-label="Klávesové skratky">⌨ ?</button>
@@ -504,6 +568,18 @@
   </div>
   <div class="progress" id="bHint"></div>
   <div class="mgrid" id="bBody"></div>
+</div>
+
+<!-- presunúť / kopírovať do priečinka v mobile -->
+<div class="ov" id="mv" role="alertdialog" aria-modal="true" aria-labelledby="mvT" tabindex="-1">
+  <div class="center"><div class="card">
+    <h2 id="mvT">Presunúť do priečinka</h2>
+    <p id="mvM"></p>
+    <label class="sr" for="mvQ">Hľadať priečinok alebo napísať nový</label>
+    <input type="search" id="mvQ" placeholder="Hľadať priečinok alebo napísať nový…" autocomplete="off">
+    <div id="mvList" role="listbox" aria-label="Priečinky v mobile"></div>
+    <div class="btns"><button class="pri" id="mvOk" disabled>Presunúť</button><button id="mvNo">Zrušiť</button></div>
+  </div></div>
 </div>
 
 <!-- potvrdenie -->
@@ -663,12 +739,14 @@ var GCore = (function () {
   }
   function isImage(m) { return (m || "").indexOf("image/") === 0; }
   // hide = „Skryť označené na zmazanie“: označené zmiznú (okrem filtra „Na zmazanie“); fav = obľúbené (Set)
-  function filterItems(items, q, f, marked, synced, hide, fav) {
+  // folder = celá cesta priečinka (folderOf) alebo prázdne = všetko
+  function filterItems(items, q, f, marked, synced, hide, fav, folder) {
     q = (q || "").trim().toLowerCase();
     hide = !!hide && f !== "marked";
     return items.filter(function (it) {
       if (hide && marked.has(it.id)) return false;
-      if (q && (it.name + " " + (it.relpath || it.bucket || "")).toLowerCase().indexOf(q) < 0) return false;
+      if (folder && folderOf(it) !== folder) return false;
+      if (q && (it.name + " " + (it.dir || "") + " " + (it.relpath || it.bucket || "")).toLowerCase().indexOf(q) < 0) return false;
       switch (f) {
         case "new": return !synced.has(it.id);
         case "synced": return synced.has(it.id);
@@ -747,12 +825,11 @@ var GCore = (function () {
     if (!n) return "";
     return (sel.has(Number(id)) ? "✓ vybraná · " : "") + "vybraných " + n;
   }
-  // tlačidlo 🗑 pri jednej fotke robí to isté ako X: s výberom celý výber naraz, inak táto fotka
-  function markBtnText(selList, it, marked) {
-    var n = selList.length;
-    if (n) return selList.every(function (x) { return marked.has(x.id); }) ? "↩ Zrušiť 🗑 výberu (" + n + ")" : "🗑 Označiť výber (" + n + ")";
-    return it && marked.has(it.id) ? "↩ Zrušiť 🗑" : "🗑 Označiť";
-  }
+  // tlačidlo 🗑 pri veľkej fotke platí vždy len pre ňu, nikdy pre výber (ten z nej nevidno)
+  function markBtnText(it, marked) { return it && marked.has(it.id) ? "↩ Nemazať" : "🗑 Na zmazanie"; }
+  // čo urobí X: režim „del“ = na zmazanie a ďalšia fotka, „sel“ = len vybrať a ostať; Delete je vždy na zmazanie
+  function xAction(mode, key) { return mode === "sel" && key !== "Delete" ? "sel" : "del"; }
+  var XMODE_TXT = { del: "X: 🗑 na zmazanie a ďalej", sel: "X: ✓ len vybrať, ostať" };
   var DRAG_MULTI_TXT = "Chrome prenesie do inej aplikácie len 1 fotku naraz. Celý výber priprav cez 💬 Do chatu " +
     "(Shift+D): fotky sa uložia vedľa seba a odtiaľ ich pretiahneš do Claude všetky naraz.";
   // Ctrl+C / „Kopírovať obrázok“: čo načítať (do schránky ide PNG). Zmenšené = JPEG 2048 px zo servera,
@@ -832,11 +909,83 @@ var GCore = (function () {
     return { mark: mark, unmark: unmark };
   }
 
+  // ---- priečinky telefónu ----
+  // celá cesta priečinka („DCIM/Camera/“) – starší mobil posiela len relpath „Camera/meno.jpg“ (posledný priečinok)
+  function folderOf(it) {
+    if (!it) return "";
+    if (it.dir != null) return it.dir;
+    var r = String(it.relpath || ""), i = r.lastIndexOf("/");
+    return i >= 0 ? r.slice(0, i + 1) : "";
+  }
+  // zrozumiteľné meno priečinka z celej cesty; rovnaké mená ostanú rozlíšené cestou pod nimi
+  var FOLDER_NAMES = { "DCIM/Camera/": "Fotoaparát", "DCIM/Screenshots/": "Snímky obrazovky", "Pictures/Screenshots/": "Snímky obrazovky",
+    "Download/": "Stiahnuté", "Pictures/Sfera/": "Sférické fotky" };
+  function folderName(rel) {
+    if (FOLDER_NAMES[rel]) return FOLDER_NAMES[rel];
+    var p = String(rel || "").replace(/\/$/, "").split("/");
+    return p[p.length - 1] || "(koreň)";
+  }
+  // [{rel, name, n, newest (položka s najnovšou fotkou)}] zoradené podľa najnovšej fotky, ako v telefóne
+  function folderList(items) {
+    var m = {};
+    items.forEach(function (it) {
+      var rel = folderOf(it), f = m[rel] || (m[rel] = { rel: rel, name: folderName(rel), n: 0, newest: null });
+      f.n++;
+      if (!f.newest || (it.taken || 0) > (f.newest.taken || 0)) f.newest = it;
+    });
+    return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return ((b.newest.taken || 0) - (a.newest.taken || 0)) || (a.rel < b.rel ? -1 : 1); });
+  }
+  // je bod p (od stredu plochy) na fotke? a = absFromRel; mimo = tmavé okolie, klik naň zavrie zväčšenie
+  function onPhoto(p, a, nw, nh) { return Math.abs(p.x - a.x) <= nw * a.scale / 2 && Math.abs(p.y - a.y) <= nh * a.scale / 2; }
+
+  // ---- presun / kópia do priečinka v mobile ----
+  // priečinok z popisu (relpath „DCIM/Camera/“); nový priečinok bez lomky ide do Pictures/, s lomkou ako celá cesta
+  function mvNorm(s) {
+    s = String(s || "").trim().replace(/\\/g, "/").replace(/\/{2,}/g, "/").replace(/^\/+|\/+$/g, "");
+    if (!s) return "";
+    if (s.indexOf("/") < 0) s = "Pictures/" + s;
+    var parts = s.split("/");
+    var bad = parts.some(function (p) { return !p || p === "." || p === ".." || p.charAt(0) === "." || /[<>:"|?*\x00-\x1f]/.test(p); });
+    if (bad || parts.length > 6 || /^android$/i.test(parts[0])) return "";
+    return parts.join("/") + "/";
+  }
+  function fold(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+  // zoznam priečinkov pre okno: naposledy použité hore, potom podľa počtu fotiek; q = hľadanie bez diakritiky
+  // items = [{relpath}], recent = [rel…] → [{rel, n, recent}] (+ {rel, n:0, isNew} keď q je nový priečinok)
+  function mvFolders(items, recent, q) {
+    var cnt = {};
+    items.forEach(function (it) { var d = folderOf(it); if (d) cnt[d] = (cnt[d] || 0) + 1; });
+    var f = fold(q).trim(), out = [], seen = {};
+    function add(rel, isRecent) {
+      if (seen[rel] || (f && fold(rel).indexOf(f) < 0)) return;
+      seen[rel] = 1; out.push({ rel: rel, n: cnt[rel] || 0, recent: isRecent });
+    }
+    (recent || []).forEach(function (rel) { add(rel, true); });
+    Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || (a < b ? -1 : 1); }).forEach(function (rel) { add(rel, false); });
+    var nw = mvNorm(q);
+    var same = Object.keys(cnt).some(function (r) { return fold(r) === fold(nw); }); // Výlet = vylet
+    if (nw && !same && !seen[nw]) out.push({ rel: nw, n: 0, isNew: true });
+    return out;
+  }
+  // naposledy použité: nový hore, bez opakovania, najviac 6
+  function mvRecent(list, rel) { return [rel].concat((list || []).filter(function (x) { return x !== rel; })).slice(0, 6); }
+  // relpath z plnej cesty v mobile podľa známej položky (root = časť pred relpath)
+  function relOfPath(full, root) { full = String(full || ""); return full.indexOf(root) === 0 ? full.slice(root.length, full.lastIndexOf("/") + 1) : ""; }
+
   // ---- vrátenie krokov (Ctrl+Z) ----
   function Undo(max) { this.max = max || 50; this.stack = []; }
   Undo.prototype.push = function (e) { this.stack.push(e); if (this.stack.length > this.max) this.stack.shift(); };
   Undo.prototype.pop = function () { return this.stack.pop() || null; };
   Undo.prototype.size = function () { return this.stack.length; };
+  Undo.prototype.remove = function (e) { var i = this.stack.indexOf(e); if (i >= 0) this.stack.splice(i, 1); };
+  Undo.prototype.recent = function (n) { return this.stack.slice(-n).reverse(); }; // od najnovšieho
+  // rozdiel výberu oproti predošlému stavu: {id: bola vybraná} – len zmenené
+  function selDiff(before, now) {
+    var p = {};
+    before.forEach(function (id) { if (!now.has(id)) p[id] = true; });
+    now.forEach(function (id) { if (!before.has(id)) p[id] = false; });
+    return p;
+  }
   // prev = {id: predošlé označenie} -> čo znova označiť / odznačiť
   function revertMarks(prev) {
     var on = [], off = [];
@@ -998,10 +1147,50 @@ var GCore = (function () {
   // ---- „Do chatu": zmenšené JPEG (2048 px) s predponou Claude_ ----
   var CHAT_MAX = 20;
   function chatName(name) { return "Claude_" + dlName(name || "foto", true); }
+  // ťahanie do inej aplikácie (chat Claude): celá fotka v plnom rozlíšení = originálny súbor. HEIC/DNG prehliadač ani
+  // chat nezobrazí, preto JPEG v plnom rozlíšení; strana nad 8000 bodov (50 Mpx) sa zmenší na 8000, viac Claude neprijme
+  var DRAG_PX = 8000;
+  function dragSrc(it) {
+    var d = dispDims(it), long = Math.max(d.w, d.h);
+    if (browserNative(it.mime) && long <= DRAG_PX) return { path: "/api/file", params: { id: it.id } };
+    return { path: "/api/thumb", params: { id: it.id, max: long > 0 ? Math.min(long, DRAG_PX) : DRAG_PX, v: it.mtime } };
+  }
   // do chatu idú len fotky (video sa zmenšiť nedá); nad CHAT_MAX sa treba spýtať
   function chatPlan(list) {
     var send = list.filter(function (it) { return isImage(it.mime); });
     return { send: send, skipped: list.length - send.length, tooMany: send.length > CHAT_MAX };
+  }
+
+  // ---- sférické fotky (XMP GPano, rovnaké pravidlá ako SphereViewerLoader.kt v appke) ----
+  // hlavičku súboru sa oplatí čítať len pri širokej fotke alebo podľa mena / priečinka
+  function sphereMaybe(it) {
+    if (!it || !isImage(it.mime)) return false;
+    var d = dispDims(it);
+    return (d.h > 0 && d.w / d.h >= 1.9) || /sfer|sphere|pano|360/i.test((it.name || "") + " " + (it.relpath || "") + " " + (it.bucket || ""));
+  }
+  // výsledok: oblasť gule, ktorú fotka pokrýva (časti celku 0–1), pohľad na začiatku a zorný uhol v stupňoch
+  function sphereInfo(u0, u1, v0, v1, yaw, fov) { return { u0: u0, u1: u1, v0: v0, v1: v1, yaw: yaw, fov: fov }; }
+  function parseGPano(txt) {
+    var val = function (k) {
+      var m = new RegExp("GPano:" + k + "\\s*(?:=\\s*[\"']([^\"']*)[\"']|>([^<]*)<)").exec(txt || "");
+      return m ? (m[1] != null ? m[1] : m[2]).trim() : null;
+    };
+    var num = function (k, d) { var x = parseFloat(val(k)); return isFinite(x) ? x : d; };
+    var pt = val("ProjectionType");
+    if (pt && pt.toLowerCase() !== "equirectangular") return null;
+    var fw = num("FullPanoWidthPixels", 0), fh = num("FullPanoHeightPixels", 0);
+    var cw = num("CroppedAreaImageWidthPixels", fw), ch = num("CroppedAreaImageHeightPixels", fh);
+    var l = num("CroppedAreaLeftPixels", 0), t = num("CroppedAreaTopPixels", 0);
+    if (!(fw > 0 && fh > 0 && cw > 0 && ch > 0 && l >= 0 && t >= 0 && l + cw <= fw + 1 && t + ch <= fh + 1)) return null;
+    var yaw = num("InitialViewHeadingDegrees", 0) - num("PoseHeadingDegrees", 0);
+    yaw = ((yaw + 180) % 360 + 360) % 360 - 180;
+    var fov = num("InitialHorizontalFOVDegrees", 75);
+    return sphereInfo(l / fw, (l + cw) / fw, t / fh, (t + ch) / fh, yaw, fov >= 30 && fov <= 110 ? fov : 75);
+  }
+  // bez GPano berieme ako celú guľu len presný pomer strán 2 : 1 (±1 %)
+  function sphereGuess(it) {
+    var d = dispDims(it);
+    return d.h > 0 && Math.abs(d.w / (2 * d.h) - 1) <= 0.01 ? sphereInfo(0, 1, 0, 1, 0, 75) : null;
   }
 
   // ---- vysvetlenie ★ v porovnávači ----
@@ -1184,7 +1373,7 @@ var GCore = (function () {
   }
 
   // ---- značky na zmazanie a výber: dávky a intervaly ----
-  // Delete / X: s výberom všetky vybrané jednou požiadavkou (ak sú už všetky označené, značky zruší), bez výberu
+  // Delete / X v mriežke: s výberom všetky vybrané jednou požiadavkou (ak sú už všetky označené, značky zruší), bez výberu
   // len aktuálna fotka
   function markPlan(sel, curId, marked) {
     var ids = sel && sel.length ? sel.slice() : (curId != null ? [curId] : []);
@@ -1365,23 +1554,24 @@ var GCore = (function () {
   // Obľúbené (Shift+F, lebo F je filter / prispôsobiť), schránka, ťahanie do inej aplikácie, živé fotky
   var FAV_ROW = function (t) { return { k: "[Shift]+[F]", t: "★ Obľúbené (tie isté ako v telefóne): " + t, ev: [], feat: "favorites" }; };
   var COPY_ROW = function (t) { return { k: "[Ctrl]+[C]", t: "kopírovať obrázok do schránky (" + t + "); cez Wi-Fi len po povolení adresy – tip dole", ev: [] }; };
-  var DRAG_ROW = function (k) { return { k: k, t: "pretiahnuť fotku do inej aplikácie (napr. Claude) ako obrázok – vždy 1 fotka; viac naraz cez 💬 Do chatu ([Shift]+[D])", mouse: true }; };
+  var DRAG_ROW = function (k) { return { k: k, t: "pretiahnuť fotku do inej aplikácie (napr. Claude) v plnom rozlíšení – vždy 1 fotka; viac naraz cez 💬 Do chatu ([Shift]+[D])", mouse: true }; };
   var PLAY_ROW = function (k, t) { return { k: k, t: "▶ prehrať živú fotku (odznak ŽIVÁ) so zvukom" + (t || "") + "; znova alebo [Esc] zastaví", ev: k === "[P]" ? ["p"] : [], feat: "motion" }; };
   var LIST_ROWS = [
-    { k: "[Medzerník]", t: "vybrať / odobrať fotku pod kurzorom alebo myšou (stane sa kotvou intervalu); na zmazanie potom [X]", ev: [" "] },
+    { k: "[Medzerník]", t: "vybrať / odobrať fotku pod kurzorom alebo myšou (modrý rám, stane sa kotvou intervalu)", ev: [" "] },
+    { k: "klik", t: "otvoriť fotku (v režime náhľadu ju ukázať), aj keď je niečo vybrané", mouse: true },
     { k: "[Ctrl]+klik", t: "vybrať / odobrať jednu fotku (stane sa kotvou intervalu)", mouse: true },
     { k: "[Shift]+klik", t: "interval od kotvy (naposledy kliknutej): ak je kotva vybraná alebo v intervale nič nie je vybrané, interval sa vyberie, inak sa celý odznačí; rovnako [Ctrl]+[Shift]+klik", mouse: true },
     { k: "[Shift]+[Medzerník]", t: "na kotve pridať / odobrať z výberu, inde interval od kotvy ako [Shift]+klik", ev: [] },
-    { k: "[X] / [Delete]", t: "označiť na zmazanie: celý výber naraz (ak sú už všetky označené, značky zruší), bez výberu fotku pod kurzorom", ev: ["x", "Delete"] },
+    { k: "[X] / [Delete]", t: "dať na zmazanie (červený rám): v mriežke celý výber naraz (z výberu tým zmizne), bez výberu fotku pod kurzorom; v náhľade vždy len veľkú fotku. Prepínač „X:“ v lište zmení [X] na „len vybrať, ostať“, [Delete] je vždy na zmazanie", ev: ["x", "Delete"] },
     { k: "[Shift]+[X]", t: "interval od kotvy po kurzor na zmazanie: ak je kotva označená alebo v intervale nič nie je označené, označí ho, inak značky zruší", ev: [] },
     { k: "[D]", t: "stiahnuť (výber, inak kurzor); viac fotiek ako jeden ZIP", ev: ["d"] },
     { k: "[Shift]+[D]", t: "💬 do chatu: zmenšené JPEG s predponou Claude_ do Stiahnutých (výber, inak kurzor)", ev: [] },
     FAV_ROW("pridať / odobrať celý výber naraz, bez výberu fotku pod kurzorom; aj klik na ☆ v miniatúre"),
     COPY_ROW("jedna vybraná, inak fotka pod kurzorom"),
     DRAG_ROW("ťahanie miniatúry"),
-    { k: "[Ctrl]+[D] / [Esc]", t: "zrušiť výber", ev: [] },
+    { k: "[Ctrl]+[D]", t: "zrušiť výber (aj tlačidlo Zrušiť výber; [Esc] ho nechá)", ev: [] },
     { k: "[A] / [Ctrl]+[A]", t: "vybrať zobrazené", ev: ["a"] },
-    { k: "[S]", t: "výberový režim zap/vyp", ev: ["s"] },
+    { k: "[S]", t: "Vyberať klikom zap/vyp (klik označuje namiesto otvárania)", ev: ["s"] },
     { k: "[H]", t: "skryť / ukázať fotky označené na zmazanie (skryté sú predvolene)", ev: ["h"] },
     { k: "[V]", t: "prepnúť zobrazenie mriežka / náhľad", ev: ["v"] },
     { k: "[G]", t: "Podobné a duplikáty", ev: ["g"] },
@@ -1391,13 +1581,13 @@ var GCore = (function () {
   ];
   var END_ROWS = function (esc) {
     return [
-      { k: "[Ctrl]+[Z]", t: "vrátiť posledný krok (aj celý interval alebo dávku naraz)", g: true, ev: ["z"] },
+      { k: "[Ctrl]+[Z]", t: "vrátiť posledný krok: výber, značku na zmazanie, obľúbené (aj tlačidlo ↶ Späť; ▾ vedľa neho ukáže históriu a vráti viac krokov naraz)", g: true, ev: ["z"] },
       { k: "[?]", t: "tento pomocník", g: true, ev: ["?"] },
       { k: "[Esc]", t: esc, g: true, ev: ["Escape"] }
     ];
   };
   var STAGE_ROWS = [
-    { k: "koliesko", t: "predošlá / ďalšia fotka (touchpad: jedna za jeden pohyb prstov)", mouse: true },
+    { k: "koliesko", t: "predošlá / ďalšia fotka, aj nad lištou s tlačidlami (touchpad: jedna za jeden pohyb prstov)", mouse: true },
     { k: "[Ctrl]+koliesko, pinch na touchpade", t: "priblíženie do bodu pod kurzorom (zoom stránky sa nad fotkou nespustí)", mouse: true },
     { k: "[Shift]+koliesko, ťahanie myšou", t: "posun priblíženej fotky do strany / kamkoľvek", mouse: true }
   ];
@@ -1409,8 +1599,9 @@ var GCore = (function () {
       { k: "[Enter]", t: "otvoriť fotku", ev: ["Enter"] },
       { k: "[C]", t: "porovnať: 2–4 vybrané spolu, inak „Porovnať s…“ (vybraná alebo pod kurzorom vľavo, vpravo listuješ inými)", ev: ["c"] },
       { k: "[+] / [-], [Ctrl]+koliesko", t: "veľkosť miniatúr (aj s [Ctrl]; posuvník −/+ v hlavičke); obyčajné koliesko scrolluje", ev: ["+", "=", "-"] },
-      { k: "[F]", t: "prepnúť filter", ev: ["f"] }
-    ].concat(LIST_ROWS, [CTX_ROW], END_ROWS("zrušiť výber a výberový režim")) },
+      { k: "[F]", t: "prepnúť filter", ev: ["f"] },
+      { k: "[P] / [Shift]+[P]", t: "📂 presunúť / ⧉ kopírovať výber (bez výberu fotku pod kurzorom) do iného priečinka v mobile; Ctrl+Z presun vráti, kópiu dá do Koša", ev: ["p"], feat: "move" }
+    ].concat(LIST_ROWS, [CTX_ROW], END_ROWS("výber ostáva; vypne len prázdny režim Vyberať klikom")) },
     { id: "preview", title: "Náhľad (zoznam + veľká fotka)", fn: ["previewKeys", "listKeys"], rows: [
       { k: "[←][→][↑][↓]", t: "posun v zozname (zoznam dole: [←][→] po jednej); so [Shift] rozšíri výber", ev: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] },
       { k: "[Home] / [End]", t: "prvá / posledná", ev: ["Home", "End"] },
@@ -1426,13 +1617,13 @@ var GCore = (function () {
       { k: "[C]", t: "„Porovnať s…“ (2–4 vybrané: porovnať spolu)", ev: ["c"] },
       PLAY_ROW("[P]"),
       DRAG_ROW("ťahanie veľkej fotky (keď nie je priblížená)")
-    ], LIST_ROWS, [CTX_ROW], END_ROWS("zastaviť živú fotku, inak zrušiť výber")) },
+    ], LIST_ROWS, [CTX_ROW], END_ROWS("zastaviť živú fotku; výber ostáva")) },
     { id: "viewer", title: "Prehliadač fotky", fn: "viewerKeys", rows: [
       { k: "[←][→]", t: "predošlá / ďalšia", ev: ["ArrowLeft", "ArrowRight"] }
     ].concat(STAGE_ROWS, [
       { k: "dvojklik", t: "priblížiť / prispôsobiť", mouse: true },
       { k: "[Medzerník]", t: "vybrať / odobrať túto fotku (výber platí aj v mriežke)", ev: [" "] },
-      { k: "[X] / [Delete]", t: "označiť / zrušiť 🗑: celý výber naraz, bez výberu túto fotku (aj tlačidlo 🗑)", ev: ["x", "Delete"] },
+      { k: "[X] / [Delete]", t: "len táto fotka na zmazanie a ďalšia (znova na označenej = nemazať); prepínač „X:“ v lište zmení [X] na „len vybrať, ostať“", ev: ["x", "Delete"] },
       { k: "[D]", t: "stiahnuť", ev: ["d"] },
       { k: "[Shift]+[D]", t: "💬 do chatu (zmenšené JPEG s predponou Claude_)", ev: [] },
       { k: "[F]", t: "prispôsobiť", ev: ["f"] },
@@ -1441,11 +1632,15 @@ var GCore = (function () {
       { k: "[O]", t: "Plná kvalita: hneď originál, HEIC/DNG ako JPEG v plnom rozlíšení (štítok vpravo hore ukáže, čo vidíš)", ev: ["o"] },
       { k: "[C]", t: "„Porovnať s…“: táto fotka vľavo, vpravo listuješ inými", ev: ["c"] },
       PLAY_ROW("[P]"),
+      { k: "[A], ▶ Spúšťať samo", t: "videá a živé fotky sa po otvorení spustia samy (pri rýchlom listovaní až po zastavení); pamätá sa", ev: ["a"] },
+      { k: "[M], 🔊 Zvuk", t: "zvuk pri samospustení zap/vyp (predvolene stlmené); pamätá sa", ev: ["m"] },
+      { k: "klik vedľa fotky", t: "späť do zoznamu (výber aj miesto ostanú), rovnako ako ✕ a [Esc]", mouse: true },
+      { k: "[G], 🌐 Sférický pohľad", t: "sférická fotka: obzerať sa dookola (ťahanie otáča, koliesko približuje); znova alebo [Esc] = rozložená fotka", ev: ["g"] },
       FAV_ROW("pridať / odobrať túto fotku"),
       COPY_ROW("táto fotka"),
       DRAG_ROW("ťahanie fotky (keď nie je priblížená)"),
       CTX_ROW
-    ], END_ROWS("zastaviť živú fotku, inak zavrieť")) },
+    ], END_ROWS("zastaviť živú fotku, inak späť do mriežky; výber ostáva")) },
     { id: "groups", title: "Podobné a duplikáty (zoznam)", fn: "groupKeys", rows: [
       { k: "[↑][↓]", t: "pohyb po skupinách", ev: ["ArrowUp", "ArrowDown"] },
       { k: "[Home] / [End]", t: "prvá / posledná skupina", ev: ["Home", "End"] },
@@ -1462,7 +1657,7 @@ var GCore = (function () {
       { k: "[Ctrl]+koliesko, pinch", t: "priblíženie do bodu pod kurzorom (pri spoločnom priblížení vo všetkých paneloch); nad pásom veľkosť miniatúr", mouse: true },
       { k: "[Shift]+koliesko, ťahanie", t: "posun priblíženej fotky", mouse: true },
       { k: "[Medzerník]", t: "vybrať / odobrať fotku aktívneho panelu", ev: [" "] },
-      { k: "[X] / [Delete]", t: "označiť / zrušiť na zmazanie: celý výber naraz, bez výberu fotku v aktívnom paneli", ev: ["x", "Delete"] },
+      { k: "[X] / [Delete]", t: "fotka v aktívnom paneli na zmazanie / nemazať (pri prepínači „X: len vybrať“ ju [X] vyberie)", ev: ["x", "Delete"] },
       { k: "[K]", t: "✓ ponechať len túto (ostatné označiť)", ev: ["k"] },
       { k: "[T]", t: "vymeniť s ďalším panelom", ev: ["t"] },
       { k: "[C], 📌", t: "pripnúť túto a porovnať s inými („Porovnať s…“)", ev: ["c"] },
@@ -1494,7 +1689,7 @@ var GCore = (function () {
       { k: "[R]", t: "fotky vpravo: aktuálny filter / celá knižnica / tento priečinok / táto skupina", ev: ["r"] },
       { k: "[1] / [2]", t: "aktívny panel (vľavo / vpravo)", ev: ["1", "2"] },
       { k: "[Medzerník]", t: "vybrať / odobrať fotku aktívneho panelu", ev: [" "] },
-      { k: "[X] / [Delete]", t: "označiť / zrušiť na zmazanie: celý výber naraz, bez výberu fotku aktívneho panelu (pri skrytých označených vpravo príde ďalšia)", ev: ["x", "Delete"] },
+      { k: "[X] / [Delete]", t: "fotka aktívneho panelu na zmazanie / nemazať (pri skrytých označených vpravo príde ďalšia; pri prepínači „X: len vybrať“ ju [X] vyberie)", ev: ["x", "Delete"] },
       { k: "[D]", t: "stiahnuť fotku aktívneho panelu", ev: ["d"] },
       { k: "[Shift]+[D]", t: "💬 do chatu", ev: [] },
       { k: "[Ctrl]+koliesko, pinch", t: "priblíženie do bodu pod kurzorom (spoločné pre obe strany); nad pásom veľkosť miniatúr", mouse: true },
@@ -1524,21 +1719,22 @@ var GCore = (function () {
 
   return {
     plural: plural, count: count, photos: photos, files: files, groupsTxt: groupsTxt,
-    fmtBytes: fmtBytes, fmtDate: fmtDate, fmtDay: fmtDay, fmtRange: fmtRange, fmtDur: fmtDur,
+    fmtBytes: fmtBytes, fmtDate: fmtDate, fmtTime: fmtTime, fmtDay: fmtDay, fmtRange: fmtRange, fmtDur: fmtDur,
     dispDims: dispDims, fmtDims: fmtDims, fmtExp: fmtExp,
     fitScale: fitScale, absFromRel: absFromRel, relFromAbs: relFromAbs, clampRel: clampRel,
     zoomAt: zoomAt, panBy: panBy, oneToOneZ: oneToOneZ, wantsFull: wantsFull,
     byDate: byDate, applyDelta: applyDelta, isImage: isImage, filterItems: filterItems, filterOrder: filterOrder,
     browserNative: browserNative, dlName: dlName,
     FAV_MAX: FAV_MAX, favChunks: favChunks, favPlan: favPlan, favChanged: favChanged, favPrev: favPrev, absorbFav: absorbFav,
-    favNeedsFetch: favNeedsFetch, liveState: liveState, fileParams: fileParams, query: query, selLabel: selLabel, markBtnText: markBtnText,
+    favNeedsFetch: favNeedsFetch, liveState: liveState, fileParams: fileParams, query: query, selLabel: selLabel, markBtnText: markBtnText, folderOf: folderOf, folderName: folderName, folderList: folderList, onPhoto: onPhoto, mvNorm: mvNorm, mvFolders: mvFolders, mvRecent: mvRecent, relOfPath: relOfPath, xAction: xAction, XMODE_TXT: XMODE_TXT, selDiff: selDiff,
     DRAG_MULTI_TXT: DRAG_MULTI_TXT, clipSrc: clipSrc, flagsTip: flagsTip, CLIP_INSECURE_TXT: CLIP_INSECURE_TXT,
     ZIP_PARALLEL: ZIP_PARALLEL, zipFree: zipFree,
     stateOf: stateOf, markedCount: markedCount, sortGroups: sortGroups, filterGroups: filterGroups,
     nextOpen: nextOpen, progress: progress, keepPlan: keepPlan,
     Undo: Undo, revertMarks: revertMarks, metaRows: metaRows, metaDiff: metaDiff,
     reasonText: reasonText, scoreLine: scoreLine, qualityChunks: qualityChunks, bulkPlan: bulkPlan, bulkSummary: bulkSummary,
-    gridMove: gridMove, rangeIds: rangeIds, extendSelection: extendSelection, chatName: chatName, chatPlan: chatPlan,
+    gridMove: gridMove, rangeIds: rangeIds, extendSelection: extendSelection, chatName: chatName, chatPlan: chatPlan, DRAG_PX: DRAG_PX, dragSrc: dragSrc, clamp: clamp,
+    parseGPano: parseGPano, sphereMaybe: sphereMaybe, sphereGuess: sphereGuess,
     CHAT_MAX: CHAT_MAX, pctList: pctList, starNote: starNote, HELP: HELP,
     drawRect: drawRect, THUMBS: THUMBS, thumbClamp: thumbClamp, thumbKey: thumbKey, thumbReq: thumbReq,
     wheelAction: wheelAction, wheelPx: wheelPx, wheelZoom: wheelZoom, wheelStep: wheelStep,
@@ -1628,7 +1824,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   };
   // limity POST /api/quality (server: QualityRequest)
   var QMAX_IDS = 300, QMAX_GROUPS = 50;
-  var undo = new C.Undo(60);
+  var undo = new C.Undo(200);
+  function undoPush(e) { e.t = Date.now(); undo.push(e); paintUndo(); }
+  function paintUndo() {
+    var n = undo.size(), last = undo.recent(1)[0];
+    $$(".undob").forEach(function (b) { b.textContent = "↶ Späť" + (n ? " (" + n + ")" : ""); b.disabled = !n; b.title = n ? "Vráti: " + last.label + " (Ctrl+Z)" : "Nie je čo vrátiť"; });
+    $$(".histb").forEach(function (b) { b.disabled = !n; });
+  }
   function item(id) { return S.byId.get(Number(id)); }
   function sizeOf(id) { var it = item(id); return it ? it.size : 0; }
 
@@ -1797,9 +1999,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   }
   function reloadAll() {
     $("#count").textContent = "načítavam…";
+    var since = Date.now();
     return get("/api/list", { sinceGen: -1 }).then(function (r) {
       S.gen = r.gen; S.epoch = r.epoch; S.stateGen = r.stateGen;
       setItems(r.upserts, false);
+      keepMarks(since);
       dropUnknown();
       updateMarkedChip();
       applyFeatures(true);
@@ -1812,12 +2016,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     });
   }
   function dropUnknown() {
-    S.sel.forEach(function (id) { if (!S.byId.has(id)) S.sel.delete(id); });
+    if (S.sel.size) { S.sel.forEach(function (id) { if (!S.byId.has(id)) S.sel.delete(id); }); if (!S.sel.size) selSync(); }
   }
   var ticking = false;
   function tick() {
     if (ticking || !started) return;
     ticking = true;
+    var since = Date.now();
     get("/api/ping").then(function (p) {
       S.ping = p;
       applyFeatures(false);
@@ -1825,7 +2030,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       var jobs = [];
       // obľúbené z telefónu posunú favGen aj gen: zmenené položky prídu s "fav" v delte zoznamu
       var favFetch = hasFav() && C.favNeedsFetch(p, { favGen: S.favGen, gen: S.gen });
-      if (p.gen !== S.gen) jobs.push(get("/api/list", { sinceGen: S.gen }).then(function (r) { applyListDelta(r); if (p.favGen != null) S.favGen = p.favGen; }));
+      if (p.gen !== S.gen) jobs.push(get("/api/list", { sinceGen: S.gen }).then(function (r) { applyListDelta(r, since); if (p.favGen != null) S.favGen = p.favGen; }));
       if (p.stateGen !== S.stateGen) jobs.push(refreshState());
       if (favFetch) jobs.push(refreshFavs());
       return Promise.all(jobs);
@@ -1833,16 +2038,19 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   }
   var soonT = 0;
   function tickSoon(ms) { clearTimeout(soonT); soonT = setTimeout(tick, ms || 1500); }
-  function applyListDelta(r) {
+  function applyListDelta(r, since) {
     if (r.epoch && r.epoch !== S.epoch) return reloadAll();
     if (r.full) setItems(r.upserts, false);
     else {
       S.items = C.applyDelta(S.items, r.upserts, r.removed);
       S.byId = new Map();
       S.items.forEach(function (it) { S.byId.set(it.id, it); });
+      var hadSel = S.sel.size;
       (r.removed || []).forEach(function (id) { S.marked.delete(id); S.synced.delete(id); S.sel.delete(id); });
+      if (hadSel && !S.sel.size) selSync();
       absorbStateFields(r.upserts, false);
     }
+    keepMarks(since);
     S.gen = r.gen;
     S.groupsGen = -2; // skupiny sú zastarané
     dropUnknown();
@@ -1853,9 +2061,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if ($("#groups").classList.contains("on")) loadGroups(false);
   }
   function refreshState() {
+    var since = Date.now();
     return Promise.all([get("/api/state"), get("/api/groupstate")]).then(function (res) {
       var st = res[0], gs = res[1];
       S.marked = new Set((st.marked || []).map(Number));
+      keepMarks(since);
       S.synced = new Map();
       Object.keys(st.synced || {}).forEach(function (k) { S.synced.set(Number(k), st.synced[k]); });
       S.gstates = gs.states || {};
@@ -2002,8 +2212,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
         ZIPS.sent.push(Date.now());
         setTimeout(function () { submitZip(ch.map(function (it) { return it.id; })); }, k * 2000);
       });
-      var msg = "Sťahujem ZIP: " + C.photos(ids.length) + " (" + C.fmtBytes(bytes) + ") → priečinok Stiahnuté súbory v Chrome (Ctrl+J). " +
-        "Ak Chrome hlási „nezabezpečené stiahnutie“, klikni Ponechať.";
+      var msg = "Sťahujem ZIP: " + C.photos(ids.length) + " (" + C.fmtBytes(bytes) + ") → priečinok Stiahnuté súbory v Chrome (Ctrl+J)." +
+        (window.isSecureContext ? "" : " Ak Chrome hlási „nezabezpečené stiahnutie“, klikni Ponechať.");
       if (rest.length) {
         toast(msg + " Server pripraví naraz najviac 2 ZIP-y – zvyšných " + C.photos(rest.length) + " stiahni, keď sa tieto dokončia.",
           { action: "Stiahnuť ďalší ZIP", onAction: function () { zipDownload(rest); }, ms: 600000 });
@@ -2074,6 +2284,18 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       }).then(function (st) { return st === "granted" ? { dir: dir, names: v.names || [] } : pick(); }, pick);
     });
   }
+  // Stránka otvorená cez pomocníka v počítači (tools/galeria_pc, http://localhost:8089): ten fotky stiahne z mobilu,
+  // uloží do priečinka a dá do schránky Windows ako súbory – v chate stačí Ctrl+V a vložia sa všetky naraz.
+  var PC = document.documentElement.dataset.pc === "1";
+  function pcChat(plan, skip) {
+    var n = plan.send.length;
+    toast("Pripravujem " + C.photos(n) + " pre chat…", { ms: 600000 });
+    return post("/pc/chat", { items: plan.send.map(function (it) { return { id: it.id, max: C.dragSrc(it).params.max || 0 }; }) }).then(function (r) {
+      var miss = r.failed ? " Nepodarilo sa: " + r.failed + "." : "";
+      toast(r.n ? "Pripravené: " + C.photos(r.n) + ". " + (r.window ? "Potiahni ich do chatu z okienka vpravo dole, alebo v chate stlač Ctrl+V." : "Klikni do chatu Claude a stlač Ctrl+V.") + miss + skip : "Fotky sa z mobilu nepodarilo stiahnuť.",
+        r.n ? { ms: 30000, action: "📁 Otvoriť priečinok", onAction: function () { post("/pc/open").catch(function () { toast("Priečinok sa nepodarilo otvoriť"); }); } } : { ms: 8000 });
+    });
+  }
   function toChat(list, pickNew) {
     var plan = C.chatPlan(list || []);
     if (!plan.send.length) { toast(plan.skipped ? "Videá sa do chatu poslať nedajú" : "Nie je čo poslať do chatu"); return; }
@@ -2082,8 +2304,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       : Promise.resolve(true);
     go.then(function (ok) {
       if (!ok) return null;
+      var skip = plan.skipped ? " Videá sa preskočili: " + plan.skipped + "." : "";
+      if (PC) return pcChat(plan, skip);
       return chatTarget(pickNew).then(function (tg) {
-        var n = plan.send.length, skip = plan.skipped ? " Videá sa preskočili: " + plan.skipped + "." : "";
+        var n = plan.send.length;
         if (!tg) {
           enqueueDl(plan.send.map(function (it) { return dlJob(it, { reduced: true, q: CHAT_Q, name: C.chatName(it.name) }); }),
             C.photos(n) + " pre chat v Stiahnutých (Claude_…) – v Prieskumníkovi ich označ a pretiahni do Claude naraz." + skip);
@@ -2116,35 +2340,110 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   }
 
   // ================= značky (návrh) s Ctrl+Z =================
+  // Zmena sa ukáže hneď a do mobilu ide v poradí (MQ), aby rýchle X, X nikdy neskončilo opačne. MLOG = naše zmeny,
+  // ktoré odpoveď servera vyžiadaná pred ich uložením ešte nepozná; taká odpoveď ich nesmie vrátiť späť (keepMarks).
+  // „Na zmazanie“ a „vybraná“ sú dva stavy: fotka daná na zmazanie z výberu zmizne (Lukáš 19. 12. 2026).
+  var MLOG = new Map(), MQ = Promise.resolve(), MPEND = 0;
+  function keepMarks(since) {
+    MLOG.forEach(function (m, id) {
+      if (m.done > since) { if (S.byId.has(id)) { if (m.del) S.marked.add(id); else S.marked.delete(id); } }
+      else if (m.done < Date.now() - 60000) MLOG.delete(id);
+    });
+  }
+  function photoLabel(ids) { var it = ids.length === 1 ? item(ids[0]) : null; return it ? it.name : C.photos(ids.length); }
+  function paintMarks(changed, selToo) {
+    changed.forEach(paintItem);
+    if (selToo) { selSync(); repaintMounted(); }
+    updateMarkedChip();
+    if (changed.length && ($("#filter").value === "marked" || S.hideMarked)) applyFilter(false, true);
+    refreshOpenViews();
+  }
+  // opt.undo = false: krok do histórie zapíše volajúci (opt.out dostane, čo vypadlo z výberu); opt.keepSel: výber nemeniť
   function setMarks(ids, del, opt) {
     opt = opt || {};
-    var changed = ids.map(Number).filter(function (id) { return S.byId.has(id) && S.marked.has(id) !== del; });
+    ids = ids.map(Number).filter(function (id) { return S.byId.has(id); });
+    var changed = ids.filter(function (id) { return S.marked.has(id) !== del; }), out = opt.out || {}, nOut = 0, entry = null, op = {};
+    if (del && !opt.keepSel) ids.forEach(function (id) { if (S.sel.delete(id)) { out[id] = true; nOut++; } });
+    if (!changed.length && !nOut) return Promise.resolve([]);
+    var prev = {};
+    changed.forEach(function (id) {
+      prev[id] = !del;
+      if (del) S.marked.add(id); else S.marked.delete(id);
+      MLOG.set(id, { del: del, done: Infinity, op: op });
+    });
+    if (opt.undo !== false) {
+      entry = { parts: [{ marks: prev }, { sel: out }], label: (del ? "na zmazanie: " : "nemazať: ") + photoLabel(changed.length ? changed : ids) };
+      undoPush(entry);
+    }
+    paintMarks(changed, nOut);
     if (!changed.length) return Promise.resolve([]);
-    return post("/api/mark", { ids: changed, del: del }).then(function (r) {
-      changed.forEach(function (id) { if (del) S.marked.add(id); else S.marked.delete(id); });
+    MPEND++;
+    var p = MQ.then(function () { return post("/api/mark", { ids: changed, del: del }); }).then(function (r) {
+      MPEND--;
       if (r && r.stateGen != null) S.stateGen = r.stateGen;
-      if (opt.undo !== false) {
-        var prev = {};
-        changed.forEach(function (id) { prev[id] = !del; });
-        undo.push({ marks: prev, label: (del ? "označenie " : "zrušenie označenia ") + C.photos(changed.length) });
-      }
-      changed.forEach(paintItem);
-      updateMarkedChip();
-      if ($("#filter").value === "marked" || S.hideMarked) applyFilter(false, true);
-      refreshOpenViews();
+      changed.forEach(function (id) { var m = MLOG.get(id); if (m && m.op === op) m.done = Date.now(); });
       return changed;
-    }).catch(function (e) { toast("Označenie zlyhalo (" + e.message + ")"); throw e; });
+    }, function (e) {
+      MPEND--;
+      changed.forEach(function (id) {
+        var m = MLOG.get(id);
+        if (!m || m.op !== op) return; // medzitým novšia zmena
+        MLOG.delete(id);
+        if (del) S.marked.delete(id); else S.marked.add(id);
+      });
+      Object.keys(out).forEach(function (id) { S.sel.add(Number(id)); });
+      if (entry) { undo.remove(entry); paintUndo(); }
+      paintMarks(changed, true);
+      toast("Značka sa do mobilu neuložila, vrátil som ju späť (" + e.message + ")", { ms: 7000 });
+      throw e;
+    });
+    MQ = p.catch(function () { });
+    return p;
   }
+  window.addEventListener("beforeunload", function (e) { if (MPEND) e.preventDefault(); }); // ešte sa ukladá do mobilu
   function toggleMark(id) { return setMarks([id], !S.marked.has(Number(id))); }
-  // Delete / X: s výberom všetky vybrané jednou požiadavkou (Ctrl+Z vráti celú dávku), bez výberu len aktuálna
+  // Delete / X v mriežke: s výberom všetky vybrané jednou požiadavkou, bez výberu len aktuálna
   function markSelOrCur(curId) {
     var plan = C.markPlan(Array.from(S.sel), curId, S.marked);
     if (!plan.ids.length) return;
     if (!S.sel.size) S.anchor = Number(curId); // kotva pre Shift+X (interval na zmazanie)
-    setMarks(plan.ids, plan.del).then(function (ch) {
-      if (S.sel.size || ch.length > 1) toast((plan.del ? "Označené na zmazanie: " : "Zrušená značka: ") + C.photos(ch.length) + " · Ctrl+Z vráti");
-    }).catch(function () { });
+    setMarks(plan.ids, plan.del).catch(function () { });
+    toast((plan.del ? "🗑 Na zmazanie: " : "↩ Nemazať: ") + photoLabel(plan.ids) + " · Ctrl+Z vráti");
   }
+  // Čo robí X (prepínač v lište, pamätá sa): „del“ = na zmazanie a ďalšia fotka, „sel“ = len vybrať a ostať.
+  var XM = store("gxmode") === "sel" ? "sel" : "del";
+  function paintXMode() {
+    $$(".xmode").forEach(function (b) {
+      b.textContent = C.XMODE_TXT[XM];
+      b.title = "Čo urobí kláves X. Klik prepne na „" + C.XMODE_TXT[XM === "del" ? "sel" : "del"].slice(3) + "“. Delete dáva na zmazanie vždy.";
+    });
+  }
+  $$(".xmode").forEach(function (b) { b.addEventListener("click", function () { XM = XM === "del" ? "sel" : "del"; store("gxmode", XM); paintXMode(); }); });
+  // Veľká fotka (prehliadač, náhľad, porovnávače): X aj tlačidlá platia vždy len pre zobrazenú fotku, nikdy pre výber
+  // inde. Predtým X pri výbere označilo vybrané fotky namiesto zobrazenej a držané X značku prepínalo dookola.
+  function markOne(id, next) {
+    if (id == null || !item(id)) return;
+    var del = !S.marked.has(Number(id)), name = item(id).name;
+    S.anchor = Number(id);
+    setMarks([id], del).catch(function () { });
+    toast((del ? "🗑 Na zmazanie: " : "↩ Nemazať: ") + name + " · Ctrl+Z vráti");
+    if (del && next && XM === "del") next();
+  }
+  function selOne(id) {
+    if (id == null || !item(id)) return;
+    toggleSel(id);
+    S.anchor = Number(id);
+    refreshOpenViews();
+    toast((S.sel.has(Number(id)) ? "✓ Vybraná" : "Odobratá z výberu") + " · vybraných " + S.sel.size);
+  }
+  function xOne(e, id, next) {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (C.xAction(XM, e.key) === "sel") selOne(id); else markOne(id, next);
+  }
+  // dvojklik na tlačidlo je jeden krok (inak by druhý klik označil už ďalšiu fotku)
+  var lastBtn = 0;
+  function onceClick(fn) { return function (e) { var t0 = lastBtn; lastBtn = e.timeStamp; if (e.detail > 1 && e.timeStamp - t0 < 250) return; fn(); }; }
   // interval od kotvy po fotku i na zmazanie: forceOn null = podľa kotvy (C.rangePlan), true/false = vždy označiť/zrušiť
   function markRangeTo(i, forceOn) {
     var ai = C.anchorIndex(S.view, S.items, S.anchor);
@@ -2163,7 +2462,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     return post("/api/groupstate", { key: key, state: state }).then(function (r) {
       S.gstates = r.states || S.gstates;
       if (r.stateGen != null) S.stateGen = r.stateGen;
-      if (!opt || opt.undo !== false) undo.push({ group: { key: key, prev: prev }, label: "stav skupiny" });
+      if (!opt || opt.undo !== false) undoPush({ group: { key: key, prev: prev }, label: "stav skupiny" });
       refreshGroupViews();
     }).catch(function (e) { toast("Stav skupiny sa neuložil (" + e.message + ")"); });
   }
@@ -2176,52 +2475,240 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     return post("/api/groupstate", { states: map }).then(function (r) {
       S.gstates = r.states || S.gstates;
       if (r.stateGen != null) S.stateGen = r.stateGen;
-      if (!opt || opt.undo !== false) undo.push({ groups: prev, label: "stav skupín" });
+      if (!opt || opt.undo !== false) undoPush({ groups: prev, label: "stav skupín" });
       refreshGroupViews();
     }).catch(function (e) { toast("Stav skupín sa neuložil (" + e.message + ")"); });
   }
-  function doUndo() {
-    var e = undo.pop();
-    if (!e) { toast("Nie je čo vrátiť"); return; }
-    var jobs = [];
-    var parts = e.parts || [e];
-    parts.forEach(function (p) {
-      if (p.marks) {
-        var plan = C.revertMarks(p.marks);
-        jobs.push(setMarks(plan.on, true, { undo: false }));
-        jobs.push(setMarks(plan.off, false, { undo: false }));
-      }
-      if (p.favs) {
-        var fp = C.revertMarks(p.favs);
-        jobs.push(setFav(fp.on, true, { undo: false }));
-        jobs.push(setFav(fp.off, false, { undo: false }));
-      }
-      if (p.sel) restoreSel(p.sel);
-      if (p.group) jobs.push(setGroupState(p.group.key, p.group.prev, { undo: false }));
-      if (p.groups) jobs.push(setGroupStates(p.groups, { undo: false }));
+  // n = koľko krokov naraz (história); vo veľkom zobrazení sa ukáže fotka, ktorej sa vrátený krok týkal
+  function doUndo(n) {
+    var es = [], jobs = [], e, only = null;
+    for (n = n > 0 ? n : 1; n > 0 && (e = undo.pop()); n--) es.push(e);
+    if (!es.length) { toast("Nie je čo vrátiť"); return; }
+    es.forEach(function (x) {
+      (x.parts || [x]).forEach(function (p) {
+        if (p.marks) {
+          var plan = C.revertMarks(p.marks);
+          jobs.push(setMarks(plan.on, true, { undo: false, keepSel: true }));
+          jobs.push(setMarks(plan.off, false, { undo: false }));
+          only = plan.on.length + plan.off.length === 1 ? plan.on.concat(plan.off)[0] : null;
+        }
+        if (p.favs) {
+          var fp = C.revertMarks(p.favs);
+          jobs.push(setFav(fp.on, true, { undo: false }));
+          jobs.push(setFav(fp.off, false, { undo: false }));
+        }
+        if (p.sel) restoreSel(p.sel);
+        if (p.group) jobs.push(setGroupState(p.group.key, p.group.prev, { undo: false }));
+        if (p.groups) jobs.push(setGroupStates(p.groups, { undo: false }));
+        if (p.move) jobs.push(undoMove(p.move));
+      });
     });
-    Promise.all(jobs).then(function () { toast("Vrátené: " + e.label); }).catch(function () { });
+    S.ext = null;
+    paintUndo();
+    refreshOpenViews();
+    var vi = only != null && topOv() === viewerOv ? vList.findIndex(function (x) { return x.id === only; }) : -1;
+    if (vi >= 0 && vi !== vIdx) openViewer(vList, vi);
+    Promise.all(jobs).then(function () { toast("Vrátené: " + (es.length === 1 ? es[0].label : C.count(es.length, "krok", "kroky", "krokov"))); }).catch(function () { });
   }
+  $$(".undob").forEach(function (b) { b.addEventListener("click", function () { doUndo(); }); });
+  $$(".histb").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var rc = b.getBoundingClientRect(), list = undo.recent(15);
+      showCtx([{ label: "Vrátiť všetko až po:", disabled: true }].concat(list.map(function (e, i) {
+        return { label: "↶ " + C.fmtTime(e.t) + "  " + e.label, run: function () { doUndo(i + 1); } };
+      })), rc.left, rc.bottom + 4, b);
+    });
+  });
   function updateMarkedChip() {
     var n = S.marked.size, chip = $("#markedChip");
-    chip.hidden = !n;
+    // čip je v hlavičke stále: keby vznikol až pri prvej značke, hlavička by sa zväčšila a fotky pod myšou posunula
     var bytes = 0;
     S.marked.forEach(function (id) { bytes += sizeOf(id); });
     $("#markedN").textContent = n + " (" + C.fmtBytes(bytes) + ")";
     chip.setAttribute("aria-label", "Na zmazanie: " + C.files(n) + ", " + C.fmtBytes(bytes) + (S.hideMarked ? ", skryté zo zoznamov" : "") + ". Otvorí prehľad.");
   }
+  // ================= stĺpec priečinkov telefónu =================
+  // klik = len tento priečinok (podľa celej cesty), „Všetko“ = všetky; na priečinok sa dajú pretiahnuť fotky (presun)
+  var FD = { cur: "", key: "", drag: null };
+  function paintFolders() {
+    if (!document.body.classList.contains("fold")) return;
+    var hid = S.hideMarked && fSel.value !== "marked";
+    var base = hid ? S.items.filter(function (x) { return !S.marked.has(x.id); }) : S.items, list = C.folderList(base);
+    var key = FD.cur + "|" + base.length + "|" + list.map(function (f) { return f.rel + f.n + f.newest.id; }).join();
+    if (key === FD.key) return;
+    FD.key = key;
+    var box = $("#fold"), px = C.thumbReq(40, dpr());
+    box.textContent = "";
+    box.appendChild(el("div", "fh", "Priečinky v telefóne" + (serverHas("move") ? " · fotky sem pretiahni = presun" : "")));
+    var all = el("button");
+    all.type = "button"; all.appendChild(el("span", "ic", "🗂")); all.appendChild(el("b", "", "Všetko")); all.appendChild(el("small", "", C.photos(base.length)));
+    all.classList.toggle("on", !FD.cur); all.addEventListener("click", function () { setFolder(""); });
+    box.appendChild(all);
+    list.forEach(function (f) {
+      var b = el("button"), im = el("img");
+      b.type = "button"; b.dataset.rel = f.rel; b.title = f.rel;
+      im.alt = ""; im.loading = "lazy"; im.src = thumbUrl(f.newest, px);
+      b.appendChild(im); b.appendChild(el("b", "", f.name)); b.appendChild(el("small", "", f.rel.replace(/\/$/, "") + " · " + f.n));
+      b.classList.toggle("on", f.rel === FD.cur);
+      b.addEventListener("click", function () { setFolder(f.rel); });
+      box.appendChild(b);
+    });
+  }
+  function setFolder(rel) {
+    FD.cur = rel || "";
+    applyFilter(true); window.scrollTo(0, 0);
+    if (S.mode === "preview") pvRefresh(true);
+  }
+  function setFoldUi(on) {
+    document.body.classList.toggle("fold", on);
+    $("#foldBtn").setAttribute("aria-pressed", on ? "true" : "false");
+    store("gfold", on ? "1" : "0");
+    if (!on && FD.cur) { FD.cur = ""; applyFilter(true); }
+    FD.key = "";
+    paintFolders();
+    layoutGrid(); renderWindow(true);
+    if (S.mode === "preview") { PV.tiles.layout(); PV.tiles.render(true); }
+  }
+  $("#foldBtn").addEventListener("click", function () { setFoldUi(!document.body.classList.contains("fold")); });
+  // pretiahnutie fotiek na priečinok: čo sa ťahá, vie stránka sama (aj keď ťahanie prevzal pomocník v PC)
+  function dropRow(e) { return e.target && e.target.closest ? e.target.closest("#fold button[data-rel]") : null; }
+  document.addEventListener("dragover", function (e) {
+    var b = dropRow(e);
+    $$("#fold button.drop").forEach(function (x) { if (x !== b) x.classList.remove("drop"); });
+    if (!b || !FD.drag || !serverHas("move")) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    try { e.dataTransfer.dropEffect = "copy"; } catch (_) { }
+    b.classList.add("drop");
+  }, true);
+  document.addEventListener("drop", function (e) {
+    var b = dropRow(e);
+    $$("#fold button.drop").forEach(function (x) { x.classList.remove("drop"); });
+    if (!b || !FD.drag || !serverHas("move")) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    var list = FD.drag; FD.drag = null; FD.dropped = true;
+    store("gmvrecent", JSON.stringify(C.mvRecent(mvRecentGet(), b.dataset.rel)));
+    moveTo(list, b.dataset.rel, false).catch(function () { });
+  }, true);
+  document.addEventListener("dragend", function () { setTimeout(function () { FD.drag = null; }, 0); });
+
+  // ================= Presunúť / Kopírovať do priečinka v mobile (POST /api/move) =================
+  // Presun robí mobil: premenovanie súboru (bajty, EXIF aj dátum ostanú), inak kópia s kontrolou veľkosti a až potom
+  // zmazanie originálu; existujúci súbor sa nikdy neprepíše. Mobil potom fotky nanovo zaradí, takže dostanú nové id.
+  var mvOv = $("#mv"), MV = { list: [], copy: false, sel: 0, items: [] };
+  function mvRecentGet() { try { return JSON.parse(store("gmvrecent") || "[]"); } catch (e) { return []; } }
+  function openMove(list, copy) {
+    list = (list || []).filter(Boolean);
+    if (!list.length) { toast("Najprv vyber fotky"); return; }
+    if (!serverHas("move")) { toast("Presun do priečinka potrebuje novšiu Galériu+ v mobile"); return; }
+    MV.items = list; MV.copy = !!copy; MV.sel = 0;
+    $("#mvT").textContent = (copy ? "Kopírovať " : "Presunúť ") + C.photos(list.length) + " do priečinka";
+    var dirs = {}; list.forEach(function (it) { dirs[C.folderOf(it)] = 1; });
+    $("#mvM").textContent = "Teraz: " + Object.keys(dirs).join(", ") + (copy ? ". Originály ostanú na mieste." : ". Ctrl+Z ich vráti späť.");
+    $("#mvOk").textContent = copy ? "Kopírovať" : "Presunúť";
+    $("#mvQ").value = "";
+    openOv(mvOv);
+    mvRender();
+    $("#mvQ").focus();
+  }
+  function mvRender() {
+    var q = $("#mvQ").value, box = $("#mvList");
+    MV.list = C.mvFolders(S.items, mvRecentGet(), q);
+    if (MV.sel >= MV.list.length) MV.sel = MV.list.length - 1;
+    if (MV.sel < 0) MV.sel = 0;
+    box.textContent = "";
+    var lastRecent = null;
+    MV.list.forEach(function (f, i) {
+      if (f.recent !== lastRecent && !f.isNew) { box.appendChild(el("div", "lab", f.recent ? "Naposledy použité" : "Priečinky v mobile")); lastRecent = f.recent; }
+      var b = el("button", f.isNew ? "new" : "");
+      b.type = "button"; b.setAttribute("role", "option"); b.dataset.i = i;
+      b.appendChild(el("span", "", (f.isNew ? "➕ Nový priečinok: " : "📁 ") + f.rel.replace(/\/$/, "")));
+      if (!f.isNew) b.appendChild(el("span", "n", C.photos(f.n)));
+      b.classList.toggle("on", i === MV.sel);
+      b.setAttribute("aria-selected", i === MV.sel ? "true" : "false");
+      b.addEventListener("click", function () { MV.sel = i; mvGo(); });
+      box.appendChild(b);
+    });
+    if (!MV.list.length) box.appendChild(el("div", "lab", q.trim() ? "Taký priečinok nie je a ako nový sa nedá založiť (zakázané znaky, Android/ alebo bodka na začiatku)." : "Žiadne priečinky"));
+    $("#mvOk").disabled = !MV.list.length;
+    var on = box.querySelector("button.on");
+    if (on) on.scrollIntoView({ block: "nearest" });
+  }
+  $("#mvQ").addEventListener("input", function () { MV.sel = 0; mvRender(); });
+  $("#mvQ").addEventListener("keydown", function (e) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); MV.sel += e.key === "ArrowDown" ? 1 : -1; mvRender(); }
+    else if (e.key === "Enter") { e.preventDefault(); if (MV.list.length) mvGo(); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeOv(mvOv); }
+  });
+  $("#mvOk").addEventListener("click", function () { if (MV.list.length) mvGo(); });
+  $("#mvNo").addEventListener("click", function () { closeOv(mvOv); });
+  function mvGo() {
+    var f = MV.list[MV.sel];
+    if (!f) return;
+    var list = MV.items, copy = MV.copy;
+    closeOv(mvOv);
+    store("gmvrecent", JSON.stringify(C.mvRecent(mvRecentGet(), f.rel)));
+    moveTo(list, f.rel, copy).catch(function () { }); // chybu už ukázalo hlásenie
+  }
+  // root = začiatok plnej cesty v mobile pred relpath (z prvej známej odpovede)
+  var MVROOT = { v: "" };
+  function moveTo(list, rel, copy, quiet) {
+    var ids = list.map(function (it) { return it.id; });
+    toast((copy ? "Kopírujem " : "Presúvam ") + C.photos(ids.length) + " do " + rel.replace(/\/$/, "") + "…", { ms: 60000 });
+    return post("/api/move", { ids: ids, dir: rel, copy: copy }).then(function (r) {
+      var done = r.done || [], failed = Object.keys(r.failed || {}).length, same = Object.keys(r.skipped || {}).length;
+      if (done.length && !MVROOT.v) {
+        var it0 = item(done[0].id);
+        if (it0) MVROOT.v = done[0].from.slice(0, done[0].from.length - (C.folderOf(it0) + it0.name).length);
+      }
+      if (done.length && !quiet) {
+        undoPush({ move: { copy: copy, done: done.map(function (d) { var it = item(d.id); return { to: d.to, back: it ? C.folderOf(it) : "" }; }) },
+          label: (copy ? "kópia do " : "presun do ") + rel.replace(/\/$/, "") + ": " + C.photos(done.length) });
+      }
+      if (!copy) done.forEach(function (d) { S.sel.delete(d.id); });
+      selSync(); updateSelbar();
+      var msg = (copy ? "Skopírované: " : "Presunuté: ") + C.photos(done.length) + " → " + rel.replace(/\/$/, "") +
+        (same ? " · už tam boli: " + same : "") + (failed ? " · nepodarilo sa: " + failed + " (" + Object.values(r.failed).slice(0, 2).join(", ") + ")" : "");
+      toast(msg + (done.length && !quiet ? " · Ctrl+Z vráti" : ""), { ms: failed ? 12000 : 6000 });
+      tickSoon(700);
+      return r;
+    }).catch(function (e) {
+      toast(e.code === "no_all_files_access" ? "Mobil nemá „Prístup ku všetkým súborom“ – povoľ ho v Galérii+ (Nastavenia), inak sa presúvať nedá."
+        : e.code === "bad_dir" ? "Taký priečinok sa nedá použiť." : (copy ? "Kopírovanie" : "Presun") + " zlyhal (" + e.message + ")", { ms: 9000 });
+      throw e;
+    });
+  }
+  // Späť: presunuté fotky nájsť podľa novej cesty (mobil im dal nové id) a vrátiť do pôvodných priečinkov; kópie do Koša
+  function undoMove(m, tries) {
+    var byPath = {}, miss = 0;
+    S.items.forEach(function (it) { byPath[MVROOT.v + C.folderOf(it) + it.name] = it; });
+    var groups = {}, copies = [];
+    m.done.forEach(function (d) {
+      var it = byPath[d.to];
+      if (!it) { miss++; return; }
+      if (m.copy) copies.push(it.id); else (groups[d.back] = groups[d.back] || []).push(it);
+    });
+    if (miss && (tries || 0) < 4) { tick(); return new Promise(function (res) { setTimeout(res, 1200); }).then(function () { return undoMove(m, (tries || 0) + 1); }); }
+    if (miss) toast("Niektoré fotky som v novom priečinku nenašiel (" + miss + "), tie ostali tam.", { ms: 9000 });
+    if (m.copy) return copies.length ? post("/api/delete", { ids: copies }).then(function () { tickSoon(700); }) : Promise.resolve();
+    return Object.keys(groups).reduce(function (p, rel) { return p.then(function () { return moveTo(groups[rel], rel, false, true); }); }, Promise.resolve());
+  }
+  function moveList() { return S.sel.size ? selItems() : (cursorItem() ? [cursorItem()] : []); }
+  $("#selMove").addEventListener("click", function () { openMove(selItems(), false); });
+  $("#selCopy").addEventListener("click", function () { openMove(selItems(), true); });
+
   // ================= Obľúbené (tie isté ako v Galérii+ v telefóne) a živé fotky: časti UI podľa features =================
   function hasFav() { return serverHas("favorites"); }
   function hasMotion() { return serverHas("motion"); }
   // bez funkcie servera sa UI obľúbených a živých fotiek neukáže; volá sa pri načítaní a po každom ping (mení len pri zmene)
   function applyFeatures(force) {
     C.setFullMax(serverHas("thumbFull"));
-    var f = (hasFav() ? "fav" : "") + "," + (hasMotion() ? "motion" : "");
+    var f = (hasFav() ? "fav" : "") + "," + (hasMotion() ? "motion" : "") + "," + (serverHas("move") ? "move" : "");
     if (!force && f === S.feats) return;
     var changed = S.feats && S.feats !== f;
     S.feats = f;
     document.body.classList.toggle("hasfav", hasFav());
     ["selFav", "vFav", "pFav"].forEach(function (k) { $("#" + k).hidden = !hasFav(); });
+    ["selMove", "selCopy"].forEach(function (k) { $("#" + k).hidden = !serverHas("move"); });
     $$(".pane .fv").forEach(function (b) { b.hidden = !hasFav(); });
     if (!hasFav()) S.fav.clear();
     updateFilterOptions();
@@ -2276,7 +2763,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     }, Promise.resolve());
     var done = function () {
       if (opt.undo !== false && changed.length) {
-        undo.push({ favs: C.favPrev(changed, fav), label: (fav ? "pridanie do obľúbených: " : "odobratie z obľúbených: ") + C.photos(changed.length) });
+        undoPush({ favs: C.favPrev(changed, fav), label: (fav ? "pridanie do obľúbených: " : "odobratie z obľúbených: ") + C.photos(changed.length) });
       }
       favUi(want);
     };
@@ -2386,7 +2873,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     fv.setAttribute("aria-hidden", "true");
     c.appendChild(fv);
     var nm = el("span", "nm", it.name);
-    nm.appendChild(el("small", "", C.fmtDay(it.taken) + " · " + C.fmtBytes(it.size)));
+    nm.appendChild(el("small", "", C.fmtDay(it.taken) + " · " + C.fmtBytes(it.size) + (FD.cur ? "" : " · 📁 " + C.folderName(C.folderOf(it)))));
     c.appendChild(nm);
     c.appendChild(el("span", "badge"));
     c.appendChild(el("span", "sync", "✓ v PC"));
@@ -2443,6 +2930,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   }
   window.addEventListener("scroll", schedule, { passive: true });
   window.addEventListener("resize", function () { layoutGrid(); renderWindow(false); });
+  // druhý klik dvojkliku na tú istú fotku výber hneď nezruší
+  var lastSel = { id: null, t: 0 };
+  function twice(e, id) { var d = e.detail > 1 && lastSel.id === id && e.timeStamp - lastSel.t < 300; lastSel = { id: id, t: e.timeStamp }; return d; }
   grid.addEventListener("click", function (e) {
     var c = e.target.closest(".cell");
     if (!c) return;
@@ -2453,7 +2943,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if (e.target.closest(".fav") && hasFav()) { favToggle(it.id); return; } // ☆ / ★ na miniatúre
     if (e.shiftKey) { selectRangeTo(i); return; } // Shift+klik aj Ctrl+Shift+klik: interval od kotvy (vyberie alebo odznačí podľa kotvy)
     S.anchor = it.id;
-    if (S.selMode || e.ctrlKey || e.metaKey) { toggleSel(it.id); return; }
+    if (S.selMode || e.ctrlKey || e.metaKey) { if (!twice(e, it.id)) toggleSel(it.id); return; }
     openViewer(S.view, i);
   });
   // myš pod kurzorom: bunka, nad ktorou sa myš pohla, sa stane kurzorom (medzerník označí práve ju);
@@ -2471,7 +2961,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   });
   grid.addEventListener("focusin", function (e) {
     var c = e.target.closest(".cell");
-    if (c) setCursor(Number(c.dataset.i), false);
+    if (c && !S.noFocusCur) setCursor(Number(c.dataset.i), false);
   });
 
   var qInput = $("#q"), fSel = $("#filter"), filterT = 0;
@@ -2479,9 +2969,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   // (príde naň ďalšia fotka – v náhľade sa rovno ukáže)
   function applyFilter(resetScroll, keepPos) {
     var y = window.scrollY, oldCur = S.cur, curId = S.view[S.cur] ? S.view[S.cur].id : null;
-    S.view = C.filterItems(S.items, qInput.value, fSel.value, S.marked, S.synced, S.hideMarked, S.fav);
+    S.view = C.filterItems(S.items, qInput.value, fSel.value, S.marked, S.synced, S.hideMarked, S.fav, FD.cur);
+    paintFolders();
     var hidden = S.hideMarked && fSel.value !== "marked" ? S.items.filter(function (x) { return S.marked.has(x.id); }).length : 0;
-    $("#count").textContent = S.view.length + " / " + S.items.length + (hidden ? " · 🗑 skrytých " + hidden : "");
+    $("#count").textContent = S.view.length + " / " + S.items.length;
+    $("#count").title = hidden ? "Skryté označené na zmazanie: " + hidden : "";
     $("#empty").hidden = S.view.length > 0;
     if (!S.view.length) showEmpty(S.items.length ? "Nič nevyhovuje filtru." : "Žiadne položky.");
     S.cur = curId != null ? S.view.findIndex(function (x) { return x.id === curId; }) : -1;
@@ -2490,6 +2982,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if (!resetScroll) window.scrollTo(0, Math.min(y, document.documentElement.scrollHeight));
     renderWindow(true);
     if (S.mode === "preview") pvRefresh(resetScroll);
+    if (S.sel.size) updateSelbar(); // koľko vybraných v novom zobrazení nevidno
   }
   qInput.addEventListener("input", function () { clearTimeout(filterT); filterT = setTimeout(function () { applyFilter(true); window.scrollTo(0, 0); }, 160); });
   fSel.addEventListener("change", function () { store("gfilter", fSel.value); filterWant = null; applyFilter(true); window.scrollTo(0, 0); });
@@ -2518,15 +3011,28 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     S.selMode = on;
     $("#selBtn").setAttribute("aria-pressed", on ? "true" : "false");
     S.ext = null;
-    if (!on) { S.sel.clear(); repaintMounted(); }
+    if (!on && S.sel.size) selStep("zrušenie výberu: " + C.photos(S.sel.size), function () { S.sel.clear(); });
+    if (!on) repaintMounted();
     updateSelbar();
+  }
+  // Klik fotku vždy otvorí a Ctrl + klik ju označí, aj keď už je niečo vybrané (Lukáš 18. 12. 2026). Klikom sa
+  // vyberá len v režime, ktorý sa zapne tlačidlom „Vyberať klikom“ (S); po odznačení poslednej fotky sa vypne sám.
+  function selSync() {
+    if (!S.sel.size) S.selMode = false;
+    $("#selBtn").setAttribute("aria-pressed", S.selMode ? "true" : "false");
+  }
+  // každá zmena výberu je krok v histórii (Ctrl+Z, ↶ Späť)
+  function selStep(label, fn) {
+    var before = new Set(S.sel);
+    fn();
+    var d = C.selDiff(before, S.sel);
+    if (Object.keys(d).length) undoPush({ sel: d, label: label });
   }
   function toggleSel(id) {
     id = Number(id);
     S.ext = null;
-    if (!S.selMode) S.selMode = true;
-    if (S.sel.has(id)) S.sel.delete(id); else S.sel.add(id);
-    $("#selBtn").setAttribute("aria-pressed", "true");
+    selStep((S.sel.has(id) ? "odobratie z výberu: " : "výber: ") + photoLabel([id]), function () { if (S.sel.has(id)) S.sel.delete(id); else S.sel.add(id); });
+    selSync();
     if (S.sel.size <= 10) repaintMounted(); else paintItem(id);
     updateSelbar();
   }
@@ -2538,9 +3044,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       prev[id] = !on; n++;
       if (on) S.sel.add(id); else S.sel.delete(id);
     });
-    S.selMode = true;
-    $("#selBtn").setAttribute("aria-pressed", "true");
-    if (n) undo.push({ sel: prev, label: (on ? "výber " : "odznačenie ") + C.photos(n) });
+    selSync();
+    if (n) undoPush({ sel: prev, label: (on ? "výber " : "odznačenie ") + C.photos(n) });
     repaintMounted(); updateSelbar();
     return n;
   }
@@ -2548,7 +3053,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     var plan = C.revertMarks(prev);
     plan.on.forEach(function (id) { S.sel.add(id); });
     plan.off.forEach(function (id) { S.sel.delete(id); });
-    if (S.sel.size) { S.selMode = true; $("#selBtn").setAttribute("aria-pressed", "true"); }
+    selSync();
     repaintMounted(); updateSelbar();
   }
   // Shift+klik (aj Ctrl+Shift+klik) a Shift+medzerník: interval od kotvy (naposledy kliknutej) po fotku i.
@@ -2570,14 +3075,16 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   function extendSelTo(newIdx) {
     if (!S.ext) {
       var from = S.view[S.cur];
-      S.ext = { anchor: from ? from.id : S.view[newIdx].id, added: new Set() };
+      S.ext = { anchor: from ? from.id : S.view[newIdx].id, added: new Set(), before: new Set(S.sel), step: { sel: {}, label: "" } };
       S.anchor = S.ext.anchor;
     }
     var ai = S.view.findIndex(function (x) { return x.id === S.ext.anchor; });
     if (ai < 0) ai = newIdx;
-    S.selMode = true;
     C.extendSelection(S.sel, S.ext.added, C.rangeIds(S.view, ai, newIdx));
-    $("#selBtn").setAttribute("aria-pressed", "true");
+    var st = S.ext.step; // celý ťah so Shift je jeden krok
+    st.sel = C.selDiff(S.ext.before, S.sel);
+    st.label = "výber šípkami: " + C.photos(Object.keys(st.sel).length);
+    if (undo.recent(1)[0] !== st) undoPush(st); else paintUndo();
     repaintMounted(); updateSelbar();
   }
   function selItems() { var a = []; S.sel.forEach(function (id) { var it = item(id); if (it) a.push(it); }); return a; }
@@ -2585,12 +3092,15 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   function updateSelbar() {
     var list = selItems(), bytes = list.reduce(function (s, it) { return s + it.size; }, 0);
     selbar.classList.toggle("on", S.selMode || S.sel.size > 0);
-    $("#selInfo").textContent = S.sel.size + " vybraných" + (S.sel.size ? " · " + C.fmtBytes(bytes) : "");
+    var seen = 0;
+    if (S.sel.size) S.view.forEach(function (it) { if (S.sel.has(it.id)) seen++; });
+    $("#selInfo").textContent = S.sel.size + " vybraných" + (S.sel.size ? " · " + C.fmtBytes(bytes) : "") + (seen < S.sel.size ? " · v tomto zobrazení nevidno " + (S.sel.size - seen) : "") + (S.selMode ? " · klik označuje" : " · Ctrl + klik označí, klik otvorí");
+    prepSel(list);
     $("#selDl").disabled = !S.sel.size;
     $("#selDir").disabled = !S.sel.size;
     $("#selChat").disabled = !imgsSel(list);
     $("#selMark").disabled = !S.sel.size;
-    $("#selMark").textContent = "🗑 Označiť vybrané na zmazanie" + (S.sel.size ? " (" + S.sel.size + ")" : "");
+    $("#selMark").textContent = "🗑 Vybrané na zmazanie" + (S.sel.size ? " (" + S.sel.size + ")" : "");
     $("#selUnmark").disabled = !list.some(function (it) { return S.marked.has(it.id); });
     $("#selWith").disabled = !(list.length === 1 && C.isImage(list[0].mime));
     var sf = $("#selFav"), allFav = list.length > 0 && list.every(function (it) { return S.fav.has(it.id); });
@@ -2606,19 +3116,18 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   $("#selAll").addEventListener("click", selectShown);
   function selectShown() {
     S.ext = null;
-    S.selMode = true;
-    S.view.forEach(function (it) { S.sel.add(it.id); });
-    $("#selBtn").setAttribute("aria-pressed", "true");
+    selStep("výber zobrazených", function () { S.view.forEach(function (it) { S.sel.add(it.id); }); });
     repaintMounted(); updateSelbar();
   }
   $("#selDl").addEventListener("click", function () { downloadMany(selItems()); });
   $("#selChat").addEventListener("click", function () { toChat(selItems()); });
   $("#selMark").addEventListener("click", function () {
     var ids = Array.from(S.sel);
-    setMarks(ids, true).then(function (ch) { toast("Označené na zmazanie: " + C.photos(ch.length) + " · Ctrl+Z vráti"); }).catch(function () { });
+    setMarks(ids, true).catch(function () { });
+    toast("🗑 Na zmazanie: " + photoLabel(ids) + " · Ctrl+Z vráti");
   });
   $("#selUnmark").addEventListener("click", function () {
-    setMarks(Array.from(S.sel), false).then(function (ch) { toast("Zrušené označenie: " + C.photos(ch.length)); updateSelbar(); });
+    setMarks(Array.from(S.sel), false).then(function (ch) { toast("↩ Nemazať: " + C.photos(ch.length)); updateSelbar(); }).catch(function () { });
   });
   $("#selCmp").addEventListener("click", function () {
     if (!$("#selCmp").disabled) openCompare(Array.from(S.sel), { title: "Porovnanie výberu" });
@@ -2634,6 +3143,112 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   // a na ich hranách pri neceločíselnej mierke vznikali tmavé vodorovné čiary, ktoré pri zoome „skákali“.
   // Koliesko = listovanie (v.onpage), Ctrl + koliesko / pinch = zoom ku kurzoru, Shift + koliesko = posun do
   // strany, ťahanie posúva. Štítok vpravo hore hovorí, čo práve vidíš (náhľad / originál / HEIC → JPEG…).
+  // sférický pohľad: obrázok sa premietne na guľu (WebGL2, jeden trojuholník cez celé plátno); ťahanie otáča, koliesko
+  // mení zorný uhol. Vráti {setImage, zoom, reset, stop} alebo null, keď prehliadač WebGL2 nemá.
+  var SPH_VS = "#version 300 es\nin vec2 p;out vec2 n;void main(){n=p;gl_Position=vec4(p,0.,1.);}";
+  var SPH_FS = "#version 300 es\nprecision highp float;in vec2 n;out vec4 o;uniform sampler2D t;uniform vec2 k;uniform vec2 a;uniform vec4 r;" +
+    "const float P=3.14159265359;void main(){vec3 d=normalize(vec3(n*k,-1.));float c=cos(a.y),s=sin(a.y);" +
+    "d=vec3(d.x,c*d.y-s*d.z,s*d.y+c*d.z);c=cos(a.x);s=sin(a.x);d=vec3(c*d.x-s*d.z,d.y,s*d.x+c*d.z);" +
+    "float u=fract(atan(d.x,-d.z)/(2.*P)+.5),v=.5-asin(clamp(d.y,-1.,1.))/P;" +
+    "vec2 q=vec2((u-r.x)/(r.y-r.x),(v-r.z)/(r.w-r.z));if(q.x<0.)q.x+=1./(r.y-r.x);" +
+    "o=q.x<0.||q.x>1.||q.y<0.||q.y>1.?vec4(.06,.065,.08,1.):vec4(textureLod(t,q,0.).rgb,1.);}";
+  function SphereView(cv, info) {
+    var gl = cv.getContext("webgl2", { alpha: false, antialias: false });
+    if (!gl) return null;
+    var sh = function (type, src) { var x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+    var pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, SPH_VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, SPH_FS));
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    var at = gl.getAttribLocation(pr, "p");
+    gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+    var loc = function (nm) { return gl.getUniformLocation(pr, nm); }, uk = loc("k"), ua = loc("a"), ur = loc("r");
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    var full = info.u1 - info.u0 > 0.999, D = Math.PI / 180, yaw, pitch, fov, raf = 0, dead = false, has = false;
+    [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, full ? gl.REPEAT : gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(function (x) { gl.texParameteri(gl.TEXTURE_2D, x[0], x[1]); });
+    // fov = zorný uhol dlhšej strany plátna
+    function tans() { var m = Math.tan(fov * D / 2), w = cv.clientWidth || 1, h = cv.clientHeight || 1; return w >= h ? [m, m * h / w] : [m * w / h, m]; }
+    function draw() {
+      raf = 0;
+      if (dead || !has) return;
+      var W = Math.max(1, Math.round(cv.clientWidth * dpr())), H = Math.max(1, Math.round(cv.clientHeight * dpr()));
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      gl.viewport(0, 0, W, H);
+      var k = tans();
+      gl.uniform2f(uk, k[0], k[1]); gl.uniform2f(ua, yaw, pitch); gl.uniform4f(ur, info.u0, info.u1, info.v0, info.v1);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      cv.dataset.yaw = (yaw / D).toFixed(1); cv.dataset.pitch = (pitch / D).toFixed(1); cv.dataset.fov = fov.toFixed(1);
+    }
+    function redraw() { if (!raf && !dead) raf = requestAnimationFrame(draw); }
+    var api = {
+      setImage: function (im) {
+        if (dead) return;
+        var max = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 16384), w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, src = im;
+        if (Math.max(w, h) > max) {
+          var f = max / Math.max(w, h);
+          src = el("canvas"); src.width = Math.round(w * f); src.height = Math.round(h * f);
+          src.getContext("2d").drawImage(im, 0, 0, src.width, src.height);
+        }
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
+        cv.dataset.tex = (src.naturalWidth || src.width) + "x" + (src.naturalHeight || src.height);
+        has = true; redraw();
+      },
+      zoom: function (f) { fov = C.clamp(fov / f, 20, 120); redraw(); },
+      // začiatok: stred zachytenej časti (pri celej guli smer uložený vo fotke)
+      reset: function () {
+        yaw = full ? info.yaw * D : ((info.u0 + info.u1) / 2 - 0.5) * 2 * Math.PI;
+        pitch = (0.5 - (info.v0 + info.v1) / 2) * Math.PI; fov = Math.max(info.fov, 60); redraw();
+      },
+      stop: function () { dead = true; if (raf) cancelAnimationFrame(raf); if (ro) ro.disconnect(); var x = gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
+    };
+    var drag = null;
+    cv.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0) return;
+      drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; cv.classList.add("grab");
+      try { cv.setPointerCapture(e.pointerId); } catch (_) { }
+    });
+    cv.addEventListener("pointermove", function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var s = 2 * tans()[0] / (cv.clientWidth || 1); // obraz ide s myšou
+      yaw -= (e.clientX - drag.x) * s; pitch = C.clamp(pitch + (e.clientY - drag.y) * s, -Math.PI / 2, Math.PI / 2);
+      yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+      drag.x = e.clientX; drag.y = e.clientY; redraw();
+    });
+    ["pointerup", "pointercancel"].forEach(function (n) { cv.addEventListener(n, function () { drag = null; cv.classList.remove("grab"); }); });
+    cv.addEventListener("wheel", function (e) { e.preventDefault(); api.zoom(C.wheelZoom(e.deltaY, e.deltaMode)); }, { passive: false });
+    var ro = window.ResizeObserver ? new ResizeObserver(redraw) : null;
+    if (ro) ro.observe(cv);
+    api.reset();
+    return api;
+  }
+  // je fotka sférická? XMP z prvých 256 kB originálu; výsledok sa pamätá
+  var SPH = { v: null, info: new Map() };
+  function sphereCheck(v) {
+    var it = item(v.src && v.src.id);
+    if (!it || !C.sphereMaybe(it)) return;
+    if (SPH.info.has(it.id)) { v.setSphere(SPH.info.get(it.id)); return; }
+    var h = headers(false);
+    h.Range = "bytes=0-262143";
+    fetch(url("/api/file", { id: it.id }), { credentials: "same-origin", headers: h, cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.arrayBuffer();
+    }).then(function (b) {
+      var info = C.parseGPano(new TextDecoder("latin1").decode(b.slice(0, 262144))) || C.sphereGuess(it);
+      SPH.info.set(it.id, info);
+      if (v.src && v.src.id === it.id) v.setSphere(info);
+    }).catch(function () { });
+  }
+  // sférický pohľad je vidieť (na vrchnej vrstve alebo v náhľade) – Esc patrí jemu
+  function sphereShown(ov) {
+    var v = SPH.v;
+    if (!v || !v.sph) return null;
+    if (ov) return ov.contains(v.stage) ? v : null;
+    return v === PV.v && S.mode === "preview" ? v : null;
+  }
   function Viewer(stage) {
     var cv = el("canvas", "vimg"), g = cv.getContext("2d");
     cv.setAttribute("aria-hidden", "true");
@@ -2651,9 +3266,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     lplay.type = "button"; lplay.title = "Prehrať živú fotku so zvukom (P)";
     live.appendChild(lplay);
     stage.appendChild(live);
+    var sphB = el("button", "sphb", "🌐 Sférický pohľad");
+    sphB.type = "button"; sphB.hidden = true; sphB.title = "Obzerať sa dookola (G)";
+    stage.appendChild(sphB);
     var v = {
       rel: { cx: 0.5, cy: 0.5, z: 1 }, nw: 0, nh: 0, fit: 1, src: null, token: 0, hi: "", kind: "prev", bmp: null, wait: false,
       onchange: null, onload: null, onpage: null, onclick: null, ondblclick: null, img: cv, stage: stage, liveId: null, mot: null,
+      sphInfo: null, sph: null,
       dragpx: px
     };
     var pend = [], raf = 0, wst = {};
@@ -2672,7 +3291,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       if (!v.bmp || !v.nw) return;
       var r = C.drawRect(s.w, s.h, v.nw, v.nh, C.absFromRel(v.rel, v.nw, v.nh, v.fit), d);
       if (!r) return;
-      if (v.rel.z <= 1.01 && !v.mot && px.getAttribute("src")) {
+      if (v.rel.z <= 1.01 && !v.mot && !v.sph && px.getAttribute("src")) {
         px.style.left = (r.dx / d) + "px"; px.style.top = (r.dy / d) + "px";
         px.style.width = (r.dw / d) + "px"; px.style.height = (r.dh / d) + "px";
         px.hidden = false;
@@ -2731,6 +3350,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       px.src = im.src; // rovnaká adresa ako načítaný obrázok – Chrome ho pri ťahaní vezme z cache
       cv.style.opacity = "1"; msg.textContent = "";
       apply(); paintHd();
+      if (v.sph) v.sph.api.setImage(im); else if (!v.sphInfo) sphereCheck(v);
       if (v.onload) v.onload(v);
     }
     function failMsg() { v.bmp = null; v.nw = 0; v.wait = false; cv.style.opacity = "1"; msg.textContent = "Fotku sa nepodarilo zobraziť."; schedule(); paintHd(); }
@@ -2776,14 +3396,54 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       v.liveId = id == null ? null : id;
       live.hidden = v.liveId == null || !!v.mot;
     };
+    // sférický pohľad zap / vyp; pri listovaní a zatvorení sa vypne sám
+    function stopSphere() {
+      var s = v.sph;
+      if (!s) return;
+      v.sph = null;
+      if (SPH.v === v) SPH.v = null;
+      s.api.stop(); s.box.remove();
+      sphB.hidden = !v.sphInfo;
+      schedule();
+    }
+    v.stopSphere = stopSphere;
+    v.setSphere = function (info) {
+      if (!info) stopSphere();
+      v.sphInfo = info || null;
+      sphB.hidden = !v.sphInfo || !!v.sph;
+    };
+    v.toggleSphere = function () {
+      if (v.sph) { stopSphere(); return true; }
+      if (!v.sphInfo || !v.bmp) return false;
+      stopMotion();
+      if (SPH.v) SPH.v.stopSphere();
+      var box = el("div", "sphv"), c = el("canvas"), bar = el("div", "mbar"), back = el("button", "", "✕ Rozložená fotka");
+      c.setAttribute("aria-label", "Sférický pohľad, ťahaním sa otáča");
+      back.type = "button"; back.title = "Esc alebo G";
+      bar.appendChild(el("span", "", "🌐 Sférický pohľad: ťahaj myšou dookola, koliesko približuje"));
+      bar.appendChild(back);
+      box.appendChild(c); box.appendChild(bar);
+      stage.appendChild(box);
+      var api = SphereView(c, v.sphInfo);
+      if (!api) { box.remove(); toast("Prehliadač nevie zobraziť sférický pohľad (chýba WebGL2)"); return true; }
+      v.sph = { box: box, api: api };
+      SPH.v = v; sphB.hidden = true;
+      api.setImage(v.bmp);
+      schedule();
+      loadFull(); // ostrý obraz: originál sa dočíta a vymení
+      back.addEventListener("click", function (e) { e.stopPropagation(); stopSphere(); });
+      return true;
+    };
+    sphB.addEventListener("click", function (e) { e.stopPropagation(); v.toggleSphere(); });
     // ▶ Prehrať: spustené klikom / klávesom (gesto), takže zvuk prejde; znova = zastaviť
-    v.play = function () {
-      if (v.mot) { stopMotion(); return true; }
+    v.play = function (auto) {
+      if (v.mot) { if (auto) return true; stopMotion(); return true; }
       if (v.liveId == null) return false;
       if (MOT.v && MOT.v !== v) MOT.v.stopMotion();
       var id = v.liveId, box = el("div", "mot"), vd = el("video"), bar = el("div", "mbar");
       vd.controls = true; vd.playsInline = true; vd.preload = "auto";
       vd.volume = MOT.vol;
+      if (auto) vd.muted = !AUTO.snd; // samospustenie: zvuk len keď je zapnutý
       vd.src = url("/api/motion", { id: id });
       var vol = el("input"), volL = el("label"), back = el("button", "", "✕ Späť na fotku");
       vol.type = "range"; vol.min = "0"; vol.max = "100"; vol.step = "5"; vol.value = String(Math.round(MOT.vol * 100));
@@ -2820,7 +3480,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     };
     lplay.addEventListener("click", function (e) { e.stopPropagation(); v.play(); });
     v.load = function (src, keepRel) {
-      v.setLive(null);
+      v.setLive(null); v.setSphere(null);
       cancelPending();
       v.token++;
       var tok = v.token;
@@ -2839,8 +3499,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       paintHd();
       if (src.fullFirst) loadFull();
     };
+    // bod od stredu plochy je na nakreslenej fotke? (bez fotky, napr. video: nie)
+    v.onPhoto = function (p) { return !!v.nw && C.onPhoto(p, C.absFromRel(v.rel, v.nw, v.nh, v.fit), v.nw, v.nh); };
     v.clear = function () {
-      v.setLive(null);
+      v.setLive(null); v.setSphere(null);
       cancelPending(); v.token++;
       v.src = null; v.bmp = null; v.nw = 0; v.hi = ""; v.kind = "prev"; v.wait = false;
       hd.textContent = ""; msg.textContent = ""; stage.classList.remove("zoomed"); cv.style.opacity = "1";
@@ -2852,7 +3514,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       if (on) loadFull();
     };
     v.setRel = function (r) { v.rel = r; apply(); };
-    v.fitView = function () { v.rel = { cx: 0.5, cy: 0.5, z: 1 }; changed(); };
+    v.fitView = function () { if (v.sph) { v.sph.api.reset(); return; } v.rel = { cx: 0.5, cy: 0.5, z: 1 }; changed(); };
     function oneZ() {
       var s = size(), ow = v.src && v.src.fullW || v.nw, oh = v.src && v.src.fullH || v.nh;
       return C.oneToOneZ(s.w, s.h, ow, oh);
@@ -2871,6 +3533,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       changed();
     };
     v.zoomBy = function (f) {
+      if (v.sph) { v.sph.api.zoom(f); return; }
       if (!v.nw) return;
       v.rel = C.zoomAt(v.rel, v.nw, v.nh, v.fit, 0, 0, v.rel.z * f, 0.5, zMax());
       changed();
@@ -2878,6 +3541,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     function local(e) { var r = stage.getBoundingClientRect(); return { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 }; }
     // koliesko: rovnaké pravidlá všade (C.wheelAction); zoom stránky prehliadača nad fotkou nikdy
     stage.addEventListener("wheel", function (e) {
+      if (v.sph) return; // koliesko patrí sférickému pohľadu
       var a = C.wheelAction(e, "stage");
       e.preventDefault();
       if (a === "zoom") {
@@ -2900,7 +3564,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       return { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 };
     }
     stage.addEventListener("pointerdown", function (e) {
-      if (e.target.closest("button,video,input,.live,.mot")) return;
+      if (e.target.closest("button,video,input,.live,.mot,.sphv")) return;
       // nad dragpx bez zachytenia ukazovateľa, inak by Chrome ťahanie súboru nespustil
       if (e.target !== px) try { stage.setPointerCapture(e.pointerId); } catch (_) { }
       down = pts.size === 0 && e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
@@ -2941,7 +3605,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     stage.addEventListener("pointerup", up);
     stage.addEventListener("pointercancel", up);
     stage.addEventListener("dblclick", function (e) {
-      if (e.target.closest("button,video,input,.live,.mot")) return;
+      if (e.target.closest("button,video,input,.live,.mot,.sphv")) return;
       if (v.ondblclick) { clearTimeout(clickT); v.ondblclick(); return; }
       if (!v.nw) return;
       var p = local(e);
@@ -3048,6 +3712,55 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   var viewerOv = $("#viewer"), vStage = $("#vStage"), vv = Viewer(vStage), vList = [], vIdx = -1, video = null, vDir = 1;
   function vCur() { return vList[vIdx] || null; }
   vv.onpage = function (d) { stepViewer(d, true); }; // koliesko nad fotkou = predošlá / ďalšia
+  // klik na tmavé okolie fotky (nie na fotku, lištu, šípky ani video) = späť do zoznamu; výber a miesto ostanú
+  vv.onclick = function (p) { if (!vv.onPhoto(p)) closeOv(viewerOv); };
+  // Videá a živé fotky sa spustia samy (jeden prepínač, pamätá sa); pri listovaní až po krátkej pauze, aby sa
+  // pri rýchlom kolieskovaní nič nesťahovalo naplno. Zvuk predvolene stlmený.
+  var AUTO = { on: store("gauto") !== "0", snd: store("gautosnd") === "1", t: 0 };
+  function paintAuto() {
+    $("#vAuto").setAttribute("aria-pressed", AUTO.on ? "true" : "false");
+    $("#vAuto").textContent = AUTO.on ? "▶ Spúšťať samo: zap" : "▶ Spúšťať samo: vyp";
+    $("#vSnd").setAttribute("aria-pressed", AUTO.snd ? "true" : "false");
+    $("#vSnd").textContent = AUTO.snd ? "🔊 Zvuk: zap" : "🔇 Zvuk: vyp";
+  }
+  function setAuto(on) {
+    AUTO.on = on; store("gauto", on ? "1" : "0"); paintAuto();
+    toast(on ? "Videá a živé fotky sa spustia samy" : "Nič sa nespustí samo");
+    if (on) autoPlan(); else { clearTimeout(AUTO.t); if (video) video.pause(); if (vv.mot) vv.stopMotion(); }
+  }
+  function setSnd(on) {
+    AUTO.snd = on; store("gautosnd", on ? "1" : "0"); paintAuto();
+    if (video) video.muted = !on;
+    if (vv.mot) vv.mot.video.muted = !on;
+  }
+  $("#vAuto").addEventListener("click", function () { setAuto(!AUTO.on); });
+  $("#vSnd").addEventListener("click", function () { setSnd(!AUTO.snd); });
+  function autoPlan() {
+    clearTimeout(AUTO.t);
+    if (!AUTO.on) return;
+    var it = vCur(), n = 0;
+    if (!it) return;
+    var go = function () {
+      if (!AUTO.on || vCur() !== it || !viewerOv.classList.contains("on")) return;
+      if (video) { video.muted = !AUTO.snd; video.play().catch(function () { video.muted = true; video.play().catch(function () { }); }); return; }
+      if (vv.liveId === it.id) { vv.play(true); return; }
+      if (++n < 6) AUTO.t = setTimeout(go, 400); // živá sa ešte zisťuje (/api/meta)
+    };
+    AUTO.t = setTimeout(go, 450);
+  }
+  // rám a štítok veľkej fotky: na zmazanie červené, vybraná modré
+  function stageState(stage, id) {
+    stage.classList.toggle("ismark", id != null && S.marked.has(Number(id)));
+    stage.classList.toggle("issel", id != null && S.sel.has(Number(id)));
+  }
+  function bigState(stage, tag, sb, mb, it) {
+    var m = !!it && S.marked.has(it.id), s = !!it && S.sel.has(it.id);
+    stageState(stage, it ? it.id : null);
+    tag.classList.toggle("big", m || s); tag.classList.toggle("del", m); tag.classList.toggle("sel", s && !m);
+    mb.textContent = C.markBtnText(it, S.marked);
+    sb.textContent = s ? "✓ Vybraná" : "✓ Vybrať";
+    sb.setAttribute("aria-pressed", s ? "true" : "false");
+  }
   function viewerState() {
     var it = vCur();
     if (!it) return;
@@ -3058,7 +3771,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if (sl) s.push(sl);
     $("#vState").textContent = s.join(" · ");
     $("#vState").hidden = !s.length;
-    $("#vMark").textContent = C.markBtnText(selItems(), it, S.marked);
+    bigState(vStage, $("#vState"), $("#vSel"), $("#vMark"), it);
     $("#vWith").disabled = !C.isImage(it.mime);
     favBtn($("#vFav"), it.id);
     $("#vInfo").textContent = infoText(it, vv.nw ? { w: vv.nw, h: vv.nh } : null) + (vList.length > 1 ? " · " + (vIdx + 1) + " / " + vList.length : "");
@@ -3069,7 +3782,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     var it = vCur();
     if (!it) return;
     cancelPrefetch(it.id);
-    $("#vTitle").textContent = it.relpath || it.name;
+    var vd = C.folderOf(it);
+    $("#vTitle").textContent = "📁 " + C.folderName(vd) + " (" + vd.replace(/\/$/, "") + ") · " + it.name;
     if (video) { video.pause(); video.remove(); video = null; }
     if (C.isImage(it.mime)) {
       vv.img.hidden = false;
@@ -3077,14 +3791,36 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     } else {
       vv.clear(); vv.img.hidden = true;
       video = el("video");
-      video.controls = true; video.preload = "metadata";
+      video.controls = true; video.preload = "metadata"; video.muted = !AUTO.snd;
       video.src = url("/api/file", { id: it.id });
       vStage.appendChild(video);
     }
     viewerState();
+    if (!viewerOv.classList.contains("on")) vOpenT = performance.now();
     openOv(viewerOv);
+    autoPlan();
   }
-  viewerOv.onclose = function () { if (video) { video.pause(); video.remove(); video = null; } vv.clear(); cancelPrefetch(); };
+  var vOpenT = 0;
+  // dvojklik na miniatúru: druhý klik už padne do prehliadača, mohol by trafiť 🗑 alebo priblížiť fotku
+  ["click", "dblclick"].forEach(function (n) {
+    viewerOv.addEventListener(n, function (e) { if (e.detail > 1 && performance.now() - vOpenT < 500) { e.preventDefault(); e.stopPropagation(); } }, true);
+  });
+  viewerOv.onclose = function () {
+    clearTimeout(AUTO.t);
+    if (video) { video.pause(); video.remove(); video = null; }
+    vv.clear(); cancelPrefetch();
+    // späť v mriežke je kurzor na fotke, ktorá bola naposledy otvorená (nie na tej, na ktorú sa pôvodne kliklo)
+    var it = vCur(), i = it && !topOv() ? S.view.findIndex(function (x) { return x.id === it.id; }) : -1;
+    if (i < 0) return;
+    setCursor(i);
+    S.noFocusCur = true;
+    setTimeout(function () {
+      var c = cellsAt(S.cur)[0], a = document.activeElement;
+      if (c && a && a.classList.contains("cell")) c.focus({ preventScroll: true });
+      S.noFocusCur = false;
+    }, 0);
+  };
+  function viewerNext() { var d = vDir < 0 && vIdx > 0 ? -1 : 1; if (vIdx + d < vList.length) stepViewer(d); }
   function stepViewer(d, wheel) {
     var n = vIdx + d;
     if (n >= 0 && n < vList.length) { vDir = d; openViewer(vList, n); } else if (wheel) toast(d > 0 ? "Posledná fotka" : "Prvá fotka");
@@ -3097,7 +3833,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   $("#vFq").addEventListener("click", function () { setFQ(!FQ.on); });
   $("#vWith").addEventListener("click", function () { var it = vCur(); if (it) openFree(it.id); });
   $("#vDl").addEventListener("click", function () { var it = vCur(); if (it) downloadMany([it]); });
-  $("#vMark").addEventListener("click", function () { var it = vCur(); if (it) markSelOrCur(it.id); });
+  $("#vMark").addEventListener("click", onceClick(function () { var it = vCur(); if (it) markOne(it.id, viewerNext); }));
+  $("#vSel").addEventListener("click", onceClick(function () { var it = vCur(); if (it) selOne(it.id); }));
   $("#vChat").addEventListener("click", function () { var it = vCur(); if (it) toChat([it]); });
   $("#vFav").addEventListener("click", function () { var it = vCur(); if (it) favToggle(it.id); });
 
@@ -3204,8 +3941,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if (psl) st.push(psl);
     $("#pState").textContent = st.join(" · ");
     $("#pState").hidden = !st.length;
-    $("#pMark").textContent = it ? C.markBtnText(selItems(), it, S.marked) : "🗑 Označiť";
-    ["pMark", "pDl", "pOpen", "pFit", "pOne"].forEach(function (k) { $("#" + k).disabled = !it; });
+    bigState(pStage, $("#pState"), $("#pSel"), $("#pMark"), it);
+    ["pMark", "pSel", "pDl", "pOpen", "pFit", "pOne"].forEach(function (k) { $("#" + k).disabled = !it; });
     favBtn($("#pFav"), it ? it.id : null);
     $("#pWith").disabled = !it || !C.isImage(it.mime);
     $("#pInfo").textContent = it ? infoText(it, PV.v.nw && PV.id === it.id ? { w: PV.v.nw, h: PV.v.nh } : null) + " · " + (S.cur + 1) + " / " + S.view.length : "";
@@ -3275,7 +4012,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   $("#pFit").addEventListener("click", function () { PV.v.fitView(); });
   $("#pOne").addEventListener("click", function () { PV.v.one(); });
   $("#pFq").addEventListener("click", function () { setFQ(!FQ.on); });
-  $("#pMark").addEventListener("click", function () { var it = cursorItem(); if (it) markSelOrCur(it.id); });
+  // skrytá označená zo zoznamu zmizne a ďalšia príde na jej miesto sama, inak sa posunie kurzor
+  function previewNext() { if (!S.hideMarked && S.cur + 1 < S.view.length) setCursor(S.cur + 1); }
+  $("#pMark").addEventListener("click", onceClick(function () { var it = cursorItem(); if (it) markOne(it.id, previewNext); }));
+  $("#pSel").addEventListener("click", onceClick(function () { var it = cursorItem(); if (it) selOne(it.id); }));
   $("#pDl").addEventListener("click", function () { var it = cursorItem(); if (it) downloadMany([it]); });
   $("#pWith").addEventListener("click", function () { var it = cursorItem(); if (it) openFree(it.id); });
   $("#pFav").addEventListener("click", function () { var it = cursorItem(); if (it) favToggle(it.id); });
@@ -3291,7 +4031,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if (e.target.closest(".fav") && hasFav()) { setCursor(i, false); favToggle(it.id); return; }
     if (e.shiftKey) { selectRangeTo(i); setCursor(i, false); return; }
     S.anchor = it.id;
-    if (S.selMode || e.ctrlKey || e.metaKey) toggleSel(it.id);
+    if ((S.selMode || e.ctrlKey || e.metaKey) && !twice(e, it.id)) toggleSel(it.id);
     setCursor(i, false);
   });
   pList.addEventListener("dblclick", function (e) { var c = e.target.closest(".cell"); if (c && S.view[Number(c.dataset.i)]) openViewer(S.view, Number(c.dataset.i)); });
@@ -3533,7 +4273,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
         pane.addEventListener("pointerdown", function () { setActive(pi); });
         pin.addEventListener("click", function () { var id = CM.ids[P.idx]; if (id != null) openFree(id, { group: CM.group }); });
         keep.addEventListener("click", function () { setActive(pi); keepOnly(); });
-        mk.addEventListener("click", function () { var id = CM.ids[P.idx]; if (id != null) toggleMark(id); });
+        mk.addEventListener("click", onceClick(function () { var id = CM.ids[P.idx]; if (id != null) toggleMark(id).catch(function () { }); }));
         fv.addEventListener("click", function () { setActive(pi); favToggle(CM.ids[P.idx]); });
         dl.addEventListener("click", function () { var it = item(CM.ids[P.idx]); if (it) downloadMany([it]); });
         chat.addEventListener("click", function () { var it = item(CM.ids[P.idx]); if (it) toChat([it]); });
@@ -3614,6 +4354,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if (S.marked.has(id)) st.appendChild(el("span", "tag del", "🗑 na zmazanie"));
     else if (S.synced.has(id)) st.appendChild(el("span", "tag ok", "✓ v PC"));
     if (S.sel.has(Number(id))) st.appendChild(el("span", "tag sel", "✓ vybraná"));
+    stageState($(".stage", P.el), id);
     $(".mk", P.el).textContent = S.marked.has(id) ? "↩" : "🗑";
     $(".mk", P.el).setAttribute("aria-label", S.marked.has(id) ? "Zrušiť označenie (X)" : "Označiť na zmazanie (X)");
     favBtn($(".fv", P.el), id);
@@ -3786,13 +4527,14 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if (keepId == null) return;
     var plan = C.keepPlan(CM.ids, keepId, S.marked);
     var prevState = CM.group ? ((S.gstates[CM.group.key] || {}).s || "") : null;
-    Promise.all([setMarks(plan.mark, true, { undo: false }), setMarks(plan.unmark, false, { undo: false })]).then(function () {
+    var out = {};
+    Promise.all([setMarks(plan.mark, true, { undo: false, out: out }), setMarks(plan.unmark, false, { undo: false })]).then(function () {
       var prev = {};
       plan.mark.forEach(function (id) { prev[id] = false; });
       plan.unmark.forEach(function (id) { prev[id] = true; });
-      var parts = [{ marks: prev }];
+      var parts = [{ marks: prev }, { sel: out }];
       if (CM.group) parts.push({ group: { key: CM.group.key, prev: prevState } });
-      undo.push({ parts: parts, label: "ponechanie jednej fotky" });
+      undoPush({ parts: parts, label: "ponechanie jednej fotky" });
       if (CM.group) setGroupState(CM.group.key, "done", { undo: false });
       paintStrip();
       CM.panes.slice(0, CM.n).forEach(function (o, k) { paintPane(k); });
@@ -3955,12 +4697,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   function applyBulk(plan) {
     var prevStates = {}, states = {};
     plan.affected.forEach(function (k) { prevStates[k] = (S.gstates[k] || {}).s || ""; states[k] = "done"; });
-    Promise.all([setMarks(plan.mark, true, { undo: false }), setMarks(plan.unmark, false, { undo: false })]).then(function () {
+    var out = {};
+    Promise.all([setMarks(plan.mark, true, { undo: false, out: out }), setMarks(plan.unmark, false, { undo: false })]).then(function () {
       var prev = {};
       plan.mark.forEach(function (id) { prev[id] = false; });
       plan.unmark.forEach(function (id) { prev[id] = true; });
       return setGroupStates(states, { undo: false }).then(function () {
-        undo.push({ parts: [{ marks: prev }, { groups: prevStates }], label: "ponechanie najlepšej v " + C.groupsTxt(plan.affected.length) });
+        undoPush({ parts: [{ marks: prev }, { sel: out }, { groups: prevStates }], label: "ponechanie najlepšej v " + C.groupsTxt(plan.affected.length) });
         renderGroups(false);
         var msg = "Na zmazanie: " + C.photos(plan.all.length) + " z " + C.groupsTxt(plan.affected.length) + " · Ctrl+Z vráti";
         if (S.ping.allFiles) toast(msg, { action: "Zmazať do Koša teraz…", onAction: function () { openMarked(); $("#mDelete").click(); } });
@@ -4002,7 +4745,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
         P.v.onpage = function (d) { fcStep(d, true); }; // koliesko nad ktorýmkoľvek panelom listuje pravú stranu
         pane.addEventListener("pointerdown", function () { fcActive(pi); });
         if (pinB) pinB.addEventListener("click", function () { fcPinRight(); });
-        mk.addEventListener("click", function () { var it = fcItem(pi); if (it) toggleMark(it.id); });
+        mk.addEventListener("click", onceClick(function () { var it = fcItem(pi); if (it) toggleMark(it.id).catch(function () { }); }));
         fv.addEventListener("click", function () { var it = fcItem(pi); fcActive(pi); if (it) favToggle(it.id); });
         dl.addEventListener("click", function () { var it = fcItem(pi); if (it) downloadMany([it]); });
       })(p, P);
@@ -4158,6 +4901,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if (it && S.marked.has(it.id)) st.appendChild(el("span", "tag del", "🗑 na zmazanie"));
     else if (it && S.synced.has(it.id)) st.appendChild(el("span", "tag ok", "✓ v PC"));
     if (it && S.sel.has(it.id)) st.appendChild(el("span", "tag sel", "✓ vybraná"));
+    stageState($(".stage", P.el), it ? it.id : null);
     $(".mk", P.el).textContent = it && S.marked.has(it.id) ? "↩" : "🗑";
     $(".mk", P.el).setAttribute("aria-label", it && S.marked.has(it.id) ? "Zrušiť označenie (X)" : "Označiť na zmazanie (X)");
     $$("button", $(".ph", P.el)).forEach(function (b) { b.disabled = !it; });
@@ -4279,16 +5023,20 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     }
   }
   function openCtx(tg, x, y) {
-    closeCtx(false);
     var info = ctxInfo(tg);
+    showCtx(C.ctxItems(info).map(function (m) { m.run = function () { runCtx(m.id, tg, info); }; return m; }), x, y, tg.el);
+  }
+  // items = [{label, run, sep, disabled, id}]; x null = pri prvku anchor
+  function showCtx(items, x, y, anchor) {
+    closeCtx(false);
     ctxEl.textContent = "";
-    C.ctxItems(info).forEach(function (m) {
+    items.forEach(function (m) {
       if (m.sep && ctxEl.childNodes.length) { var sp = el("div", "sep"); sp.setAttribute("role", "separator"); ctxEl.appendChild(sp); }
       var b = el("button", "", m.label);
       b.type = "button"; b.tabIndex = -1; b.disabled = !!m.disabled;
       b.setAttribute("role", "menuitem");
-      b.dataset.act = m.id;
-      b.addEventListener("click", function () { closeCtx(true); runCtx(m.id, tg, info); });
+      b.dataset.act = m.id || "";
+      b.addEventListener("click", function () { closeCtx(true); m.run(); });
       ctxEl.appendChild(b);
     });
     CTX.open = true;
@@ -4296,7 +5044,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     ctxEl.hidden = false;
     var W = window.innerWidth, H = window.innerHeight, r = ctxEl.getBoundingClientRect();
     if (x == null) {
-      var er = tg.el && tg.el.getBoundingClientRect ? tg.el.getBoundingClientRect() : { left: W / 2, top: H / 2, width: 0, height: 0 };
+      var er = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: W / 2, top: H / 2, width: 0, height: 0 };
       x = er.left + Math.min(er.width / 2, 40); y = er.top + Math.min(er.height / 2, 40);
     }
     ctxEl.style.left = Math.max(8, Math.min(x, W - r.width - 8)) + "px";
@@ -4392,13 +5140,81 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   window.addEventListener("resize", function () { closeCtx(false); });
   window.addEventListener("blur", function () { closeCtx(false); });
 
+  // ================= pretiahnutie celého výberu cez pomocníka v počítači =================
+  // Označené fotky pomocník stiahne vopred (/pc/prep). Keď sa výber začne ťahať, Chrome ťahanie zruší a pomocník ho
+  // prevezme ako program vo Windows (/pc/drag) – ten smie niesť viac súborov naraz.
+  var PREP = { max: 60, key: "", items: [], ready: 0, failed: 0, total: 0, t: 0, say: false, drag: false };
+  function prepOk() { return PREP.ready > 0 && PREP.ready + PREP.failed >= PREP.total; }
+  function prepPaint() {
+    var n = PREP.total, t = "";
+    if (n) t = " · " + (prepOk() ? "potiahni ktorúkoľvek označenú do chatu, pôjdu všetky" : "pripravujem na ťahanie " + PREP.ready + " z " + n);
+    if (n > C.CHAT_MAX) t += " · do jednej správy sa zmestí asi " + C.CHAT_MAX + " fotiek";
+    $("#selDrag").textContent = t;
+  }
+  function prepSel(list) {
+    if (!PC) return;
+    var imgs = C.chatPlan(list).send, key = list.length > 1 && imgs.length <= PREP.max ? imgs.map(function (it) { return it.id; }).join() : "";
+    if (key === PREP.key) return;
+    clearTimeout(PREP.t);
+    PREP.key = key; PREP.say = false; PREP.ready = PREP.failed = 0;
+    PREP.items = key ? imgs.map(function (it) { return { id: it.id, max: C.dragSrc(it).params.max || 0, size: it.size || 0 }; }) : [];
+    PREP.total = PREP.items.length;
+    prepPaint();
+    if (key) PREP.t = setTimeout(prepPoll, 250); // výber sa ešte môže meniť
+  }
+  function prepPoll() {
+    var key = PREP.key;
+    post("/pc/prep", { items: PREP.items }).then(function (r) {
+      if (key !== PREP.key) return;
+      PREP.ready = r.ready; PREP.failed = r.failed;
+      prepPaint();
+      if (r.ready + r.failed < r.total) { PREP.t = setTimeout(prepPoll, 400); return; }
+      if (PREP.say) {
+        PREP.say = false;
+        toast(prepOk() ? "Pripravené: " + C.photos(r.ready) + " – potiahni ich teraz." : "Fotky sa z mobilu nepodarilo stiahnuť.", { ms: 5000 });
+      }
+    }).catch(function () { if (key === PREP.key) { PREP.total = 0; prepPaint(); } }); // starší pomocník: ostáva „Do chatu“
+  }
+  function dragSel() {
+    if (PREP.drag) return;
+    if (!PREP.total) { toChat(selItems()); return; }
+    if (!prepOk()) {
+      PREP.say = true;
+      toast("Pripravujem fotky: " + PREP.ready + " z " + PREP.total + ". O chvíľu ich potiahni znova.", { ms: 8000 });
+      return;
+    }
+    var over = PREP.total > C.CHAT_MAX ? " Do jednej správy sa zmestí asi " + C.CHAT_MAX + " fotiek, skontroluj, či sú v chate všetky." : "";
+    var miss = PREP.failed ? " Z mobilu sa nepodarilo stiahnuť: " + PREP.failed + "." : "";
+    PREP.drag = true; FD.drag = selItems(); FD.dropped = false;
+    post("/pc/drag", { items: PREP.items }).then(function (r) {
+      if (FD.dropped) { FD.dropped = false; return; } // pustené na priečinok v galérii = presun, nie do chatu
+      if (r.r === "hotovo") toast("Pretiahnuté: " + C.photos(r.n) + "." + miss + over, { ms: over || miss ? 12000 : 4000 });
+      else if (r.r !== "zrusene" && r.r !== "pustene") toChat(selItems()); // ťahanie sa nepodarilo prevziať: okienko a Ctrl+V
+    }).catch(function () { toChat(selItems()); }).then(function () { PREP.drag = false; });
+  }
+  // súbory pustené omylom späť nad galériu by Chrome otvoril namiesto nej
+  document.addEventListener("dragover", function (e) {
+    if (!e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types, "Files") < 0) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = "none";
+  });
+
   // ================= pretiahnutie fotky do inej aplikácie (napr. Claude) =================
-  // Ťahá sa natívne <img>: Chrome k nemu pribalí dáta obrázka ako súbor a to aplikácia Claude prijme (tak to fungovalo
-  // do 0.67.1). „DownloadURL“ z 0.67.2 Claude neprijal vôbec, preto je preč. Miniatúra = jej náhľad; otvorená fotka =
-  // to, čo je na obrazovke (náhľad 2560 px, pri Plnej kvalite originál) cez neviditeľný <img class="dragpx"> nad
-  // plátnom. Chrome prenesie len 1 súbor naraz – pri viacerých vybraných ponúkne „💬 Do chatu“ pre celý výber.
-  // Iné natívne ťahanie (výber textu/HTML) je zakázané – odnieslo by niečo iné ako fotku.
-  var DRAG = { multi: 0, el: null };
+  // Ťahá sa natívne <img>: Chrome k nemu pribalí dáta obrázka ako súbor a to aplikácia Claude prijme. „DownloadURL“
+  // z 0.67.2 Claude neprijal vôbec. Chrome prenesie presne to, čo má <img> v src – do 0.67.5 z mriežky preto odišla
+  // miniatúra 256 px a z otvorenej fotky náhľad 2560 px. Preto sa pri myši nad fotkou (alebo stlačení) načíta fotka
+  // v plnom rozlíšení (C.dragSrc) a src sa ňou nahradí; kým nie je hotová, ťahanie sa nespustí (BIG nižšie).
+  // Otvorená fotka = neviditeľný <img class="dragpx"> nad plátnom.
+  // Chrome prenesie len 1 súbor naraz (aj pri File pridaných v dragstart, overené 18. 12. 2026) – ťahanie výberu
+  // preto prevezme pomocník v počítači (dragSel), bez neho sa ponúkne „💬 Do chatu“. Iné natívne ťahanie (výber textu/HTML) je zakázané.
+  var DRAG = { multi: 0, el: null, noClick: false };
+  // ťahanie, ktoré sa nespustilo: pustenie myši nad tou istou fotkou by Chrome vzal ako klik (otvoril alebo odznačil by ju)
+  function dragStop(e) { e.preventDefault(); DRAG.noClick = true; }
+  document.addEventListener("pointerdown", function () { DRAG.noClick = false; }, true);
+  document.addEventListener("pointerup", function () { if (DRAG.noClick) setTimeout(function () { DRAG.noClick = false; }, 60); }, true);
+  document.addEventListener("click", function (e) {
+    if (!DRAG.noClick) return;
+    DRAG.noClick = false; e.preventDefault(); e.stopPropagation();
+  }, true);
   function dragSource(t) {
     var c;
     if (t.tagName !== "IMG") return null;
@@ -4425,6 +5241,71 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     box.appendChild(el("span", "", name));
     return box;
   }
+  // fotky v plnom rozlíšení pre ťahanie: naraz sa načítava najviac jedna, drží sa posledných 6 (sú veľké)
+  var BIG = { max: 6, map: new Map(), t: 0, busy: null, over: "" };
+  function bigSource(t) {
+    if (!t || t.tagName !== "IMG") return null;
+    var src = dragSource(t);
+    return src && src.it && C.isImage(src.it.mime) ? src.it : null;
+  }
+  function bigDrop(b) {
+    b.dead = true; b.im.onload = b.im.onerror = null;
+    if (!b.ready) b.im.removeAttribute("src");
+    if (BIG.busy === b) BIG.busy = null;
+    BIG.map.delete(b.id);
+    b.imgs.forEach(function (o) { if (o.img.src === b.u) { o.img.dataset.px = o.px; o.img.src = o.src; } });
+  }
+  function bigApply(b, img) {
+    if (!b.ready || !img.isConnected || img.src === b.u) return;
+    if (!img.classList.contains("dragpx")) { // miniatúre sa pri uvoľnení z pamäte vráti pôvodný náhľad
+      b.imgs = b.imgs.filter(function (o) { return o.img !== img && o.img.isConnected; });
+      b.imgs.push({ img: img, src: img.getAttribute("src"), px: img.dataset.px || 0 });
+      img.dataset.px = 99999; // thumbSrc ju už nezmenší späť
+    }
+    img.src = b.u;
+  }
+  function bigPrepare(img, it) {
+    var b = BIG.map.get(it.id);
+    if (b) { BIG.map.delete(it.id); BIG.map.set(it.id, b); b.img = img; bigApply(b, img); return b; }
+    if (BIG.busy && !BIG.busy.say) bigDrop(BIG.busy);
+    var p = C.dragSrc(it);
+    b = { id: it.id, u: new URL(url(p.path, p.params), location.href).href, im: new Image(), img: img, imgs: [], ready: false, say: false, dead: false, n: 0 };
+    BIG.map.set(it.id, b); BIG.busy = b;
+    if (BIG.map.size > BIG.max) bigDrop(BIG.map.values().next().value);
+    b.im.onload = function () {
+      b.ready = true;
+      if (BIG.busy === b) BIG.busy = null;
+      var s = bigSource(b.img);
+      if (s && s.id === b.id) bigApply(b, b.img); // v prehliadači sa medzitým mohlo listovať
+      if (b.say) { b.say = false; toast("Fotka je pripravená – potiahni ju teraz.", { ms: 5000 }); }
+    };
+    b.im.onerror = function () { // 503 busy pri preťaženom mobile: 2 pokusy navyše
+      if (b.n < 2) { b.n++; setTimeout(function () { if (!b.dead) { b.im.removeAttribute("src"); b.im.src = b.u; } }, 1200 * b.n); return; }
+      if (b.say) toast("Fotku v plnom rozlíšení sa nepodarilo načítať z mobilu. Skús ju ⬇ stiahnuť.", { ms: 7000 });
+      bigDrop(b);
+    };
+    b.im.src = b.u;
+    return b;
+  }
+  // myš nad fotkou: načítanie sa začne vopred (v prehliadači až po chvíli, aby listovanie nezdržiavalo mobil)
+  function bigHover(e) {
+    if (e.buttons || e.pointerType === "touch") return;
+    var t = e.target, it = bigSource(t), key = it ? it.id + (t.classList.contains("dragpx") ? "v" : "") : "";
+    if (key === BIG.over) return;
+    BIG.over = key;
+    clearTimeout(BIG.t);
+    if (it) BIG.t = setTimeout(function () {
+      var now = t.isConnected ? bigSource(t) : null;
+      if (now && now.id === it.id) bigPrepare(t, it);
+    }, t.classList.contains("dragpx") ? 500 : 180);
+  }
+  document.addEventListener("pointerover", bigHover);
+  document.addEventListener("pointermove", bigHover, { passive: true });
+  document.addEventListener("pointerdown", function (e) {
+    if (e.button !== 0 || e.pointerType === "touch") return;
+    var it = bigSource(e.target);
+    if (it) { clearTimeout(BIG.t); bigPrepare(e.target, it); }
+  }, true);
   document.addEventListener("dragstart", function (e) {
     var t = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement;
     var src = t && t.closest ? dragSource(t) : null;
@@ -4432,11 +5313,22 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       if (!(t && t.closest && t.closest("input,textarea"))) e.preventDefault();
       return;
     }
-    // dáta nechávame tak, ako ich pripravil Chrome (obrázok ako súbor); len neviditeľnému dragpx treba obrázok pri myši
-    if (src.img && e.dataTransfer) try { e.dataTransfer.setDragImage(dragImage(src.img, src.it.name), 14, 14); } catch (_) { }
-    // ťahá sa vybraná a vybraných je viac: prenesie sa len táto, po pustení ponuka pre celý výber
+    // ťahá sa vybraná a vybraných je viac: s pomocníkom v PC ide celý výber, inak sa prenesie
+    // len táto a po pustení príde ponuka pre celý výber
     DRAG.multi = src.list && S.sel.size > 1 && S.sel.has(src.it.id) ? S.sel.size : 0;
     closeCtx(false);
+    FD.drag = DRAG.multi ? selItems() : [src.it];
+    if (DRAG.multi && PC) { DRAG.multi = 0; dragStop(e); dragSel(); return; }
+    if (bigSource(t)) {
+      var big = bigPrepare(t, src.it);
+      if (!big.ready || t.src !== big.u) {
+        DRAG.multi = 0; dragStop(e); big.say = !big.ready;
+        toast(big.ready ? "Fotka je pripravená – potiahni ju teraz." : "Načítavam fotku v plnom rozlíšení… o chvíľu ju potiahni znova.", { ms: 8000 });
+        return;
+      }
+    }
+    // dáta nechávame tak, ako ich pripravil Chrome (obrázok ako súbor); mení sa len obrázok pri myši
+    if (e.dataTransfer) try { e.dataTransfer.setDragImage(dragImage(src.img || t, src.it.name), 14, 14); } catch (_) { }
   });
   document.addEventListener("dragend", function () {
     var n = DRAG.multi;
@@ -4501,7 +5393,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if (s) return { where: "strip", ctx: "strip", el: s };
     if (ov === groupsOv) return { where: "list", ctx: "groups" };
     if (ov === markedOv || ov === binOv) return { where: "list", ctx: "grid" };
+    if (ov === viewerOv) return { where: "bar", page: vv.onpage };
+    if (ov === fcOv) return { where: "bar", page: function (d) { fcStep(d, true); } };
+    if (ov === cmpOv) return { where: "bar", page: function (d) { cmpStep(d); } };
     if (ov) return { where: "bar" };
+    if (S.mode === "preview" && t.closest && !t.closest("#pList")) return { where: "bar", page: PV.v.onpage };
     if (S.mode === "preview") return pvHoriz() && t.closest && t.closest("#pList") ? { where: "strip", ctx: "list", el: pList } : { where: "list", ctx: "list" };
     return { where: "list", ctx: "grid" };
   }
@@ -4513,7 +5409,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if (a === "thumbs") { e.preventDefault(); setThumb(z.ctx, TS[z.ctx] * C.wheelZoom(e.deltaY, e.deltaMode), e); }
     else if (a === "hscroll") { e.preventDefault(); z.el.scrollLeft += C.wheelPx(Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY, e.deltaMode); }
     else if (a === "block") e.preventDefault();
+    else if (z.page && !e.shiftKey) { // nad lištou vo veľkom zobrazení listuje rovnako ako nad fotkou
+      e.preventDefault();
+      var d = C.wheelStep(barWheel, e.deltaX, e.deltaY, e.deltaMode, e.timeStamp);
+      if (d) z.page(d);
+    }
   }, { passive: false, capture: true });
+  var barWheel = {};
 
   // ================= prehľad „Na zmazanie" =================
   var markedOv = $("#marked");
@@ -4712,9 +5614,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       "Sťahovanie: viac fotiek príde ako jeden ZIP do priečinka Stiahnuté súbory (Ctrl+J). Ak Chrome hlási „nezabezpečené stiahnutie“, klikni " +
         "Ponechať; ak sa pýta na „sťahovanie viacerých súborov“, klikni Povoliť. Posuvník „Kvalita zmenšeného JPEG“ platí len pre zmenšené sťahovanie. " +
         "Server pripraví naraz najviac 2 ZIP-y (viac ako 500 fotiek sa delí na viac ZIP-ov) – ak je zaneprázdnený, počkaj, kým sa predošlé stiahnu.",
-      "Do inej aplikácie (napr. chat Claude) pretiahni miniatúru alebo fotku myšou – prenesie sa skutočný súbor (originál alebo zmenšené JPEG " +
-        "podľa voľby sťahovania), vždy len 1 fotka (viac Chrome nedovolí). Viac fotiek: 📁 Uložiť do priečinka (cez USB) a pretiahni ich " +
-        "z priečinka, alebo ⬇ Stiahnuť (ZIP), alebo v telefóne Zdieľať → aplikácia. Ctrl+C skopíruje fotku ako obrázok do schránky.",
+      "Do inej aplikácie (napr. chat Claude) pretiahni miniatúru alebo fotku myšou – prenesie sa celá fotka v plnom rozlíšení " +
+        "(HEIC/DNG ako JPEG, strana najviac 8000 px), jedna. Viac fotiek naraz: v galérii otvorenej v počítači cez localhost:8089 ich označ a potiahni ktorúkoľvek označenú, pôjdu všetky " +
+        "(alebo 💬 Do chatu a v chate Ctrl+V). Inak ich 💬 Do chatu uloží do Stiahnutých a pretiahneš ich odtiaľ. Ctrl+C skopíruje jednu fotku ako obrázok do schránky.",
       "Označenie je len návrh. Fotky označené na zmazanie sú predvolene skryté (H ich ukáže stlmené). Zmazanie potvrdíš v mobile (appka sa opýta " +
         "pri otvorení), alebo v prehľade „Na zmazanie“ tlačidlom „Zmazať do Koša teraz“, ak má Galéria+ prístup ku všetkým súborom."
     ].forEach(function (t) { helpNote(body, t); });
@@ -4826,7 +5728,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     toggleSel(id);
     S.anchor = id;
     refreshOpenViews();
-    if (!quiet) toast((S.sel.has(id) ? "✓ Vybraná" : "Odobratá z výberu") + " · vybraných " + S.sel.size + (S.sel.size ? " · X = označiť výber na zmazanie" : ""));
+    if (!quiet) toast((S.sel.has(id) ? "✓ Vybraná" : "Odobratá z výberu") + " · vybraných " + S.sel.size + (S.sel.size ? " · v mriežke X = celý výber na zmazanie" : ""));
   }
   document.addEventListener("keyup", function (e) {
     if (isSpace(e) && spaceSwallow) { e.preventDefault(); spaceSwallow = false; }
@@ -4853,12 +5755,16 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if (e.key === "Escape") {
       var mv = motionShown(ov);
       if (mv && !(typing && ov !== loginOv)) { e.preventDefault(); mv.stopMotion(); return; } // Esc zastaví živú fotku
+      var sv = sphereShown(ov);
+      if (sv && !(typing && ov !== loginOv)) { e.preventDefault(); sv.stopSphere(); return; } // Esc vráti rozloženú fotku
       if (typing && ov !== loginOv) { t.blur(); if (ov) ov.focus({ preventScroll: true }); return; }
       if (ov && ov !== loginOv) { e.preventDefault(); closeOv(ov); return; }
-      if (S.selMode || S.sel.size) setSelMode(false);
+      // výber ruší len tlačidlo Zrušiť výber alebo Ctrl+D (Lukáš 19. 12. 2026)
+      if (S.sel.size) toast("Výber ostáva (" + S.sel.size + "). Zruší ho tlačidlo „Zrušiť výber“ alebo Ctrl+D.");
+      else if (S.selMode) setSelMode(false);
       return;
     }
-    if (typing || ov === loginOv || ov === $("#ask") || ov === workOv) return;
+    if (typing || ov === loginOv || ov === $("#ask") || ov === workOv || ov === mvOv) return;
     if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
       var tg = ctxTargetKey();
       if (!tg) return;
@@ -4898,13 +5804,16 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       case "ArrowLeft": e.preventDefault(); stepViewer(-1); break;
       case "ArrowRight": e.preventDefault(); stepViewer(1); break;
       case " ": spaceSel(e, it ? it.id : null); break;
-      case "x": case "X": case "Delete": e.preventDefault(); if (it) markSelOrCur(it.id); break; // výber naraz, inak táto
+      case "x": case "X": case "Delete": xOne(e, it ? it.id : null, viewerNext); break; // vždy len táto fotka
       case "d": case "D": e.preventDefault(); if (it) { if (e.shiftKey) toChat([it]); else downloadMany([it]); } break;
       case "f": case "F":
         e.preventDefault();
         if (e.shiftKey && hasFav()) { if (it) favToggle(it.id); } else vv.fitView(); // Shift+F = Obľúbené
         break;
       case "p": case "P": e.preventDefault(); playKey(vv, it); break;
+      case "g": case "G": e.preventDefault(); if (!vv.toggleSphere()) toast("Táto fotka nie je sférická"); break;
+      case "a": case "A": e.preventDefault(); setAuto(!AUTO.on); break;
+      case "m": case "M": e.preventDefault(); setSnd(!AUTO.snd); break;
       case "1": e.preventDefault(); vv.one(); break;
       case "+": case "=": e.preventDefault(); vv.zoomBy(1.4); break;
       case "-": e.preventDefault(); vv.zoomBy(1 / 1.4); break;
@@ -4939,7 +5848,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
         break;
       }
       case " ": spaceSel(e, id); break;
-      case "x": case "X": case "Delete": e.preventDefault(); if (id != null) markSelOrCur(id); break; // výber naraz, inak aktívny panel
+      case "x": case "X": case "Delete": xOne(e, id); break; // vždy len aktívny panel
       case "k": case "K": e.preventDefault(); keepOnly(); break;
       case "t": case "T": e.preventDefault(); cmpSwap(); break;
       case "d": case "D": e.preventDefault(); if (item(id)) { if (e.shiftKey) toChat([item(id)]); else downloadMany([item(id)]); } break;
@@ -4972,7 +5881,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       case "End": e.preventDefault(); fcGo(FC.ids.length - 1); break;
       case "1": case "2": e.preventDefault(); fcActive(Number(e.key) - 1); break;
       case " ": spaceSel(e, id); break;
-      case "x": case "X": case "Delete": e.preventDefault(); if (id != null) markSelOrCur(id); break; // výber naraz, inak aktívny panel
+      case "x": case "X": case "Delete": xOne(e, id); break; // vždy len aktívny panel
       case "t": case "T": e.preventDefault(); fcSwap(); break;
       case "p": case "P": e.preventDefault(); if (e.shiftKey) playKey(P.v, it); else fcPinRight(); break;
       case "d": case "D": e.preventDefault(); if (it) { if (e.shiftKey) toChat([it]); else downloadMany([it]); } break;
@@ -5015,9 +5924,12 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       }
       case "x": case "X": case "Delete": {
         e.preventDefault();
-        var it3 = cursorItem();
-        if (e.shiftKey) markRangeTo(S.cur); // interval od kotvy po kurzor
-        else markSelOrCur(it3 ? it3.id : null); // výber naraz, inak kurzor
+        var it3 = cursorItem(), xs = C.xAction(XM, e.key) === "sel";
+        if (e.repeat) break; // držaný kláves neprepína dookola
+        if (e.shiftKey) { if (!xs) markRangeTo(S.cur); else if (it3) selectRangeTo(S.cur); } // interval od kotvy po kurzor
+        else if (S.mode === "preview") xOne(e, it3 ? it3.id : null, previewNext); // veľká fotka: len ona
+        else if (!xs) markSelOrCur(it3 ? it3.id : null); // výber naraz, inak kurzor
+        else if (it3) selOne(it3.id);
         break;
       }
       case "d": case "D": {
@@ -5045,6 +5957,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
         e.preventDefault(); moveCursor(e); break;
       case "Enter": { e.preventDefault(); var it = cursorItem(); if (it) openViewer(S.view, S.cur); break; }
       case "c": case "C": e.preventDefault(); compareKey(); break;
+      case "p": case "P": e.preventDefault(); openMove(moveList(), e.shiftKey); break;
       case "+": case "=": e.preventDefault(); thumbStep("grid", 1); break;
       case "-": e.preventDefault(); thumbStep("grid", -1); break;
       case "f": case "F": {
@@ -5083,8 +5996,20 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     }
   }
 
+  // miniatúry: štvorcový výrez (predvolené) alebo celá fotka; pamätá sa
+  function setWhole(on) {
+    document.body.classList.toggle("whole", on);
+    $("#wholeBtn").setAttribute("aria-pressed", on ? "true" : "false");
+    store("gwhole", on ? "1" : "0");
+  }
+  $("#wholeBtn").addEventListener("click", function () { setWhole(!document.body.classList.contains("whole")); });
+  setWhole(store("gwhole") === "1");
+  setFoldUi(store("gfold") !== "0");
   setMode(S.mode);
   setFQ(FQ.on);
+  paintXMode();
+  paintUndo();
+  paintAuto();
 
   boot();
 })();

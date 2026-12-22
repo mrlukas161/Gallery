@@ -60,6 +60,7 @@ class MediaServer(
         val FEATURES = listOf(
             "session", "sinceGen", "etag", "range", "groupsV2", "groupState", "meta", "markBatch",
             "syncedBatch", "deleteDryRun", "bin", "restore", "thumbMax", "dlMark", "quality",
+            "move",
             // server-rychlost: /api/state?since=, /api/stats, ZIP, obľúbené, pohyblivé fotky, plné rozlíšenie
             "stateSince", "stats", "zip", "favorites", "motion", "thumbFull",
         )
@@ -168,6 +169,13 @@ class MediaServer(
         onDeleted = { ids -> removeIds(ids) },
         requestRebuild = { requestRebuild() },
     )
+    private val move = ServerMove(
+        appContext,
+        { snap.let { it.index to it.gen } },
+        cleanup.deleteLock,
+        onMoved = { ids -> removeIds(ids) },
+        requestRebuild = { requestRebuild() },
+    )
     private val groups = ServerGroups(appContext, epoch) { snap.let { it.index to it.gen } }
     private val quality = ServerQuality(appContext) { snap.index }
     private val favorites = ServerFavorites(appContext, { snap.index }) { ids -> touchIds(ids) }
@@ -186,6 +194,7 @@ class MediaServer(
         "/api/meta" to { s -> handleMeta(s) },
         "/api/upload" to { s -> upload.handle(s) },
         "/api/delete" to { s -> cleanup.delete(s) },
+        "/api/move" to { s -> move.handle(s) },
         "/api/groups" to { s -> groups.groups(s) },
         "/api/quality" to { s -> quality.handle(s) },
         "/api/groupstate" to { s -> marks.groupState(s) },
@@ -379,7 +388,7 @@ class MediaServer(
         val uri = session.uri
         val write = when (uri) {
             "/api/mark", "/api/synced", "/api/clearmarks", "/api/delete", "/api/restore", "/api/upload",
-            "/api/logout", "/api/quality", "/api/favorite", "/api/zip",
+            "/api/logout", "/api/quality", "/api/favorite", "/api/zip", "/api/move",
             -> true
             "/api/groupstate" -> session.method != Method.GET && session.method != Method.HEAD
             else -> false
@@ -550,6 +559,8 @@ class MediaServer(
         return r
     }
 
+    private val storageRoot: String by lazy { android.os.Environment.getExternalStorageDirectory().path }
+
     private fun itemJson(it: Item, marked: Set<String>, synced: Map<String, Long>): JSONObject {
         val o = JSONObject()
             .put("id", it.id)
@@ -560,6 +571,8 @@ class MediaServer(
             .put("taken", it.taken)
             .put("takenReal", it.takenReal)
             .put("bucket", it.bucket)
+            // celá cesta priečinka (relpath má len posledný priečinok, dva „Screenshots“ by sa zliali); cieľ /api/move
+            .put("dir", MoveLogic.dirOf(it.path, storageRoot))
             .put("mime", it.mime)
             .put("w", it.w)
             .put("h", it.h)

@@ -782,17 +782,63 @@ test("parametre sťahovania a hlásenie pri ťahaní viacerých fotiek", () => {
   assert.match(C.DRAG_MULTI_TXT, /^Chrome prenesie do inej aplikácie len 1 fotku naraz\. Celý výber priprav cez 💬 Do chatu \(Shift\+D\)/);
 });
 
-test("medzerník = výber: štítok výberu a tlačidlo 🗑 (ako X: výber naraz, inak táto)", () => {
+test("medzerník = výber: štítok výberu a tlačidlo 🗑 (vždy len zobrazená fotka)", () => {
   const sel = new Set([1, 2, 3]), none = new Set();
   assert.equal(C.selLabel(sel, 2), "✓ vybraná · vybraných 3");
   assert.equal(C.selLabel(sel, "2"), "✓ vybraná · vybraných 3", "id ako text z DOM");
   assert.equal(C.selLabel(sel, 7), "vybraných 3");
   assert.equal(C.selLabel(none, 2), "");
   const it = (id) => ({ id: id });
-  assert.equal(C.markBtnText([], it(5), new Set()), "🗑 Označiť");
-  assert.equal(C.markBtnText([], it(5), new Set([5])), "↩ Zrušiť 🗑");
-  assert.equal(C.markBtnText([it(1), it(2)], it(5), new Set([1])), "🗑 Označiť výber (2)");
-  assert.equal(C.markBtnText([it(1), it(2)], it(5), new Set([1, 2])), "↩ Zrušiť 🗑 výberu (2)");
+  assert.equal(C.markBtnText(it(5), new Set([1, 2])), "🗑 Na zmazanie");
+  assert.equal(C.markBtnText(it(5), new Set([5])), "↩ Nemazať");
+  assert.equal(C.markBtnText(null, new Set()), "🗑 Na zmazanie");
+});
+
+test("presun do priečinka: cesta, zoznam priečinkov, naposledy použité", () => {
+  assert.equal(C.mvNorm("DCIM/Camera/"), "DCIM/Camera/");
+  assert.equal(C.mvNorm(" Výlet Tatry "), "Pictures/Výlet Tatry/", "bez lomky do Pictures");
+  assert.equal(C.mvNorm("/DCIM//Triedenie\\2026/"), "DCIM/Triedenie/2026/");
+  for (const bad of ["", "..", "DCIM/../x", "Android/data/x", "android/x", ".skryty", "DCIM/.thumbnails", "a:b", "a/b/c/d/e/f/g"]) assert.equal(C.mvNorm(bad), "", bad);
+  const items = [{ dir: "DCIM/Camera/" }, { dir: "DCIM/Camera/" }, { dir: "Pictures/Výlet/" }, { dir: "DCIM/Screenshots/" }];
+  const rels = (q, rec) => plain(C.mvFolders(items, rec || [], q)).map((f) => f.rel + (f.recent ? "*" : "") + (f.isNew ? "+" : ""));
+  assert.deepEqual(rels(""), ["DCIM/Camera/", "DCIM/Screenshots/", "Pictures/Výlet/"], "podľa počtu, potom abecedne");
+  assert.deepEqual(rels("", ["Pictures/Výlet/"]), ["Pictures/Výlet/*", "DCIM/Camera/", "DCIM/Screenshots/"], "naposledy použité hore");
+  assert.deepEqual(rels("vylet"), ["Pictures/Výlet/"], "hľadanie bez diakritiky, presná zhoda nie je nový");
+  assert.deepEqual(rels("Triedenie"), ["Pictures/Triedenie/+"], "nový priečinok");
+  assert.deepEqual(rels("DCIM/Nove"), ["DCIM/Nove/+"]);
+  assert.deepEqual(plain(C.mvRecent(["a", "b", "c", "d", "e", "f"], "c")), ["c", "a", "b", "d", "e", "f"]);
+  assert.equal(C.mvRecent(["a", "b", "c", "d", "e", "f"], "g").length, 6);
+  assert.equal(C.relOfPath("/storage/emulated/0/DCIM/X/a.jpg", "/storage/emulated/0/"), "DCIM/X/");
+});
+
+test("priečinky telefónu: meno, poradie podľa najnovšej fotky, rovnaké mená rozlíšené cestou; klik vedľa fotky", () => {
+  assert.equal(C.folderName("DCIM/Camera/"), "Fotoaparát");
+  assert.equal(C.folderName("Pictures/WhatsApp/"), "WhatsApp");
+  const it = (id, rel, taken) => ({ id, dir: rel, taken });
+  assert.equal(C.folderOf({ relpath: "Camera/a.jpg" }), "Camera/", "starší mobil bez dir");
+  assert.equal(C.folderOf({ dir: "DCIM/Camera/", relpath: "Camera/a.jpg" }), "DCIM/Camera/");
+  const l = plain(C.folderList([it(1, "DCIM/Camera/", 5), it(2, "DCIM/Camera/", 9), it(3, "Pictures/Výlet/", 20), it(4, "Download/Výlet/", 1)]));
+  assert.deepEqual(l.map((f) => [f.rel, f.n, f.newest.id]), [["Pictures/Výlet/", 1, 3], ["DCIM/Camera/", 2, 2], ["Download/Výlet/", 1, 4]]);
+  assert.deepEqual(plain(C.filterItems([it(1, "Pictures/Výlet/"), it(2, "Download/Výlet/")], "", "all", new Set(), new Map(), false, null, "Download/Výlet/")).map((x) => x.id), [2]);
+  const a = { scale: 0.1, x: 0, y: 0 }; // fotka 4000×3000 zmenšená na 400×300 v strede
+  assert.equal(C.onPhoto({ x: 190, y: 140 }, a, 4000, 3000), true);
+  assert.equal(C.onPhoto({ x: 210, y: 0 }, a, 4000, 3000), false);
+  assert.equal(C.onPhoto({ x: 0, y: -160 }, a, 4000, 3000), false);
+});
+
+test("X podľa prepínača, Delete vždy na zmazanie; história krokov a rozdiel výberu", () => {
+  assert.equal(C.xAction("del", "x"), "del");
+  assert.equal(C.xAction("sel", "x"), "sel");
+  assert.equal(C.xAction("sel", "X"), "sel");
+  assert.equal(C.xAction("sel", "Delete"), "del");
+  assert.deepEqual(plain(C.selDiff(new Set([1, 2]), new Set([2, 3]))), { 1: true, 3: false });
+  assert.deepEqual(plain(C.selDiff(new Set([1]), new Set([1]))), {});
+  const u = new C.Undo(3), a = { n: 1 }, b = { n: 2 }, c = { n: 3 }, d = { n: 4 };
+  [a, b, c, d].forEach((x) => u.push(x));
+  assert.deepEqual(plain(u.recent(2)), [{ n: 4 }, { n: 3 }], "od najnovšieho");
+  u.remove(c); u.remove(a);
+  assert.deepEqual(plain(u.recent(9)), [{ n: 4 }, { n: 2 }]);
+  assert.equal(u.size(), 2);
 });
 
 test("schránka (Ctrl+C): čo sa načíta, tip chrome://flags", () => {
@@ -842,4 +888,35 @@ test("náhľady: opakovanie pri 503 busy a plné rozlíšenie podľa thumbFull",
   } finally {
     C.setFullMax(false);
   }
+});
+
+test("ťahanie: originál v plnom rozlíšení, HEIC ako JPEG v plnom, nad 8000 px zmenšenie na 8000", () => {
+  const src = (o) => JSON.parse(JSON.stringify(C.dragSrc(Object.assign({ id: 7, mtime: 5, mime: "image/jpeg", w: 4096, h: 3072 }, o))));
+  assert.deepEqual(src({}), { path: "/api/file", params: { id: 7 } });
+  assert.deepEqual(src({ mime: "image/png", w: 1200, h: 2670 }), { path: "/api/file", params: { id: 7 } });
+  assert.deepEqual(src({ mime: "image/heic" }), { path: "/api/thumb", params: { id: 7, max: 4096, v: 5 } });
+  assert.deepEqual(src({ w: 8192, h: 6144 }), { path: "/api/thumb", params: { id: 7, max: 8000, v: 5 } });
+});
+
+test("sféra: GPano z atribútov aj elementov, výrez, smer pohľadu, zlé údaje", () => {
+  const full = C.parseGPano('<x GPano:ProjectionType="equirectangular" GPano:FullPanoWidthPixels="4096" GPano:FullPanoHeightPixels="2048" ' +
+    'GPano:CroppedAreaImageWidthPixels="4096" GPano:CroppedAreaImageHeightPixels="2048" GPano:CroppedAreaLeftPixels="0" GPano:CroppedAreaTopPixels="0" GPano:PoseHeadingDegrees="90"/>');
+  assert.deepEqual([full.u0, full.u1, full.v0, full.v1, full.yaw, full.fov], [0, 1, 0, 1, -90, 75]);
+  const crop = C.parseGPano("<GPano:FullPanoWidthPixels>4000</GPano:FullPanoWidthPixels><GPano:FullPanoHeightPixels>2000</GPano:FullPanoHeightPixels>" +
+    "<GPano:CroppedAreaImageWidthPixels>1000</GPano:CroppedAreaImageWidthPixels><GPano:CroppedAreaImageHeightPixels>500</GPano:CroppedAreaImageHeightPixels>" +
+    "<GPano:CroppedAreaLeftPixels>1500</GPano:CroppedAreaLeftPixels><GPano:CroppedAreaTopPixels>750</GPano:CroppedAreaTopPixels>");
+  assert.deepEqual([crop.u0, crop.u1, crop.v0, crop.v1], [0.375, 0.625, 0.375, 0.625]);
+  assert.equal(C.parseGPano("bez metadát"), null);
+  assert.equal(C.parseGPano('GPano:ProjectionType="cylindrical" GPano:FullPanoWidthPixels="10" GPano:FullPanoHeightPixels="5"'), null);
+  assert.equal(C.parseGPano('GPano:FullPanoWidthPixels="100" GPano:FullPanoHeightPixels="50" GPano:CroppedAreaImageWidthPixels="90" GPano:CroppedAreaLeftPixels="50"'), null);
+});
+
+test("sféra: hlavička sa číta len pri širokej fotke alebo podľa mena, bez GPano len presne 2 : 1", () => {
+  const im = (o) => Object.assign({ mime: "image/jpeg", name: "IMG_1.jpg", relpath: "DCIM/Camera/", w: 4000, h: 3000 }, o);
+  assert.equal(C.sphereMaybe(im()), false);
+  assert.equal(C.sphereMaybe(im({ w: 4096, h: 2048 })), true);
+  assert.equal(C.sphereMaybe(im({ name: "SFERA_20261126.jpg" })), true);
+  assert.equal(C.sphereMaybe(im({ mime: "video/mp4", w: 4096, h: 2048 })), false);
+  assert.equal(C.sphereGuess(im({ w: 8000, h: 3000 })), null);
+  assert.equal(C.sphereGuess(im({ w: 6000, h: 3000 })).u1, 1);
 });
