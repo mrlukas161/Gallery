@@ -180,6 +180,7 @@ class MediaServer(
     private val quality = ServerQuality(appContext) { snap.index }
     private val favorites = ServerFavorites(appContext, { snap.index }) { ids -> touchIds(ids) }
     private val motion = ServerMotion(appContext)
+    private val text = ServerText(appContext) { snap.index }
     private val zip = ServerZip(appContext, { snap.index }) { paths -> markSynced(paths) }
     private val upload = ServerUpload(appContext) { id, isVideo -> indexOne(id, isVideo) }
 
@@ -207,6 +208,8 @@ class MediaServer(
         "/api/favorites" to { _ -> favorites.get() },
         "/api/favorite" to { s -> favorites.post(s) },
         "/api/motion" to { s -> motion.handle(s, itemOf(s)) },
+        "/api/textsearch" to { s -> text.textSearch(s) },
+        "/api/docs" to { _ -> text.docs() },
     )
 
     @Volatile
@@ -362,8 +365,7 @@ class MediaServer(
 
     // cesta s parametrami pre zoznam pomalých požiadaviek — bez PIN-u (token)
     private fun describe(session: IHTTPSession, uri: String): String {
-        val q = session.parameters.orEmpty().filterKeys { it != "token" }.entries
-            .joinToString("&") { (k, v) -> "$k=${v.firstOrNull().orEmpty()}" }
+        val q = TextSearchLogic.maskParams(session.parameters.orEmpty())
         return (if (q.isEmpty()) uri else "$uri?$q").take(DESCRIBE_MAX)
     }
 
@@ -510,6 +512,15 @@ class MediaServer(
         return index[id] ?: throw HttpError(Status.NOT_FOUND, "unknown id")
     }
 
+    // funkcie závislé od dát v appke: ohlásia sa len keď naozaj fungujú
+    private fun dynamicFeatures(): List<String> = buildList {
+        if (text.hasText()) {
+            add("textsearch")
+            add("docs")
+        }
+        if (text.hasGeo()) add("geo")
+    }
+
     private fun handlePing(): Response {
         val s = snap
         val o = JSONObject()
@@ -523,7 +534,7 @@ class MediaServer(
             .put("newest", s.newest)
             .put("allFiles", PcDeleter.canDelete())
             .put("recycleBin", appContext.config.useRecycleBin)
-            .put("features", JSONArray(FEATURES))
+            .put("features", JSONArray(FEATURES + dynamicFeatures()))
         return Http.json(Status.OK, o)
     }
 
@@ -583,6 +594,8 @@ class MediaServer(
         // len keď platí (bez čítania súborov): obľúbená v appke, pohyblivá podľa cache skenu
         if (favorites.isFav(it.path)) o.put("fav", true)
         if (motion.isMotion(it)) o.put("motion", true)
+        // poloha z cache geo.db (bez čítania súborov); len keď je známa
+        text.geoOf(it.path)?.let { g -> o.put("lat", g.first).put("lon", g.second) }
         return o
     }
 
