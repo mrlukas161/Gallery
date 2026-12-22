@@ -374,7 +374,7 @@
   <h1>Galéria+ Sync</h1>
   <span class="count" id="count" aria-live="polite">…</span>
   <label class="sr" for="q">Hľadať</label>
-  <input type="search" id="q" title="Názov, priečinok alebo čas: 2024, jún 2024, 21.12.2025, 2023–2024, od 1.6.2024 do 15.6.2024" placeholder="Hľadať názov, priečinok, čas (jún 2024)…" autocomplete="off">
+  <input type="search" id="q" title="Názov, priečinok alebo čas: 2024, jún 2024, 21.12.2025, 2023–2024, od 1.6.2024 do 15.6.2024" placeholder="Hľadať názov, text na fotke, čas (jún 2024)…" autocomplete="off">
   <label class="sr" for="filter">Filter</label>
   <select id="filter" title="Filter (F)">
     <option value="all">Všetko</option>
@@ -382,6 +382,7 @@
     <option value="synced">✓ Stiahnuté do PC</option>
     <option value="marked">🗑 Na zmazanie</option>
     <option value="sel" disabled>✓ Len vybrané</option>
+    <optgroup label="📄 Dokumenty (text na fotke)" id="docOpts" hidden></optgroup>
     <option value="images">Len fotky</option>
     <option value="videos">Len videá</option>
     <option value="fav" hidden disabled>★ Len obľúbené</option>
@@ -785,7 +786,8 @@ var GCore = (function () {
   function isImage(m) { return (m || "").indexOf("image/") === 0; }
   // hide = „Skryť označené na zmazanie“: označené zmiznú (okrem filtra „Na zmazanie“); fav = obľúbené (Set)
   // folder = celá cesta priečinka (folderOf) alebo prázdne = všetko
-  function filterItems(items, q, f, marked, synced, hide, fav, folder) {
+  // hits = Set id fotiek, na ktorých mobil našiel hľadaný text (OCR) – rátajú sa ako zhoda
+  function filterItems(items, q, f, marked, synced, hide, fav, folder, hits) {
     var tm = parseTime(q || "");
     q = (tm ? tm.rest : (q || "")).trim().toLowerCase();
     hide = !!hide && f !== "marked";
@@ -793,7 +795,7 @@ var GCore = (function () {
       if (hide && marked.has(it.id)) return false;
       if (folder && folderOf(it) !== folder) return false;
       if (tm && !(it.taken >= tm.from && it.taken < tm.to)) return false;
-      if (q && fold(it.name + " " + (it.dir || "") + " " + (it.relpath || it.bucket || "")).toLowerCase().indexOf(q) < 0) return false;
+      if (q && !(hits && hits.has(it.id)) && fold(it.name + " " + (it.dir || "") + " " + (it.relpath || it.bucket || "")).toLowerCase().indexOf(q) < 0) return false;
       switch (f) {
         case "new": return !synced.has(it.id);
         case "synced": return synced.has(it.id);
@@ -2673,6 +2675,41 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     $("#markedN").textContent = n + " (" + C.fmtBytes(bytes) + ")";
     chip.setAttribute("aria-label", "Na zmazanie: " + C.files(n) + ", " + C.fmtBytes(bytes) + (S.hideMarked ? ", skryté zo zoznamov" : "") + ". Otvorí prehľad.");
   }
+  // ================= text na fotkách (OCR z mobilu) a druhy dokumentov =================
+  // Hľadá mobil (/api/textsearch), do PC idú len výsledky s krátkym úryvkom. Hľadaný text sa nikam neukladá.
+  var TXT = { q: "", hits: null, snip: {}, t: 0, seq: 0, info: "" };
+  function textQuery() { var tm = C.parseTime(qInput.value); return (tm ? tm.rest : qInput.value).trim(); }
+  function textSearch() {
+    clearTimeout(TXT.t);
+    var q = serverHas("textsearch") ? textQuery() : "";
+    if (q === TXT.q) return;
+    if (q.length < 3) { TXT.q = q; TXT.hits = null; TXT.snip = {}; TXT.info = ""; applyFilter(true); return; }
+    var seq = ++TXT.seq;
+    TXT.t = setTimeout(function () {
+      get("/api/textsearch", { q: q, limit: 300 }).then(function (r) {
+        if (seq !== TXT.seq) return;
+        TXT.q = q; TXT.hits = new Set(); TXT.snip = {};
+        (r.results || []).forEach(function (x) { TXT.hits.add(x.id); TXT.snip[x.id] = x.snip; });
+        TXT.info = "text na fotke: " + C.photos(TXT.hits.size) + " (spracovaný text má " + r.indexed + " z " + r.total + " fotiek)";
+        applyFilter(true); window.scrollTo(0, 0);
+        if (TXT.hits.size || r.indexed < r.total) toast("Hľadanie v texte na fotkách: " + TXT.info, { ms: 5000 });
+      }).catch(function () { });
+    }, 400);
+  }
+  var DOCS = { sets: {}, loaded: false };
+  function docsLoad() {
+    if (DOCS.loaded || !serverHas("docs")) return;
+    DOCS.loaded = true;
+    get("/api/docs").then(function (r) {
+      var og = $("#docOpts"); og.textContent = "";
+      (r.groups || []).forEach(function (g) {
+        DOCS.sets[g.key] = new Set(g.ids);
+        og.appendChild(new Option("📄 " + g.label + " (" + g.ids.length + ")", "doc:" + g.key));
+      });
+      og.hidden = !(r.groups || []).length;
+    }).catch(function () { DOCS.loaded = false; });
+  }
+
   // ================= séria (burst) ako kôpka =================
   // Skupiny série počíta mobil (/api/groups, tie isté ako „Podobné a duplikáty“). Kôpka = prvá zobrazená fotka série;
   // klik na ňu otvorí porovnávač celej série (koliesko mení fotku v paneli, K = ponechať len túto, Ctrl+Z vráti).
@@ -2947,6 +2984,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     C.setFullMax(serverHas("thumbFull"));
     var f = (hasFav() ? "fav" : "") + "," + (hasMotion() ? "motion" : "") + "," + (serverHas("move") ? "move" : "");
     if (f !== S.feats) FD.key = ""; // stĺpec priečinkov ukáže / skryje 📌 a Nový priečinok
+    docsLoad();
     if (!force && f === S.feats) return;
     var changed = S.feats && S.feats !== f;
     S.feats = f;
@@ -3118,7 +3156,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     fv.setAttribute("aria-hidden", "true");
     c.appendChild(fv);
     var nm = el("span", "nm", it.name);
-    nm.appendChild(el("small", "", C.fmtDay(it.taken) + " · " + C.fmtBytes(it.size) + (FD.cur ? "" : " · 📁 " + C.folderName(C.folderOf(it)))));
+    var snip = TXT.snip[it.id];
+    nm.appendChild(el("small", "", snip ? "🔤 " + snip : C.fmtDay(it.taken) + " · " + C.fmtBytes(it.size) + (FD.cur ? "" : " · 📁 " + C.folderName(C.folderOf(it)))));
     c.appendChild(nm);
     c.appendChild(el("span", "badge"));
     c.appendChild(el("span", "sync", "✓ v PC"));
@@ -3325,13 +3364,15 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     STK.map = {};
     if (fSel.value === "sel") S.view = S.items.filter(function (it) { return S.sel.has(it.id) || SELV.faded.has(it.id); }); // zo všetkých priečinkov a dní
     else {
-      S.view = C.filterItems(S.items, qInput.value, fSel.value, S.marked, S.synced, S.hideMarked, S.fav, FD.cur);
+      var doc = fSel.value.indexOf("doc:") === 0 ? DOCS.sets[fSel.value.slice(4)] : null;
+      S.view = C.filterItems(S.items, qInput.value, doc ? "all" : fSel.value, S.marked, S.synced, S.hideMarked, S.fav, FD.cur, TXT.hits);
+      if (doc) S.view = S.view.filter(function (it) { return doc.has(it.id); });
       if (STK.on && S.groups) { var sv = C.stackView(S.view, S.groups); S.view = sv.view; STK.map = sv.stacks; }
     }
     paintFolders();
     var hidden = S.hideMarked && fSel.value !== "marked" ? S.items.filter(function (x) { return S.marked.has(x.id); }).length : 0;
     $("#count").textContent = S.view.length + " / " + S.items.length;
-    $("#count").title = hidden ? "Skryté označené na zmazanie: " + hidden : "";
+    $("#count").title = (hidden ? "Skryté označené na zmazanie: " + hidden : "") + (TXT.info ? (hidden ? " · " : "") + TXT.info : "");
     $("#empty").hidden = S.view.length > 0;
     if (!S.view.length) showEmpty(S.items.length ? "Nič nevyhovuje filtru." : "Žiadne položky.");
     S.cur = curId != null ? S.view.findIndex(function (x) { return x.id === curId; }) : -1;
@@ -3342,7 +3383,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if (S.mode === "preview") pvRefresh(resetScroll);
     if (S.sel.size) updateSelbar(); // koľko vybraných v novom zobrazení nevidno
   }
-  qInput.addEventListener("input", function () { clearTimeout(filterT); filterT = setTimeout(function () { applyFilter(true); window.scrollTo(0, 0); }, 160); });
+  qInput.addEventListener("input", function () { textSearch(); clearTimeout(filterT); filterT = setTimeout(function () { applyFilter(true); window.scrollTo(0, 0); }, 160); });
   fSel.addEventListener("change", function () {
     if (fSel.value === "sel") { fSel.value = SELV.prev; selView(true); return; } // cez filter rovnako ako tlačidlo
     if (SELV.faded.size) SELV.faded = new Set();

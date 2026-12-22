@@ -74,7 +74,7 @@ http.createServer(async (req, res) => {
   if (p === "/__api") { json(res, api); return; }
   if (p === "/__quit") { res.end("koniec"); setTimeout(() => process.exit(0), 100); return; } // ukončenie bez hľadania PID
   if (p === "/api/login") { json(res, { ok: true }); return; }
-  if (p === "/api/ping") { json(res, { epoch: "e1", gen, stateGen, favGen, allFiles: true, recycleBin: true, features: ["favorites", "motion", "move"] }); return; }
+  if (p === "/api/ping") { json(res, { epoch: "e1", gen, stateGen, favGen, allFiles: true, recycleBin: true, features: ["favorites", "motion", "move", "textsearch", "docs", "geo"] }); return; }
   if (p === "/api/list") {
     const out = (it) => Object.assign({ ...it, relpath: it.bucket + "/" + it.name, marked: marked.has(it.id) }, favs.has(it.id) ? { fav: true } : {}, MOTION_LIST.has(it.id) ? { motion: true } : {});
     json(res, { gen, epoch: "e1", stateGen, full: true, upserts: items.map(out), removed: [] }); return;
@@ -133,6 +133,16 @@ http.createServer(async (req, res) => {
     json(res, out); return;
   }
   // presun / kópia: ako mobil – nové id (nové zaradenie), nikdy neprepíše (meno_1), voliteľne pomalší (GP_DELAY)
+  // text na fotkách (OCR) – len pár fotiek; hľadanie bez diakritiky, všetky slová
+  if (p === "/api/textsearch") {
+    const fold = (x) => String(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const words = fold(q.get("q") || "").split(/\s+/).filter(Boolean);
+    if (!words.length) { json(res, { error: "empty" }, 400); return; }
+    const OCR = { 10: "Faktúra č. 2026001 Energia plus s.r.o. suma 120,00 EUR", 11: "Pokladničný blok Lidl spolu 23,40", 12: "Občiansky preukaz", 14: "Faktúra za elektrinu december" };
+    const results = Object.entries(OCR).filter(([, tx]) => words.every((w) => fold(tx).includes(w))).map(([id, tx]) => ({ id: Number(id), snip: tx.slice(0, 120) }));
+    json(res, { results, indexed: 4, total: items.length }); return;
+  }
+  if (p === "/api/docs") { json(res, { groups: [{ key: "receipt", label: "Bločky a faktúry", ids: [10, 11, 14] }, { key: "id", label: "Doklady totožnosti", ids: [12] }] }); return; }
   if (p === "/api/move") {
     const b = await body(req), dir = String(b.dir || "");
     if (!/^[^./][^:*?"<>|]*\/$/.test(dir) || dir.split("/").includes("..")) { json(res, { error: "bad_dir" }, 400); return; }
