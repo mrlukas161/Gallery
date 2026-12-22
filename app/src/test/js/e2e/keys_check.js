@@ -41,6 +41,9 @@
   // ---------- štart ----------
   for (var w = 0; w < 50 && !cell(0); w++) await sleep(100);
   ok("mriežka sa načítala", cell(0), "bez .cell");
+  // test počíta s plochou mriežkou: bez kôpok sérií a bez nadpisov dní
+  if ($("#stkBtn") && $("#stkBtn").getAttribute("aria-pressed") === "true") { $("#stkBtn").click(); await sleep(300); }
+  if ($("#dgroup") && $("#dgroup").value) { $("#dgroup").value = ""; $("#dgroup").dispatchEvent(new Event("change", { bubbles: true })); await sleep(300); }
   // test počíta s mriežkou a viditeľnými označenými (predvolene sú skryté)
   if ($("#modePrev").getAttribute("aria-pressed") === "true") { $("#modeGrid").click(); await sleep(200); }
   var hidOn = $("#hideMarkedBtn").getAttribute("aria-pressed") === "true";

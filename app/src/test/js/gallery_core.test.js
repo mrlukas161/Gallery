@@ -826,6 +826,43 @@ test("priečinky telefónu: meno, poradie podľa najnovšej fotky, rovnaké men�
   assert.equal(C.onPhoto({ x: 0, y: -160 }, a, 4000, 3000), false);
 });
 
+test("dátumy: rozloženie s nadpismi dní, šípky cez nadpis, hľadanie podľa času, kôpky sérií", () => {
+  const D = (y, m, d, h) => new Date(y, m - 1, d, h || 12).getTime();
+  const view = [D(2026, 12, 22, 15), D(2026, 12, 22, 14), D(2026, 12, 22, 13), D(2026, 12, 21, 9), D(2026, 11, 30)].map((t, i) => ({ id: i + 1, taken: t }));
+  const L = C.gridLayout(view, 2, 100, 30, "day");
+  assert.deepEqual(Array.from(L.y), [30, 30, 130, 260, 390]);
+  assert.deepEqual(Array.from(L.col), [0, 1, 0, 0, 0]);
+  assert.deepEqual(plain(L.hdrs).map((h) => [h.y, h.start, h.end]), [[0, 0, 2], [230, 3, 3], [360, 4, 4]]);
+  assert.equal(L.height, 490);
+  const M = C.gridLayout(view, 2, 100, 30, "month");
+  assert.equal(M.hdrs.length, 2);
+  const N = C.gridLayout(view, 2, 100, 30, "");
+  assert.deepEqual(Array.from(N.y), [0, 0, 100, 100, 200], "bez zoskupenia ako doteraz");
+  assert.equal(C.gridMoveVis(1, "ArrowDown", L, 5), 2, "dole na najbližší stĺpec");
+  assert.equal(C.gridMoveVis(2, "ArrowDown", L, 5), 3, "dole cez nadpis dňa");
+  assert.equal(C.gridMoveVis(3, "ArrowUp", L, 5), 2);
+  assert.equal(C.gridMoveVis(2, "ArrowUp", L, 5), 0);
+  assert.equal(C.gridMoveVis(4, "ArrowDown", L, 5), 4, "na konci ostane");
+  assert.equal(C.groupLabel("day", D(2026, 12, 22), D(2026, 12, 22)), "Dnes · ut 22. 12. 2026");
+  assert.equal(C.groupLabel("day", D(2026, 12, 21), D(2026, 12, 22)), "Včera · po 21. 12. 2026");
+  assert.equal(C.groupLabel("month", D(2024, 6, 3)), "jún 2024");
+  const T = (q) => { const r = C.parseTime(q); return r && [new Date(r.from).toISOString().slice(0, 10), new Date(r.to - 1).toISOString().slice(0, 10), r.rest]; };
+  const loc = (y, m, d) => new Date(y, m - 1, d).getTime();
+  const R = (q) => { const r = C.parseTime(q); return r && [r.from, r.to, r.rest]; };
+  assert.deepEqual(R("2024"), [loc(2024, 1, 1), loc(2025, 1, 1), ""]);
+  assert.deepEqual(R("jún 2024"), [loc(2024, 6, 1), loc(2024, 7, 1), ""]);
+  assert.deepEqual(R("júna 2024 more"), [loc(2024, 6, 1), loc(2024, 7, 1), "more"]);
+  assert.deepEqual(R("6.2024"), [loc(2024, 6, 1), loc(2024, 7, 1), ""]);
+  assert.deepEqual(R("21.12.2025"), [loc(2025, 12, 21), loc(2025, 12, 22), ""]);
+  assert.deepEqual(R("2023-2024"), [loc(2023, 1, 1), loc(2025, 1, 1), ""]);
+  assert.deepEqual(R("od 1.6.2024 do 15.6.2024"), [loc(2024, 6, 1), loc(2024, 6, 16), ""]);
+  assert.equal(C.parseTime("IMG_2024"), null, "rok v názve súboru nie je čas");
+  assert.equal(C.parseTime("Camera"), null);
+  const sv = C.stackView([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }], [{ kind: "burst", key: "a", ids: [2, 3, 9] }, { kind: "similar", key: "b", ids: [1, 4] }]);
+  assert.deepEqual(plain(sv.view).map((x) => x.id), [1, 2, 4], "séria = jedna kôpka, podobné nie");
+  assert.equal(sv.stacks[2].n, 2);
+});
+
 test("X podľa prepínača, Delete vždy na zmazanie; história krokov a rozdiel výberu", () => {
   assert.equal(C.xAction("del", "x"), "del");
   assert.equal(C.xAction("sel", "x"), "sel");

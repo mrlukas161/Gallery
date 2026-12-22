@@ -117,6 +117,27 @@
   .cell.cur{outline:3px dashed #fff;outline-offset:-3px}
   .cell.cur.sel,.cell.cur.ismark{outline-width:2px;outline-offset:-8px}
   .empty{color:var(--mut);text-align:center;padding:3rem 1rem}
+  /* zoskupenie podľa dátumu: nadpisy v mriežke, pripnutý nadpis hore, časová os vpravo */
+  .ghdr{position:absolute;left:0;right:0;display:flex;align-items:center;gap:.5rem;font-weight:600;font-size:.95rem;color:var(--fg)}
+  .ghdr small{color:var(--mut);font-weight:400}
+  .ghdr button,#gsticky button{width:22px;height:22px;border-radius:11px;padding:0;border:2px solid var(--mut);background:none;flex:0 0 auto}
+  .ghdr button[aria-pressed="true"],#gsticky button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
+  #gsticky{position:fixed;top:var(--hdr);left:0;right:0;z-index:25;display:none;align-items:center;gap:.5rem;padding:.35rem .8rem;background:rgba(14,15,19,.93);font-weight:600;font-size:.95rem;border-bottom:1px solid var(--line)}
+  #gsticky small{color:var(--mut);font-weight:400}
+  body.dgroup:not(.pmode) #gsticky.on{display:flex}
+  body.fold #gsticky{left:var(--foldw)}
+  body.tl:not(.pmode) #gsticky{right:52px} /* pripnutý nadpis nesmie prekryť časovú os */
+  #tl{position:fixed;right:0;top:var(--hdr);bottom:var(--selh);width:52px;z-index:22;display:none;user-select:none;cursor:pointer;border-left:1px solid var(--line);background:var(--bg)}
+  body.tl:not(.pmode) #tl{display:block}
+  body.tl:not(.pmode) main#main{margin-right:52px}
+  #tl i{position:absolute;right:6px;height:1px;width:8px;background:var(--line)}
+  #tl b{position:absolute;right:4px;font-size:.66rem;font-weight:600;color:var(--mut);transform:translateY(-50%)}
+  #tl .pos{position:absolute;left:0;right:0;height:2px;background:var(--accent)}
+  #tlb{position:fixed;right:58px;z-index:23;background:var(--accent2);color:#fff;border-radius:8px;padding:.25rem .6rem;font-size:.85rem;font-weight:600;display:none;pointer-events:none;white-space:nowrap}
+  #tlb.on{display:block}
+  /* séria (burst) ako kôpka: jedna fotka s počtom, klik otvorí porovnávač */
+  .cell.stk::after{content:"";position:absolute;inset:0;border-radius:8px;box-shadow:inset 6px -6px 0 -2px rgba(255,255,255,.35);pointer-events:none}
+  .cell .stkb{position:absolute;left:6px;top:6px;z-index:2;background:rgba(0,0,0,.72);color:#fff;border-radius:6px;padding:1px 7px;font-size:.78rem;font-weight:700;pointer-events:none}
 
   #selbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:none;gap:.5rem;align-items:center;
     padding:.55rem .8rem;background:rgba(14,15,19,.97);border-top:1px solid var(--line);flex-wrap:wrap}
@@ -256,8 +277,9 @@
   .mgrid,#strip,.pane .ph{user-select:none;-webkit-user-select:none}
   .mgrid{flex:1;overflow:auto;padding:.7rem;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(var(--thumb),1fr));align-content:start}
   .mcell{background:var(--bg2);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
-  .mcell .mimg{padding:0;border:0;border-radius:0;aspect-ratio:1/1;background:var(--bg)}
-  .mcell .mimg img{width:100%;height:100%;object-fit:cover;display:block}
+  /* dlaždica je vždy štvorec: obrázok ju nesmie natiahnuť (fotky na výšku robili dlaždice vyššie a nerovné) */
+  .mcell .mimg{padding:0;border:0;border-radius:0;aspect-ratio:1/1;background:var(--bg);position:relative;overflow:hidden;min-height:0;display:block;width:100%}
+  .mcell .mimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
   .mcell .mi{font-size:.72rem;color:var(--mut);padding:.3rem .45rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mcell .mi b{color:var(--fg);font-weight:500}
   .mcell .ma{display:flex;gap:4px;padding:0 .4rem .4rem}
@@ -342,7 +364,7 @@
   <h1>Galéria+ Sync</h1>
   <span class="count" id="count" aria-live="polite">…</span>
   <label class="sr" for="q">Hľadať</label>
-  <input type="search" id="q" placeholder="Hľadať názov / priečinok…" autocomplete="off">
+  <input type="search" id="q" title="Názov, priečinok alebo čas: 2024, jún 2024, 21.12.2025, 2023–2024, od 1.6.2024 do 15.6.2024" placeholder="Hľadať názov, priečinok, čas (jún 2024)…" autocomplete="off">
   <label class="sr" for="filter">Filter</label>
   <select id="filter" title="Filter (F)">
     <option value="all">Všetko</option>
@@ -362,6 +384,13 @@
     <label class="sr" for="thSize">Veľkosť miniatúr</label><input type="range" id="thSize" min="80" max="400" step="2" value="140">
     <button id="thPlus" aria-label="Väčšie miniatúry (Ctrl + +)">+</button>
   </span>
+  <label class="sr" for="dgroup">Zoskupiť</label>
+  <select id="dgroup" title="Zoskupiť fotky podľa dátumu nasnímania (pamätá sa)">
+    <option value="day">📅 Podľa dní</option>
+    <option value="month">📅 Podľa mesiacov</option>
+    <option value="">📅 Bez zoskupenia</option>
+  </select>
+  <button class="chipbtn" id="stkBtn" aria-pressed="false" title="Série (rýchlo za sebou nafotené) ako jedna kôpka s počtom; klik na kôpku ich porovná">📚 Série ako kôpka</button>
   <button class="chipbtn" id="foldBtn" aria-pressed="false" title="Stĺpec priečinkov z telefónu (zap/vyp, pamätá sa)">📁 Priečinky</button>
   <button class="chipbtn" id="wholeBtn" aria-pressed="false" title="Zapnuté: miniatúry ukážu celú fotku. Vypnuté: štvorcový výrez">Celé náhľady</button>
   <button class="chipbtn" id="hideMarkedBtn" aria-pressed="true" title="Skryť fotky označené na zmazanie zo zoznamov (H)">Skryť označené</button>
@@ -386,6 +415,9 @@
 </header>
 
 <nav id="fold" aria-label="Priečinky v telefóne"></nav>
+
+<div id="gsticky" aria-hidden="true"></div>
+<div id="tl" aria-label="Časová os: klik alebo ťahanie skočí na mesiac"></div><div id="tlb"></div>
 
 <main id="main">
   <div id="grid" role="list" aria-label="Fotky a videá"></div>
@@ -741,12 +773,14 @@ var GCore = (function () {
   // hide = „Skryť označené na zmazanie“: označené zmiznú (okrem filtra „Na zmazanie“); fav = obľúbené (Set)
   // folder = celá cesta priečinka (folderOf) alebo prázdne = všetko
   function filterItems(items, q, f, marked, synced, hide, fav, folder) {
-    q = (q || "").trim().toLowerCase();
+    var tm = parseTime(q || "");
+    q = (tm ? tm.rest : (q || "")).trim().toLowerCase();
     hide = !!hide && f !== "marked";
     return items.filter(function (it) {
       if (hide && marked.has(it.id)) return false;
       if (folder && folderOf(it) !== folder) return false;
-      if (q && (it.name + " " + (it.dir || "") + " " + (it.relpath || it.bucket || "")).toLowerCase().indexOf(q) < 0) return false;
+      if (tm && !(it.taken >= tm.from && it.taken < tm.to)) return false;
+      if (q && fold(it.name + " " + (it.dir || "") + " " + (it.relpath || it.bucket || "")).toLowerCase().indexOf(q) < 0) return false;
       switch (f) {
         case "new": return !synced.has(it.id);
         case "synced": return synced.has(it.id);
@@ -907,6 +941,96 @@ var GCore = (function () {
       if (id === keepId) { if (marked.has(id)) unmark.push(id); } else if (!marked.has(id)) mark.push(id);
     });
     return { mark: mark, unmark: unmark };
+  }
+
+  // ---- dátumy: zoskupenie, časová os, hľadanie podľa času ----
+  var MONTHS = ["január", "február", "marec", "apríl", "máj", "jún", "júl", "august", "september", "október", "november", "december"];
+  var DAYS = ["ne", "po", "ut", "st", "št", "pi", "so"];
+  function dayKey(ms) { var d = new Date(ms || 0); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+  function monthKey(ms) { var d = new Date(ms || 0); return d.getFullYear() * 100 + d.getMonth() + 1; }
+  function groupKey(mode, ms) { return mode === "month" ? monthKey(ms) : mode === "day" ? dayKey(ms) : 0; }
+  // „Dnes · ut 22. 12. 2026“, „Včera“, „po 21. 12. 2026“; mesiac „december 2026“
+  function groupLabel(mode, ms, now) {
+    var d = new Date(ms || 0);
+    if (mode === "month") return MONTHS[d.getMonth()] + " " + d.getFullYear();
+    var base = DAYS[d.getDay()] + " " + d.getDate() + ". " + (d.getMonth() + 1) + ". " + d.getFullYear();
+    var n = new Date(now || Date.now()), today = dayKey(n.getTime()), k = dayKey(ms);
+    n.setDate(n.getDate() - 1);
+    return k === today ? "Dnes · " + base : k === dayKey(n.getTime()) ? "Včera · " + base : base;
+  }
+  // Rozloženie mriežky: y a stĺpec každej položky, nadpisy skupín. mode "" = bez nadpisov (rovnaké ako doteraz).
+  // Séria cez polnoc patrí k dňu svojej prvej (zobrazenej) fotky – v zobrazení je jedna, takže to platí samo.
+  function gridLayout(view, cols, rowH, hdrH, mode) {
+    var n = view.length, y = new Float64Array(n), col = new Int16Array(n), hdrs = [], cy = 0, c = 0, key = null;
+    for (var i = 0; i < n; i++) {
+      var k = mode ? groupKey(mode, view[i].taken) : 0;
+      if (mode && k !== key) {
+        if (i > 0) { cy += rowH; c = 0; }
+        hdrs.push({ y: cy, key: k, start: i, end: i, ms: view[i].taken || 0 });
+        cy += hdrH; key = k;
+      } else if (c === cols) { cy += rowH; c = 0; }
+      y[i] = cy; col[i] = c; c++;
+      if (hdrs.length) hdrs[hdrs.length - 1].end = i;
+    }
+    return { y: y, col: col, hdrs: hdrs, height: n ? cy + rowH : 0 };
+  }
+  // šípky podľa toho, čo vidno: hore / dole do susedného riadku na najbližší stĺpec (aj cez nadpis dňa)
+  function gridMoveVis(cur, key, L, len) {
+    if (!(len > 0)) return -1;
+    if (cur < 0) return 0;
+    switch (key) {
+      case "ArrowRight": return Math.min(cur + 1, len - 1);
+      case "ArrowLeft": return Math.max(cur - 1, 0);
+      case "Home": return 0;
+      case "End": return len - 1;
+      case "ArrowDown": case "ArrowUp": {
+        var dir = key === "ArrowDown" ? 1 : -1, i = cur, ny = null, best = cur;
+        for (i = cur + dir; i >= 0 && i < len; i += dir) {
+          if (L.y[i] === L.y[cur]) continue;
+          if (ny === null) ny = L.y[i];
+          if (L.y[i] !== ny) break;
+          best = i;
+          if (L.col[i] === L.col[cur]) return i;
+          if (dir > 0 && L.col[i] > L.col[cur]) return i - 1 > cur && L.y[i - 1] === ny ? i - 1 : i;
+        }
+        return best;
+      }
+      default: return -1;
+    }
+  }
+  // hľadanie podľa času: „2024“, „jún 2024“, „júna 2024“, „6.2024“, „21.12.2025“, „2023-2024“, „od 1.6.2024 do 15.6.2024“
+  // → {from, to (ms, to je exkluzívne), rest (zvyšok textu)} alebo null
+  function parseTime(q) {
+    var s = " " + fold(q) + " ", spans = [], m;
+    function add(a, b, txt) { spans.push({ a: a, b: b }); s = s.replace(txt, " "); }
+    var mon = function (w) { var x = fold(w).slice(0, 3); for (var k = 0; k < 12; k++) if (fold(MONTHS[k]).slice(0, 3) === x) return k; return -1; };
+    var re = /(\d{1,2})\.\s?(\d{1,2})\.\s?((?:19|20)\d\d)/;
+    while ((m = re.exec(s))) add(new Date(+m[3], +m[2] - 1, +m[1]).getTime(), new Date(+m[3], +m[2] - 1, +m[1] + 1).getTime(), m[0]);
+    re = /(?:^|\s)(\d{1,2})[.\/]\s?((?:19|20)\d\d)(?=\s)/;
+    while ((m = re.exec(s))) add(new Date(+m[2], +m[1] - 1, 1).getTime(), new Date(+m[2], +m[1], 1).getTime(), m[0]);
+    re = /(?:^|\s)([a-z]{3,9})\s+((?:19|20)\d\d)(?=\s)/;
+    while ((m = re.exec(s)) && mon(m[1]) >= 0) add(new Date(+m[2], mon(m[1]), 1).getTime(), new Date(+m[2], mon(m[1]) + 1, 1).getTime(), m[0]);
+    re = /(?:^|\s)((?:19|20)\d\d)\s?[-–]\s?((?:19|20)\d\d)(?=\s)/;
+    while ((m = re.exec(s))) add(new Date(+m[1], 0, 1).getTime(), new Date(+m[2] + 1, 0, 1).getTime(), m[0]);
+    re = /(?:^|\s)((?:19|20)\d\d)(?=\s)/;
+    while ((m = re.exec(s))) add(new Date(+m[1], 0, 1).getTime(), new Date(+m[1] + 1, 0, 1).getTime(), m[0]);
+    if (!spans.length) return null;
+    var rest = s.replace(/(^|\s)(od|do)(?=\s)/g, " ").replace(/\s+/g, " ").trim();
+    var from = Math.min.apply(null, spans.map(function (x) { return x.a; })), to = Math.max.apply(null, spans.map(function (x) { return x.b; }));
+    return { from: from, to: to, rest: rest };
+  }
+  // séria ako kôpka: zo zobrazenia ostane prvá zobrazená fotka série; stacks = {id prvej: skupina}
+  function stackView(view, groups) {
+    var of = new Map(), first = new Map(), stacks = {}, out = [];
+    (groups || []).forEach(function (g) { if (g.kind === "burst") g.ids.forEach(function (id) { of.set(id, g); }); });
+    view.forEach(function (it) {
+      var g = of.get(it.id);
+      if (!g) { out.push(it); return; }
+      if (first.has(g.key)) { stacks[first.get(g.key)].n++; return; }
+      first.set(g.key, it.id); stacks[it.id] = { g: g, n: 1 }; out.push(it);
+    });
+    Object.keys(stacks).forEach(function (k) { if (stacks[k].n < 2) delete stacks[k]; });
+    return { view: out, stacks: stacks };
   }
 
   // ---- priečinky telefónu ----
@@ -1726,7 +1850,7 @@ var GCore = (function () {
     byDate: byDate, applyDelta: applyDelta, isImage: isImage, filterItems: filterItems, filterOrder: filterOrder,
     browserNative: browserNative, dlName: dlName,
     FAV_MAX: FAV_MAX, favChunks: favChunks, favPlan: favPlan, favChanged: favChanged, favPrev: favPrev, absorbFav: absorbFav,
-    favNeedsFetch: favNeedsFetch, liveState: liveState, fileParams: fileParams, query: query, selLabel: selLabel, markBtnText: markBtnText, folderOf: folderOf, folderName: folderName, folderList: folderList, onPhoto: onPhoto, mvNorm: mvNorm, mvFolders: mvFolders, mvRecent: mvRecent, relOfPath: relOfPath, xAction: xAction, XMODE_TXT: XMODE_TXT, selDiff: selDiff,
+    favNeedsFetch: favNeedsFetch, liveState: liveState, fileParams: fileParams, query: query, selLabel: selLabel, markBtnText: markBtnText, folderOf: folderOf, dayKey: dayKey, monthKey: monthKey, groupLabel: groupLabel, gridLayout: gridLayout, gridMoveVis: gridMoveVis, parseTime: parseTime, stackView: stackView, MONTHS: MONTHS, folderName: folderName, folderList: folderList, onPhoto: onPhoto, mvNorm: mvNorm, mvFolders: mvFolders, mvRecent: mvRecent, relOfPath: relOfPath, xAction: xAction, XMODE_TXT: XMODE_TXT, selDiff: selDiff,
     DRAG_MULTI_TXT: DRAG_MULTI_TXT, clipSrc: clipSrc, flagsTip: flagsTip, CLIP_INSECURE_TXT: CLIP_INSECURE_TXT,
     ZIP_PARALLEL: ZIP_PARALLEL, zipFree: zipFree,
     stateOf: stateOf, markedCount: markedCount, sortGroups: sortGroups, filterGroups: filterGroups,
@@ -2008,6 +2132,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       updateMarkedChip();
       applyFeatures(true);
       applyFilter(true);
+      stackLoad();
       get("/api/groupstate").then(function (g) { S.gstates = g.states || {}; refreshGroupViews(); }).catch(function () { });
       if (hasFav()) refreshFavs(); // pri štarte aj celom načítaní: server si pri tom obnoví obľúbené z appky
     }).catch(function (e) {
@@ -2527,6 +2652,32 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     $("#markedN").textContent = n + " (" + C.fmtBytes(bytes) + ")";
     chip.setAttribute("aria-label", "Na zmazanie: " + C.files(n) + ", " + C.fmtBytes(bytes) + (S.hideMarked ? ", skryté zo zoznamov" : "") + ". Otvorí prehľad.");
   }
+  // ================= séria (burst) ako kôpka =================
+  // Skupiny série počíta mobil (/api/groups, tie isté ako „Podobné a duplikáty“). Kôpka = prvá zobrazená fotka série;
+  // klik na ňu otvorí porovnávač celej série (koliesko mení fotku v paneli, K = ponechať len túto, Ctrl+Z vráti).
+  var STK = { on: store("gstack") !== "0", map: {}, loading: false };
+  function stackLoad() {
+    if (!STK.on || STK.loading || (S.groups && S.groupsGen === S.gen)) return;
+    STK.loading = true;
+    loadGroups(false).then(function () { STK.loading = false; applyFilter(false, true); }, function () { STK.loading = false; });
+  }
+  function setStack(on) {
+    STK.on = on; store("gstack", on ? "1" : "0");
+    $("#stkBtn").setAttribute("aria-pressed", on ? "true" : "false");
+    if (on && !(S.groups && S.groupsGen === S.gen)) stackLoad(); else applyFilter(false, true);
+  }
+  $("#stkBtn").addEventListener("click", function () { setStack(!STK.on); });
+  function openStack(id) {
+    var s = STK.map[id];
+    if (!s) return false;
+    var ids = s.g.ids.filter(function (x) { var it = item(x); return it && C.isImage(it.mime); });
+    if (ids.length < 2) return false;
+    var i = S.groups.indexOf(s.g);
+    if (i >= 0) S.gcur = i;
+    openCompare(ids, { group: s.g, title: "Séria · " + C.photos(ids.length) });
+    return true;
+  }
+
   // ================= stĺpec priečinkov telefónu =================
   // klik = len tento priečinok (podľa celej cesty), „Všetko“ = všetky; na priečinok sa dajú pretiahnuť fotky (presun)
   var FD = { cur: "", key: "", drag: null };
@@ -2819,8 +2970,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     GV.cell = (W - GV.gap * (GV.cols - 1)) / GV.cols;
     GV.rowH = GV.cell + GV.gap;
     GV.thumb = C.thumbReq(GV.cell, window.devicePixelRatio || 1);
-    var rows = Math.ceil(S.view.length / GV.cols);
-    grid.style.height = Math.max(0, rows * GV.rowH - GV.gap) + "px";
+    GV.L = C.gridLayout(S.view, GV.cols, GV.rowH, DG.mode ? DG.hdrH : 0, DG.mode);
+    grid.style.height = Math.max(0, GV.L.height - GV.gap) + "px";
+    tlBuild();
   }
   function cellLabel(it) {
     var parts = [it.name, C.fmtDate(it.taken), C.fmtBytes(it.size)];
@@ -2878,6 +3030,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     c.appendChild(el("span", "badge"));
     c.appendChild(el("span", "sync", "✓ v PC"));
     c.appendChild(el("span", "mark", "🗑"));
+    if (STK.map[it.id]) { c.classList.add("stk"); c.appendChild(el("span", "stkb", "📚 " + STK.map[it.id].n)); }
     paintCell(c, it);
     return c;
   }
@@ -2911,8 +3064,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   function renderWindow(force) {
     var r = grid.getBoundingClientRect();
     var top = -r.top, vh = window.innerHeight;
-    var r0 = Math.max(0, Math.floor(top / GV.rowH) - 3), r1 = Math.ceil((top + vh) / GV.rowH) + 3;
-    var i0 = r0 * GV.cols, i1 = Math.min(S.view.length, r1 * GV.cols);
+    var L = GV.L, n = S.view.length, lo = top - 3 * GV.rowH, hi = top + vh + 3 * GV.rowH;
+    var i0 = firstAt(lo), i1 = Math.min(n, firstAt(hi + 1));
     GV.mounted.forEach(function (c, i) {
       if (force || i < i0 || i >= i1) { c.remove(); GV.mounted.delete(i); }
     });
@@ -2920,13 +3073,118 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
       var c = GV.mounted.get(i);
       if (!c) { c = makeCell(S.view[i], i); GV.mounted.set(i, c); grid.appendChild(c); }
       else thumbSrc(c.firstChild, S.view[i], GV.thumb);
-      var row = Math.floor(i / GV.cols), col = i % GV.cols;
-      c.style.cssText = "left:" + (col * (GV.cell + GV.gap)) + "px;top:" + (row * GV.rowH) + "px;width:" + GV.cell + "px;height:" + GV.cell + "px";
+      c.style.cssText = "left:" + (L.col[i] * (GV.cell + GV.gap)) + "px;top:" + L.y[i] + "px;width:" + GV.cell + "px;height:" + GV.cell + "px";
     }
+    renderHdrs(lo, hi, force);
+    tlPos();
   }
+  // prvá položka, ktorej riadok končí pod y (binárne hľadanie v rozložení)
+  function firstAt(y) {
+    var L = GV.L, a = 0, b = S.view.length;
+    if (!L) return 0;
+    while (a < b) { var m = (a + b) >> 1; if (L.y[m] + GV.cell < y) a = m + 1; else b = m; }
+    return a;
+  }
+  // ---- zoskupenie podľa dátumu ----
+  var DG = { mode: store("gdgroup") == null ? "day" : store("gdgroup"), hdrH: 38, els: new Map() };
+  function hdrSel(h) { var all = true; for (var i = h.start; i <= h.end; i++) if (!S.sel.has(S.view[i].id)) { all = false; break; } return all; }
+  function hdrToggle(h) {
+    var on = !hdrSel(h);
+    selStep((on ? "výber dňa: " : "odznačenie dňa: ") + C.groupLabel(DG.mode, h.ms), function () {
+      for (var i = h.start; i <= h.end; i++) { if (on) S.sel.add(S.view[i].id); else S.sel.delete(S.view[i].id); }
+    });
+    selSync(); repaintMounted(); updateSelbar(); renderHdrs(0, 0, true, true);
+  }
+  function hdrText(h) { return C.groupLabel(DG.mode, h.ms) + " · " + C.photos(h.end - h.start + 1); }
+  function renderHdrs(lo, hi, force, keep) {
+    var L = GV.L;
+    if (keep) { var top = -grid.getBoundingClientRect().top; lo = top - 3 * GV.rowH; hi = top + window.innerHeight + 3 * GV.rowH; }
+    DG.els.forEach(function (e, k) { e.remove(); });
+    DG.els.clear();
+    if (!L || !DG.mode) { stickyHdr(); return; }
+    L.hdrs.forEach(function (h, k) {
+      if (h.y < lo - DG.hdrH || h.y > hi) return;
+      var e = el("div", "ghdr"), b = el("button");
+      b.type = "button"; b.title = "Vybrať celý deň (znova = odznačiť)"; b.setAttribute("aria-pressed", hdrSel(h) ? "true" : "false");
+      b.addEventListener("click", function () { hdrToggle(h); });
+      e.appendChild(b); e.appendChild(el("span", "", C.groupLabel(DG.mode, h.ms))); e.appendChild(el("small", "", C.photos(h.end - h.start + 1)));
+      e.style.top = h.y + "px"; e.style.height = DG.hdrH + "px";
+      grid.appendChild(e); DG.els.set(k, e);
+    });
+    stickyHdr();
+  }
+  // pripnutý nadpis: skupina, ktorá je práve navrchu
+  function stickyHdr() {
+    var s = $("#gsticky"), L = GV.L;
+    if (!L || !DG.mode || !L.hdrs.length || S.mode !== "grid") { s.classList.remove("on"); return; }
+    var top = -grid.getBoundingClientRect().top + 4, a = 0, b = L.hdrs.length - 1;
+    if (top < L.hdrs[0].y + DG.hdrH) { s.classList.remove("on"); return; }
+    while (a < b) { var m = (a + b + 1) >> 1; if (L.hdrs[m].y <= top) a = m; else b = m - 1; }
+    var h = L.hdrs[a];
+    if (s.dataset.k !== String(h.key) + "|" + hdrSel(h)) {
+      s.dataset.k = String(h.key) + "|" + hdrSel(h);
+      s.textContent = "";
+      var btn = el("button"); btn.type = "button"; btn.title = "Vybrať celý deň"; btn.setAttribute("aria-pressed", hdrSel(h) ? "true" : "false");
+      btn.addEventListener("click", function () { hdrToggle(h); s.dataset.k = ""; stickyHdr(); });
+      s.appendChild(btn); s.appendChild(el("span", "", C.groupLabel(DG.mode, h.ms))); s.appendChild(el("small", "", C.photos(h.end - h.start + 1)));
+    }
+    s.classList.add("on");
+  }
+  $("#dgroup").value = DG.mode;
+  $("#dgroup").addEventListener("change", function () { DG.mode = $("#dgroup").value; store("gdgroup", DG.mode); document.body.classList.toggle("dgroup", !!DG.mode); regrid(); });
+  document.body.classList.toggle("dgroup", !!DG.mode);
+  // ---- časová os vpravo: roky a mesiace podľa polohy v mriežke, klik / ťahanie skočí ----
+  var TL = { marks: [], drag: false };
+  function tlBuild() {
+    var box = $("#tl"), L = GV.L, n = S.view.length;
+    document.body.classList.toggle("tl", n > 0 && L && L.height > window.innerHeight * 2);
+    box.textContent = "";
+    TL.marks = [];
+    if (!n || !L || !L.height) return;
+    var H = L.height, last = null, lastY = -99, boxH = box.clientHeight || (window.innerHeight - 100);
+    for (var i = 0; i < n; i++) {
+      var mk = C.monthKey(S.view[i].taken);
+      if (mk === last) continue;
+      last = mk;
+      var f = L.y[i] / H, d = new Date(S.view[i].taken || 0);
+      TL.marks.push({ f: f, i: i, label: C.MONTHS[d.getMonth()] + " " + d.getFullYear() });
+      var px = f * boxH, tick = el("i"); tick.style.top = (f * 100) + "%"; box.appendChild(tick);
+      var yearStart = d.getMonth() === 11 || i === 0 || (TL.marks.length > 1 && new Date(S.view[TL.marks[TL.marks.length - 2].i].taken).getFullYear() !== d.getFullYear());
+      if (yearStart && px - lastY > 16) { var lb = el("b", "", String(d.getFullYear())); lb.style.top = (f * 100) + "%"; box.appendChild(lb); lastY = px; }
+    }
+    box.appendChild(el("div", "pos"));
+    tlPos();
+  }
+  function tlLabelAt(f) {
+    var m = TL.marks, a = 0, b = m.length - 1;
+    if (!m.length) return "";
+    while (a < b) { var k = (a + b + 1) >> 1; if (m[k].f <= f) a = k; else b = k - 1; }
+    return m[a].label;
+  }
+  function tlPos() {
+    var L = GV.L, p = $("#tl .pos");
+    if (!p || !L || !L.height) return;
+    var f = Math.max(0, Math.min(1, (-grid.getBoundingClientRect().top + 60) / L.height));
+    p.style.top = (f * 100) + "%";
+    if (!TL.drag) { var bb = $("#tlb"); if (TL.scrolling) { bb.textContent = tlLabelAt(f); bb.style.top = Math.max(60, p.getBoundingClientRect().top - 12) + "px"; bb.classList.add("on"); } }
+  }
+  function tlJump(e) {
+    var box = $("#tl"), r = box.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    var gt = grid.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo(0, Math.max(0, gt + f * GV.L.height - 60));
+    var bb = $("#tlb"); bb.textContent = tlLabelAt(f); bb.style.top = (e.clientY - 12) + "px"; bb.classList.add("on");
+  }
+  $("#tl").addEventListener("pointerdown", function (e) { TL.drag = true; try { this.setPointerCapture(e.pointerId); } catch (_) { } tlJump(e); });
+  $("#tl").addEventListener("pointermove", function (e) {
+    if (TL.drag) { tlJump(e); return; }
+    var r = this.getBoundingClientRect(), bb = $("#tlb"); bb.textContent = tlLabelAt((e.clientY - r.top) / r.height); bb.style.top = (e.clientY - 12) + "px"; bb.classList.add("on");
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (n) { $("#tl").addEventListener(n, function () { if (n !== "pointerleave") TL.drag = false; if (!TL.drag) $("#tlb").classList.remove("on"); }); });
+  var tlT = 0;
+  window.addEventListener("scroll", function () { TL.scrolling = true; clearTimeout(tlT); tlT = setTimeout(function () { TL.scrolling = false; if (!TL.drag) $("#tlb").classList.remove("on"); }, 700); }, { passive: true });
   function schedule() {
     if (GV.raf) return;
-    GV.raf = requestAnimationFrame(function () { GV.raf = 0; renderWindow(false); });
+    GV.raf = requestAnimationFrame(function () { GV.raf = 0; renderWindow(false); stickyHdr(); });
   }
   window.addEventListener("scroll", schedule, { passive: true });
   window.addEventListener("resize", function () { layoutGrid(); renderWindow(false); });
@@ -2944,6 +3202,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     if (e.shiftKey) { selectRangeTo(i); return; } // Shift+klik aj Ctrl+Shift+klik: interval od kotvy (vyberie alebo odznačí podľa kotvy)
     S.anchor = it.id;
     if (S.selMode || e.ctrlKey || e.metaKey) { if (!twice(e, it.id)) toggleSel(it.id); return; }
+    if (openStack(it.id)) return; // kôpka série: porovnať celú sériu
     openViewer(S.view, i);
   });
   // myš pod kurzorom: bunka, nad ktorou sa myš pohla, sa stane kurzorom (medzerník označí práve ju);
@@ -2970,6 +3229,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   function applyFilter(resetScroll, keepPos) {
     var y = window.scrollY, oldCur = S.cur, curId = S.view[S.cur] ? S.view[S.cur].id : null;
     S.view = C.filterItems(S.items, qInput.value, fSel.value, S.marked, S.synced, S.hideMarked, S.fav, FD.cur);
+    STK.map = {};
+    if (STK.on && S.groups) { var sv = C.stackView(S.view, S.groups); S.view = sv.view; STK.map = sv.stacks; }
     paintFolders();
     var hidden = S.hideMarked && fSel.value !== "marked" ? S.items.filter(function (x) { return S.marked.has(x.id); }).length : 0;
     $("#count").textContent = S.view.length + " / " + S.items.length;
@@ -2996,9 +3257,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     [old, i].forEach(function (k) { cellsAt(k).forEach(function (c) { paintCell(c, S.view[k]); }); });
     if (S.mode === "preview") { if (scroll !== false) PV.tiles.ensure(i); showPreview(); return; }
     if (scroll !== false) {
-      var row = Math.floor(i / GV.cols), gt = grid.getBoundingClientRect().top + window.scrollY;
-      var y = gt + row * GV.rowH, hdr = $("header").offsetHeight + 8;
-      if (y < window.scrollY + hdr) window.scrollTo(0, row === 0 ? 0 : y - hdr);
+      var gt = grid.getBoundingClientRect().top + window.scrollY;
+      var y = gt + GV.L.y[i], hdr = $("header").offsetHeight + 8 + (DG.mode ? DG.hdrH : 0);
+      if (y < window.scrollY + hdr) window.scrollTo(0, GV.L.y[i] <= DG.hdrH ? 0 : y - hdr);
       else if (y + GV.cell > window.scrollY + window.innerHeight - 70) window.scrollTo(0, y + GV.cell - window.innerHeight + 70);
       renderWindow(false);
     }
@@ -4075,12 +4336,12 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
     } else {
       var gr = grid.getBoundingClientRect(), cur = GV.mounted.get(S.cur), cr = cur && cur.getBoundingClientRect();
       if (cr && cr.bottom > hh && cr.top < window.innerHeight) { i = S.cur; y = cr.top; }
-      else { var row0 = Math.max(0, Math.floor((hh - gr.top) / GV.rowH)); i = row0 * GV.cols; y = gr.top + row0 * GV.rowH; }
+      else { i = Math.min(S.view.length - 1, firstAt(hh - gr.top)); y = i >= 0 ? gr.top + GV.L.y[i] : 0; }
     }
     layoutGrid();
     if (i >= 0 && i < S.view.length) {
-      var gt = grid.getBoundingClientRect().top + window.scrollY, row = Math.floor(i / GV.cols);
-      window.scrollTo(0, Math.max(0, gt + row * GV.rowH + frac * GV.cell - y));
+      var gt = grid.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo(0, Math.max(0, gt + GV.L.y[i] + frac * GV.cell - y));
     }
     renderWindow(false);
   }
@@ -5897,7 +6158,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   }
   // šípky/Home/End (aj s Ctrl): kurzor sa posunie a stránka ho sleduje; so Shift sa výber rozšíri o interval
   function moveCursor(e) {
-    var n = S.mode === "preview" ? C.listMove(S.cur, e.key, PV.tiles.lanes, S.view.length, PV.tiles.horiz) : C.gridMove(S.cur, e.key, GV.cols, S.view.length);
+    var n = S.mode === "preview" ? C.listMove(S.cur, e.key, PV.tiles.lanes, S.view.length, PV.tiles.horiz) : C.gridMoveVis(S.cur, e.key, GV.L, S.view.length);
     if (n < 0) return;
     if (e.shiftKey) { extendSelTo(n); setCursor(n); return; }
     S.ext = null;
@@ -6005,6 +6266,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = GCore;
   $("#wholeBtn").addEventListener("click", function () { setWhole(!document.body.classList.contains("whole")); });
   setWhole(store("gwhole") === "1");
   setFoldUi(store("gfold") !== "0");
+  $("#stkBtn").setAttribute("aria-pressed", STK.on ? "true" : "false");
   setMode(S.mode);
   setFQ(FQ.on);
   paintXMode();

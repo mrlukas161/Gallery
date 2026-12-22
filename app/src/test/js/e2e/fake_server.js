@@ -161,7 +161,13 @@ http.createServer(async (req, res) => {
     api.push({ delete: b.ids });
     json(res, b.dryRun ? { count: del.length, freedBytes: 0, recycleBin: true } : { deleted: del, failed: {}, freedBytes: 0, recycleBin: true, batchId: "b" + gen }); return;
   }
-  if (p === "/api/bin") { json(res, { items: [], allFiles: true, locked: false }); return; }
+  // Kôš: 6 fotiek s rôznym pomerom strán (na výšku, na šírku, panoráma)
+  if (p === "/api/bin") { json(res, { items: [1, 2, 3, 4, 5, 6].map((i) => ({ key: "k" + i, name: "KOS_" + i + ".jpg", size: 1e6, deleted: Date.UTC(2026, 11, 20), origPath: "/storage/emulated/0/DCIM/Camera/KOS_" + i + ".jpg", type: 1 })), allFiles: true, locked: false }); return; }
+  if (p === "/api/thumb" && q.get("bin")) {
+    const i = Number(q.get("bin").slice(1)), [w, h] = [[180, 240], [240, 180], [256, 64], [240, 180], [180, 240], [256, 256]][i - 1];
+    res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" });
+    res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="hsl(${i * 60},60%,50%)"/><circle cx="${w / 2}" cy="${h / 2}" r="${Math.min(w, h) / 3}" fill="#fff"/></svg>`); return;
+  }
   if (p === "/api/thumb") {
     const id = Number(q.get("id")) || 0, big = Number(q.get("max")) > 0;
     if (JPEG_DIR) { jpeg(req, res, id, big ? "p" : "t"); return; }
